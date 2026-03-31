@@ -143,8 +143,10 @@ export const Canvas3DProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [handleKeyDown]);
 
-  // 检查是否在测试 Loading 页，如果是则禁用 Canvas 以实现完全隔离
-  const isTestingLoading = pathname?.includes('/test-loading');
+  // 在隔离测试页禁用全局 Canvas，避免与页面内自建 Canvas 叠加冲突
+  const isIsolatedCanvasRoute =
+    pathname?.includes('/test-loading') ||
+    pathname?.includes('/r3f-export-test');
 
   // Canvas 卸载时清理就绪状态
   useEffect(() => {
@@ -160,7 +162,7 @@ export const Canvas3DProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       <ContextLostOverlay />
 
       {/* 持久化 Canvas - 固定定位，覆盖整个视口，接收鼠标事件；延迟挂载 + 错误边界避免 WebGL 创建失败白屏 */}
-      {!isTestingLoading && canvasMounted && (
+      {!isIsolatedCanvasRoute && canvasMounted && (
         <div
           className="fixed inset-0"
           style={{
