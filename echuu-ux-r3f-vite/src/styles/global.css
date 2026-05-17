@@ -84,6 +84,11 @@ button {
   background: #53aee0;
 }
 
+/* Playground 使用根部 LoadingSky 时必须透明，否则 opaque #0a1620 会整片盖住共享 R3F 天空 */
+.app.has-shared-sky .infinite-playground {
+  background: transparent;
+}
+
 .stage-chrome {
   position: absolute;
   z-index: 20;
