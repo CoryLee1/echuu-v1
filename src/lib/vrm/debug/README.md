@@ -74,11 +74,11 @@ if (info) {
    - 支持叠加模式（additive）
    - 应用旋转限制（Yaw、Pitch、Roll）
 
-2. **`src/components/dressing-room/VRMAvatar.tsx`** (约 790 行)
+2. **`src/components/three/VRMAvatar.tsx`** (约 790 行)
    - 调用 `useVRMLookAt` hook
    - 配置 LookAt 参数
 
-3. **`src/components/dressing-room/CameraController.tsx`**
+3. **`src/components/three/CameraController.tsx`**
    - 相机控制器
    - 自动跟踪 VRM 头部（可选）
 
@@ -87,7 +87,7 @@ if (info) {
 如果遇到 LookAt 与动画叠加的问题，请查看：
 
 - `src/hooks/use-vrm-lookat.ts` 中的 `additive` 模式实现（约 160-185 行）
-- `src/components/dressing-room/VRMAvatar.tsx` 中的 LookAt 配置（约 790 行）
+- `src/components/three/VRMAvatar.tsx` 中的 LookAt 配置（约 790 行）
 
 当前实现使用四元数乘法进行叠加，可能需要根据动画系统的实现方式调整。
 

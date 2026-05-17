@@ -2,21 +2,16 @@ import { useFBX } from '@react-three/drei';
 import { useMemo, useRef, useEffect, useState, useCallback } from 'react';
 import { AnimationMixer, LoopRepeat, AnimationUtils } from 'three';
 import * as THREE from 'three';
+import { VRM_BONE_NAMES } from '@/lib/animation/rig-mapper';
 import { MIXAMO_VRM_RIG_MAP, KAWAII_VRM_RIG_MAP, KAWAII_QUAT_SIGN_FLIPS, KAWAII_YUP_QUAT_SIGN_FLIPS, KAWAII_YUP_LOWERLEG_BONES } from '@/lib/constants';
 import { detectFbxSceneZUp, convertPositionZUpToYUp, convertQuaternionTrackZUpToYUp, convertQuaternionZUpToYUp } from '@/lib/coordinate-axes';
 import { DEFAULT_IDLE_URL } from '@/config/vtuber-animations';
 
 const KAWAII_LOWERLEG_BONES = new Set(KAWAII_YUP_LOWERLEG_BONES);
+const DEFAULT_ANIMATION_URL = DEFAULT_IDLE_URL;
 
-// ─── Universal Auto-Mapper: FBX bone name → VRM humanoid bone name ────────
-//
-// Instead of hardcoding maps for every rig format, we normalize any bone name
-// into a canonical key and match against VRM humanoid bone vocabulary.
-// Works for Mixamo, UE4 Mannequin, KAWAII Unity Humanoid, and unknown rigs.
-// ───────────────────────────────────────────────────────────────────────────
-
-/** All VRM humanoid bone names the auto-mapper can target */
-const VRM_BONE_NAMES = [
+/** All VRM humanoid bone names the auto-mapper can target - REMOVED, now in rig-mapper.ts */
+const _REMOVED_VRM_BONE_NAMES = [
   'hips','spine','chest','upperChest','neck','head',
   'leftShoulder','leftUpperArm','leftLowerArm','leftHand',
   'rightShoulder','rightUpperArm','rightLowerArm','rightHand',
@@ -516,7 +511,6 @@ const getVrmId = (vrm: any): string => {
 
 // 改进的动画管理器：默认 URL 与 vtuber-animations 保持一致，且规范化错误路径（缺少 /animations/）
 const S3_ANIM_BASE = 'https://nextjs-vtuber-assets.s3.us-east-2.amazonaws.com';
-const DEFAULT_ANIMATION_URL = DEFAULT_IDLE_URL;
 
 /** 若 URL 是 S3 base 直接加文件名（缺少 /animations/），修正为正确路径，避免 403/404 */
 function normalizeAnimationUrl(url: string): string {

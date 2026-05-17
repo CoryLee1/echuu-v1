@@ -93,7 +93,7 @@ export function TheatreCameraProvider({ children }: { children: React.ReactNode 
 // When `active` is true, this camera takes over from OrbitControls.
 // theatreKey="Camera" registers it with the Studio editor.
 export const TheatreCamera = React.memo(function TheatreCamera() {
-  const { theatreCameraActive } = useRenderingConfigStore();
+  const { theatreCameraActive, cameraFov } = useRenderingConfigStore();
   if (!theatreCameraActive) return null;
 
   return (
@@ -101,7 +101,7 @@ export const TheatreCamera = React.memo(function TheatreCamera() {
       theatreKey="Camera"
       makeDefault
       position={[0, 1.5, 3.5]}
-      fov={40}
+      fov={cameraFov}
       near={0.1}
       far={50}
     />

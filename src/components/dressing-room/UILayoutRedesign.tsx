@@ -118,7 +118,7 @@ export const StreamRoomSidebar = memo(({
       try {
         const parsed = JSON.parse(storedConfig);
         setEchuuConfig(parsed);
-        if (parsed.modelUrl) setVRMModelUrl(parsed.modelUrl);
+        if (parsed.modelUrl && !parsed.modelUrl.startsWith('blob:')) setVRMModelUrl(parsed.modelUrl);
       } catch {
         // ignore invalid storage
       }

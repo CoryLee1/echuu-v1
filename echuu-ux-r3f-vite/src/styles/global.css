@@ -53,12 +53,35 @@ button {
 }
 
 .shared-sky-backdrop--landing .loading-sky-canvas {
-  filter: blur(3.4px) saturate(1.16) contrast(1.04) brightness(1.03);
-  transform: scale(1.055);
+  filter: blur(2px) saturate(1.1) contrast(1.05) brightness(1.06);
+  transform: scale(1.04);
+}
+
+/* Playground / 观众房：与内嵌 PlaygroundSky 观感对齐（根部仍为同一 Canvas，仅调色一致） */
+.shared-sky-backdrop--playground .loading-sky-canvas,
+.shared-sky-backdrop--live .loading-sky-canvas {
+  filter: saturate(1.1) brightness(1.06);
+  transform: scale(1.08);
+  transform-origin: center center;
 }
 
 .has-shared-sky .screen-stack {
   animation: none;
+  width: 100vw;
+  height: 100vh;
+  max-height: none;
+  aspect-ratio: auto;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.has-shared-sky .viewport-shell {
+  padding: 0;
+  place-items: stretch;
+}
+
+.app.has-shared-sky {
+  background: #53aee0;
 }
 
 .stage-chrome {
@@ -229,11 +252,11 @@ button {
 
 .loading-design-frame {
   position: absolute;
-  left: 50%;
-  top: 50%;
-  width: min(100vw, calc(100vh * 1703 / 956));
-  aspect-ratio: 1703 / 956;
-  transform: translate(-50%, -50%);
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  aspect-ratio: auto;
+  transform: none;
   overflow: hidden;
   background: transparent;
   filter: saturate(1.12) contrast(1.06);
@@ -660,7 +683,19 @@ button {
 .hero-screen {
   background: transparent;
   color: #393939;
-  filter: saturate(1.08) contrast(1.03);
+  filter: saturate(1.06) contrast(1.02);
+}
+
+/* 与开屏 Loading 内 `loading-sky-soften` 同系调色，叠在透明 hero 上统一 HDR 观感 */
+.hero-sky-soften {
+  position: absolute;
+  inset: -8%;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 51% 63%, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0) 36%),
+    linear-gradient(180deg, rgba(90, 181, 255, 0.04), rgba(126, 196, 255, 0.1));
+  mix-blend-mode: screen;
 }
 
 .hero-bg-layer {
@@ -708,6 +743,9 @@ button {
 .hero-vrm-silhouette,
 .hero-play {
   position: absolute;
+}
+
+.hero-vrm-silhouette {
   pointer-events: none;
 }
 
@@ -715,14 +753,70 @@ button {
   display: flex;
   align-items: center;
   justify-content: center;
+  overflow: visible;
+  pointer-events: auto;
 }
 
-.hero-orbit img {
+.hero-play {
+  pointer-events: auto;
+}
+
+/* 与中间 hero-middle-oval-stack__tilt 同为 -47°，并锁定 Figma 椭圆长宽比，避免在方形容器里被拉成近圆 */
+.hero-orbit__tilt {
+  position: relative;
+  flex-shrink: 0;
+  width: min(48vw, 820px);
+  max-width: 100%;
+  transform: rotate(-47deg);
+  transform-origin: center center;
+  cursor: pointer;
+  transition: transform 0.42s cubic-bezier(0.34, 1.45, 0.64, 1);
+}
+
+.hero-orbit__tilt:hover {
+  transform: rotate(-47deg) scale(1.08);
+}
+
+.hero-orbit__tilt--left {
+  aspect-ratio: 903.547 / 446.711;
+}
+
+.hero-orbit__tilt--right {
+  aspect-ratio: 912.47 / 432.191;
+}
+
+.hero-orbit__fill {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: contain;
   display: block;
+  z-index: 0;
   pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.38s ease;
+}
+
+.hero-orbit__tilt:hover .hero-orbit__fill {
+  opacity: 0.94;
+}
+
+.hero-orbit__ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  z-index: 1;
+  pointer-events: none;
+  filter: drop-shadow(0 0 14px rgba(140, 255, 220, 0.42));
+  transition: filter 0.35s ease;
+}
+
+.hero-orbit__tilt:hover .hero-orbit__ring {
+  filter: drop-shadow(0 0 22px rgba(150, 255, 228, 0.72));
 }
 
 .hero-orbit-left {
@@ -741,57 +835,93 @@ button {
   height: 100.64%;
 }
 
-.hero-center-group {
+/* 中间渐变椭圆 + 描边：锚定整屏中心（Figma 1146:251 / 1161:443） */
+.hero-middle-oval-stack {
   position: absolute;
+  inset: 0;
   z-index: 3;
-  left: 12.68%;
-  top: -8.37%;
-  width: 73.74%;
-  height: 128.59%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   pointer-events: none;
 }
 
-.hero-orbit-center-a,
-.hero-orbit-center-b {
-  left: 26.4%;
-  top: 6.3%;
-  width: 72.66%;
-  height: 35.15%;
+.hero-middle-oval-stack__tilt {
+  position: relative;
+  width: min(53.6vw, 912px);
+  max-width: min(94vw, 912px);
+  aspect-ratio: 912.47 / 432.191;
+  flex-shrink: 0;
   transform: rotate(-47deg);
+  transform-origin: center center;
+  pointer-events: auto;
+  cursor: pointer;
+  isolation: isolate;
+  transition: transform 0.42s cubic-bezier(0.34, 1.45, 0.64, 1);
 }
 
-.hero-orbit-center-a {
-  z-index: 1;
-  background-image: none;
+.hero-middle-oval-stack__tilt:hover {
+  transform: rotate(-47deg) scale(1.08);
 }
 
-.hero-orbit-center-b {
+.hero-middle-oval-stack__fill,
+.hero-middle-oval-stack__ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  pointer-events: none;
+}
+
+.hero-middle-oval-stack__fill {
+  opacity: 0.97;
+  z-index: 0;
+  transition: opacity 0.35s ease, filter 0.35s ease;
+}
+
+.hero-middle-oval-stack__tilt:hover .hero-middle-oval-stack__fill {
+  opacity: 1;
+  filter: saturate(1.18) brightness(1.08);
+}
+
+.hero-middle-oval-stack__ring {
+  z-index: 3;
+  filter: drop-shadow(0 0 14px rgba(160, 255, 220, 0.45));
+  transition: filter 0.35s ease;
+}
+
+.hero-middle-oval-stack__tilt:hover .hero-middle-oval-stack__ring {
+  filter: drop-shadow(0 0 24px rgba(170, 255, 230, 0.78));
+}
+
+/* 与外层椭圆同容器：补偿父级 -47°，使人物在屏幕坐标约 142.37° */
+.hero-middle-oval-stack__tilt .hero-vrm-silhouette {
   z-index: 2;
-  background-image: none;
-}
-
-.hero-vrm-silhouette {
-  z-index: 4;
   left: 17.18%;
   top: 0;
   width: 76.36%;
   height: 66.14%;
   object-fit: contain;
-  transform: rotate(142.37deg);
-  transform-origin: center;
-  filter: contrast(1.16) brightness(0.72);
+  object-position: center center;
+  transform: rotate(189.37deg);
+  transform-origin: center center;
+  filter: contrast(1.22) brightness(1.15) drop-shadow(0 10px 28px rgba(0, 0, 0, 0.62));
 }
 
-.hero-play {
-  z-index: 6;
-  left: 49.18%;
-  top: 44.15%;
-  width: 2.85%;
+.hero-middle-oval-stack__tilt .hero-play {
+  z-index: 8;
+  left: 52%;
+  top: 44%;
+  width: clamp(28px, 4.8vw, 48px);
   min-width: 28px;
   aspect-ratio: 1;
   padding: 0;
   border: 0;
   background: transparent;
+  transform: translate(-50%, -50%) rotate(47deg);
+  transform-origin: center center;
   pointer-events: auto;
 }
 
@@ -805,14 +935,15 @@ button {
 .thin-header {
   position: absolute;
   z-index: 8;
-  top: 40px;
+  top: clamp(28px, 4vh, 44px);
   left: 50%;
-  width: min(78%, 1328px);
-  height: 32px;
+  width: min(86%, 1400px);
+  min-height: 56px;
+  height: auto;
   transform: translateX(-50%);
   color: #fff;
-  font-size: 8px;
-  line-height: 1.1;
+  font-size: clamp(9px, 0.72vw, 11px);
+  line-height: 1.25;
   letter-spacing: 0.02em;
   mix-blend-mode: difference;
 }
@@ -845,44 +976,65 @@ button {
 .hero-brand {
   left: 50%;
   top: 0;
-  width: 260px;
-  height: 28px;
+  width: min(300px, 38vw);
+  min-height: 52px;
+  height: auto;
   transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 3px;
+  padding: 2px 8px 0;
   text-align: center;
   font-family: Georgia, "Times New Roman", serif;
   font-style: italic;
   font-weight: 800;
   mix-blend-mode: normal;
+  white-space: normal;
 }
 
 .hero-brand__mark {
-  position: absolute;
-  left: 44px;
-  top: 9px;
-  width: 29px;
-  height: auto;
+  position: relative;
+  left: auto;
+  top: auto;
+  width: 32px;
+  height: 32px;
   display: block;
+  object-fit: contain;
   pointer-events: none;
+  filter: drop-shadow(0 2px 10px rgba(0, 0, 0, 0.22));
 }
 
-.hero-brand span:not(.hero-wing) {
+.hero-brand__name {
+  display: block;
+  margin: 0;
+  padding: 0;
+  font-size: clamp(11px, 1.1vw, 13px);
+  font-style: italic;
+  font-weight: 800;
+  line-height: 1.15;
   color: transparent;
   background: linear-gradient(180deg, #ffffff 0%, #a1ffb4 53.37%, #8bffea 100%);
+  -webkit-background-clip: text;
   background-clip: text;
 }
 
-.hero-brand b {
-  color: #050505;
-  font-size: 8px;
+.hero-brand__subtitle {
+  display: block;
+  margin: 0;
+  padding: 0;
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  font-style: normal;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.92);
+  font-size: clamp(7px, 0.75vw, 9px);
+  line-height: 1.2;
+  text-shadow: 0 1px 6px rgba(20, 40, 55, 0.35);
 }
 
 .hero-wing {
-  position: absolute;
-  left: 48px;
-  top: -1px;
-  font-size: 24px;
-  line-height: 24px;
-  color: #000;
+  display: none;
 }
 
 .orb-nav {
@@ -896,32 +1048,24 @@ button {
   position: absolute;
   top: 55.96%;
   width: 240px;
-  min-height: 25px;
-  padding: 0;
+  min-height: 28px;
+  padding: 6px 12px;
   border: 0;
-  border-radius: 0;
-  color: #393939;
-  background: transparent;
-  box-shadow: none;
+  border-radius: 12px;
+  color: #2a2a2a;
+  background: rgba(255, 255, 255, 0.38);
+  box-shadow: 0 2px 16px rgba(25, 70, 65, 0.12);
+  backdrop-filter: blur(10px);
   font-family: "MuseoModerno", ui-rounded, system-ui, sans-serif;
   font-size: clamp(13px, 1.05vw, 16px);
   font-weight: 500;
-  line-height: 25px;
+  line-height: 1.2;
   text-align: center;
   pointer-events: auto;
 }
 
 .hero-nav-button::before {
-  content: "";
-  position: absolute;
-  left: 50%;
-  bottom: -3px;
-  width: 70px;
-  height: 21px;
-  transform: translateX(-50%);
-  border-radius: 4px;
-  background: rgba(199, 255, 194, 0.78);
-  z-index: -1;
+  content: none;
 }
 
 .hero-about-button {
@@ -937,10 +1081,6 @@ button {
 .hero-playground-button {
   left: calc(50% + min(480px, 29vw));
   transform: translateX(-50%);
-}
-
-.hero-create-button::before {
-  width: 118px;
 }
 
 .landing-copy,
@@ -1045,14 +1185,72 @@ button {
   background-clip: text;
 }
 
-/* —— Login / Sign up (Figma + sky HDR stack, same as playground) —— */
+/* —— Login / Sign up：透明底 + 软化层，R3F HDR 使用 App 根级 shared-sky-backdrop（LoadingSky，与 PlaygroundSky 同 HDR） —— */
 .hero-screen.mode-login,
 .hero-screen.mode-signup {
-  background: #6ec8f0;
+  background: transparent;
 }
 
-.landing-auth-sky {
-  z-index: 0;
+.landing-auth-atmosphere-soften {
+  z-index: 1;
+}
+
+/* Figma 1146:277 / 320：椭圆 + 人物装饰层（表单下仍可见） */
+.landing-auth-hero-decor {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.landing-auth-hero-decor__middle {
+  position: absolute;
+  left: 50%;
+  top: 38%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: min(90vw, 960px);
+  height: min(48vh, 460px);
+}
+
+.landing-auth-hero-decor__tilt {
+  position: relative;
+  width: min(52vw, 820px);
+  max-width: 96%;
+  aspect-ratio: 912.47 / 432.191;
+  transform: rotate(-47deg);
+  opacity: 0.88;
+}
+
+.landing-auth-hero-decor__fill,
+.landing-auth-hero-decor__ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.landing-auth-hero-decor__ring {
+  z-index: 1;
+  filter: drop-shadow(0 0 12px rgba(160, 255, 220, 0.4));
+}
+
+.landing-auth-hero-decor__character {
+  position: absolute;
+  left: 50%;
+  top: 31%;
+  width: min(40vw, 640px);
+  height: auto;
+  max-height: min(36vh, 380px);
+  transform: translateX(-50%) rotate(11.37deg);
+  object-fit: contain;
+  object-position: center bottom;
+  filter: drop-shadow(0 10px 26px rgba(12, 35, 40, 0.32));
+  z-index: 2;
 }
 
 .landing-auth-top {
@@ -1084,6 +1282,16 @@ button {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  align-items: center;
+}
+
+.landing-auth-top__logo {
+  display: block;
+  width: 28px;
+  height: 28px;
+  margin: 0 auto 2px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.2));
 }
 
 .landing-auth-top__center strong {
@@ -2055,7 +2263,8 @@ button {
 .playground-top-chrome__star {
   display: block;
   width: 32px;
-  height: auto;
+  height: 32px;
+  object-fit: contain;
   filter: drop-shadow(0 3px 10px rgba(30, 90, 110, 0.35));
   opacity: 0.95;
 }
@@ -5285,6 +5494,7 @@ button {
 
 .audience-live .footer-note {
   pointer-events: none;
+  bottom: 14px;
 }
 
 .audience-live {
@@ -5327,9 +5537,10 @@ button {
   display: grid;
   grid-template-columns: minmax(260px, 365px) minmax(0, 1fr);
   gap: 0;
-  padding: 0.6vh 0 3rem;
-  height: calc(100% - 7vh);
+  box-sizing: border-box;
+  height: 100%;
   min-height: 0;
+  padding: 7vh 0 0;
   align-items: stretch;
 }
 
@@ -5405,6 +5616,14 @@ button {
 
 .audience-live__chat-collapse:hover {
   background: rgba(255, 255, 255, 0.35);
+}
+
+.audience-live__chat-collapse-img {
+  display: block;
+}
+
+.audience-live__chat-collapse-img.is-collapsed {
+  transform: scaleX(-1);
 }
 
 .audience-live__rec-list {
@@ -5859,6 +6078,14 @@ button {
   border: none;
   background: transparent;
   cursor: pointer;
+  text-decoration: none;
+  color: inherit;
+}
+
+.audience-live__social-btn:focus-visible {
+  outline: 2px solid rgba(12, 40, 55, 0.45);
+  outline-offset: 2px;
+  border-radius: 6px;
 }
 
 .audience-live__social-btn img {

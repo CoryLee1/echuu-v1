@@ -1,11 +1,22 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type FormEvent, type PointerEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentRef,
+  type FormEvent,
+  type MouseEvent,
+  type PointerEvent,
+} from 'react';
 import { Pause } from 'lucide-react';
 import ReactPlayer from 'react-player';
 import { PlaygroundSky } from './PlaygroundSky';
 import { PLAYGROUND_PLAY_ICON, type PlaygroundStreamCard } from '../data/playgroundStreams';
-import { AUDIENCE_VIEW_FIGMA_1147 } from '../data/audienceViewAssets';
+import { AUDIENCE_SOCIAL_ITEMS, AUDIENCE_VIEW_FIGMA_1147 } from '../data/audienceViewAssets';
 import { LANDING_HERO_FIGMA_1146 } from '../data/landingHeroAssets';
-import { publicUrl } from '../lib/publicUrl';
+import { PlaygroundTopChrome } from './PlaygroundTopChrome';
+import { SiteFooterNote } from './SiteFooterNote';
 
 type PlayerHandle = ComponentRef<typeof ReactPlayer>;
 
@@ -25,9 +36,18 @@ type AudienceLiveRoomProps = {
   onBack: () => void;
   onEnd: () => void;
   onSwitchStream: (card: PlaygroundStreamCard) => void;
+  /** true：HDR 由 App 根部 LoadingSky 提供，避免重复挂载 R3F Environment */
+  useRootHdrBackdrop?: boolean;
 };
 
-export function AudienceLiveRoom({ stream, catalog, onBack, onEnd, onSwitchStream }: AudienceLiveRoomProps) {
+export function AudienceLiveRoom({
+  stream,
+  catalog,
+  onBack,
+  onEnd,
+  onSwitchStream,
+  useRootHdrBackdrop = false,
+}: AudienceLiveRoomProps) {
   const assets = AUDIENCE_VIEW_FIGMA_1147;
   const active = useMemo(() => stream ?? catalog[0] ?? null, [catalog, stream]);
   const recommendations = useMemo(() => {
@@ -101,11 +121,23 @@ export function AudienceLiveRoom({ stream, catalog, onBack, onEnd, onSwitchStrea
     [message],
   );
 
+  const onSharePage = useCallback((event: MouseEvent<HTMLAnchorElement>) => {
+    event.preventDefault();
+    const url = window.location.href;
+    if (navigator.share) {
+      void navigator
+        .share({ title: 'ECHUU', text: 'AI Vtuber Live Streaming', url })
+        .catch(() => {});
+      return;
+    }
+    void navigator.clipboard?.writeText?.(url);
+  }, []);
+
   if (!active) {
     return (
       <section className="audience-live" aria-label="Audience live room">
         <div className="playground-sky-r3f-wrap audience-live__sky" aria-hidden="true">
-          <PlaygroundSky />
+          {useRootHdrBackdrop ? null : <PlaygroundSky />}
           <div className="playground-sky-r3f-bloom" />
           <div className="playground-sky-r3f-mist" />
         </div>
@@ -119,12 +151,10 @@ export function AudienceLiveRoom({ stream, catalog, onBack, onEnd, onSwitchStrea
 
   const progress = duration > 0 ? playedSeconds / duration : 0;
 
-  const socialLabels = ['Share', 'Social', 'Social', 'Instagram', 'TikTok', 'Twitch'] as const;
-
   return (
     <section className="audience-live" aria-label="Audience live room">
       <div className="playground-sky-r3f-wrap audience-live__sky" aria-hidden="true">
-        <PlaygroundSky />
+        {useRootHdrBackdrop ? null : <PlaygroundSky />}
         <div className="playground-sky-r3f-bloom" />
         <div className="playground-sky-r3f-mist" />
       </div>
@@ -133,18 +163,7 @@ export function AudienceLiveRoom({ stream, catalog, onBack, onEnd, onSwitchStrea
         ← Playground
       </button>
 
-      <header className="playground-top-chrome">
-        <span className="playground-top-chrome__left">Turn Your Original Character into AI Vtuber</span>
-        <div className="playground-top-chrome__center">
-          <img className="playground-top-chrome__star" src={publicUrl('figma/playground-ux/pg-star-logo.png')} alt="" width={32} height={30} />
-          <strong>ECHUU</strong>
-          <span>AI Vtuber Live Streaming Platform</span>
-        </div>
-        <div className="playground-top-chrome__right-block">
-          <span className="playground-top-chrome__right">To Recreate Life out of Live</span>
-          <span className="playground-top-chrome__email">{assets.headerEmail}</span>
-        </div>
-      </header>
+      <PlaygroundTopChrome />
 
       <div className="audience-live__layout">
         <aside className="audience-live__rec-col">
@@ -301,10 +320,18 @@ export function AudienceLiveRoom({ stream, catalog, onBack, onEnd, onSwitchStrea
                   </div>
                 </div>
                 <div className="audience-live__social">
-                  {assets.social.map((src, i) => (
-                    <button key={src} type="button" className="audience-live__social-btn" aria-label={socialLabels[i] ?? 'Social'}>
-                      <img src={src} alt="" width={22} height={22} />
-                    </button>
+                  {AUDIENCE_SOCIAL_ITEMS.map((item) => (
+                    <a
+                      key={item.icon}
+                      className="audience-live__social-btn"
+                      href={item.href}
+                      aria-label={item.label}
+                      {...(item.href === '#share'
+                        ? { onClick: onSharePage }
+                        : { target: '_blank', rel: 'noopener noreferrer' })}
+                    >
+                      <img src={item.icon} alt="" width={22} height={22} />
+                    </a>
                   ))}
                 </div>
               </div>
@@ -330,7 +357,13 @@ export function AudienceLiveRoom({ stream, catalog, onBack, onEnd, onSwitchStrea
                 aria-expanded={chatOpen}
                 aria-label={chatOpen ? 'Collapse chat' : 'Expand chat'}
               >
-                <img src={assets.chatCollapse} alt="" width={28} height={28} />
+                <img
+                  className={chatOpen ? 'audience-live__chat-collapse-img' : 'audience-live__chat-collapse-img is-collapsed'}
+                  src={assets.chatCollapse}
+                  alt=""
+                  width={28}
+                  height={28}
+                />
               </button>
               <h2 className="audience-live__chat-title">直播聊天</h2>
             </div>
@@ -352,13 +385,7 @@ export function AudienceLiveRoom({ stream, catalog, onBack, onEnd, onSwitchStrea
         </div>
       </div>
 
-      <p className="footer-note">
-        <span>Welcome to Join our </span>
-        <strong>Discord Channel</strong>
-        <span> and </span>
-        <em>Weixin group</em>
-        <span> to meet more friends and asking for help</span>
-      </p>
+      <SiteFooterNote variant="default" className="footer-note" />
     </section>
   );
 }

@@ -14,6 +14,8 @@ import { MockAvatar } from './components/MockAvatar';
 import { ReferenceStrip } from './components/ReferenceStrip';
 import { StageChrome } from './components/StageChrome';
 import { AudienceLiveRoom } from './components/AudienceLiveRoom';
+import { PlaygroundTopChrome } from './components/PlaygroundTopChrome';
+import { SiteFooterNote } from './components/SiteFooterNote';
 import { CreatorDashboard, type DashboardView } from './components/CreatorDashboard';
 import {
   type PlaygroundStreamCard,
@@ -24,6 +26,7 @@ import {
 } from './data/playgroundStreams';
 import { LANDING_HERO_FIGMA_1146 } from './data/landingHeroAssets';
 import { stageOrder, stages, type StageId } from './data/uxFlow';
+import { SITE_CHROME_HEADER, SITE_CHROME_STAR_LOGO_SRC } from './data/siteChrome';
 import { publicUrl } from './lib/publicUrl';
 
 const voices = ['Cory soft JP', 'Angel bright EN', 'Night radio ZH'];
@@ -103,7 +106,7 @@ function LandingStage({
   const [mode, setMode] = useState<'home' | 'login' | 'signup' | 'about'>(() =>
     initialAuth === 'login' || initialAuth === 'signup' ? initialAuth : 'home',
   );
-  const [email, setEmail] = useState('cory@anngel.live');
+  const [email, setEmail] = useState<string>(SITE_CHROME_HEADER.contactEmail);
   const [code, setCode] = useState('');
 
   useEffect(() => {
@@ -131,18 +134,24 @@ function LandingStage({
     <section className={`screen hero-screen mode-${mode}`}>
       {isAuth ? (
         <>
-          <div className="playground-sky-stack landing-auth-sky" aria-hidden="true">
-            <div className="playground-sky-stack__hdr" />
-            <div className="playground-sky-stack__bloom" />
-            <div className="playground-sky-stack__blur" />
+          <div className="hero-sky-soften landing-auth-atmosphere-soften" aria-hidden />
+          <div className="landing-auth-hero-decor" aria-hidden>
+            <div className="landing-auth-hero-decor__middle">
+              <div className="landing-auth-hero-decor__tilt">
+                <img className="landing-auth-hero-decor__fill" src={LANDING_HERO_FIGMA_1146.ellipseCenterB} alt="" />
+                <img className="landing-auth-hero-decor__ring" src={LANDING_HERO_FIGMA_1146.ellipseCenterA} alt="" />
+              </div>
+            </div>
+            <img className="landing-auth-hero-decor__character" src={LANDING_HERO_FIGMA_1146.characterFigure} alt="" />
           </div>
           <header className="landing-auth-top">
-            <span className="landing-auth-top__left">Turn Your Original Character into AI Vtuber</span>
+            <span className="landing-auth-top__left">{SITE_CHROME_HEADER.leftTagline}</span>
             <div className="landing-auth-top__center">
-              <strong>ECHUU</strong>
-              <span>AI Vtuber Live Streaming Platform</span>
+              <img className="landing-auth-top__logo" src={SITE_CHROME_STAR_LOGO_SRC} alt="" width={28} height={28} />
+              <strong>{SITE_CHROME_HEADER.brandName}</strong>
+              <span>{SITE_CHROME_HEADER.brandSubtitle}</span>
             </div>
-            <span className="landing-auth-top__right">To Recreate Life out of Live</span>
+            <span className="landing-auth-top__right">{SITE_CHROME_HEADER.rightTagline}</span>
           </header>
           <div className="landing-auth-stage">
             <div className="landing-auth-modal-anchor">
@@ -196,48 +205,48 @@ function LandingStage({
               </div>
             </div>
           </div>
-          <p className="landing-auth-footer-note">
-            <span>Welcome to join our </span>
-            <strong>Discord Channel</strong>
-            <span> and </span>
-            <em>Weixin group</em>
-            <span> to meet more vtuber friends</span>
-          </p>
+          <SiteFooterNote variant="auth" className="landing-auth-footer-note" />
         </>
       ) : (
         <>
-          <div className="hero-bg-layer">
-            <img className="hero-bg-sky" src={LANDING_HERO_FIGMA_1146.sky} alt="" />
-            <img className="hero-bg-glow" src={LANDING_HERO_FIGMA_1146.skyGlow} alt="" />
-          </div>
+          <div className="hero-sky-soften" aria-hidden="true" />
           <div className="hero-orbit hero-orbit-left" aria-hidden>
-            <img src={LANDING_HERO_FIGMA_1146.ellipseLeft} alt="" />
+            <div className="hero-orbit__tilt hero-orbit__tilt--left">
+              <img className="hero-orbit__fill" src={LANDING_HERO_FIGMA_1146.ellipseCenterB} alt="" />
+              <img className="hero-orbit__ring" src={LANDING_HERO_FIGMA_1146.ellipseLeft} alt="" />
+            </div>
           </div>
           <div className="hero-orbit hero-orbit-right" aria-hidden>
-            <img src={LANDING_HERO_FIGMA_1146.ellipseRight} alt="" />
+            <div className="hero-orbit__tilt hero-orbit__tilt--right">
+              <img className="hero-orbit__fill" src={LANDING_HERO_FIGMA_1146.ellipseCenterB} alt="" />
+              <img className="hero-orbit__ring" src={LANDING_HERO_FIGMA_1146.ellipseRight} alt="" />
+            </div>
           </div>
-          <div className="hero-center-group">
-            <div className="hero-orbit hero-orbit-center-a" aria-hidden>
-              <img src={LANDING_HERO_FIGMA_1146.ellipseCenterA} alt="" />
+          {/* 人物与播放键与椭圆同 -47° 容器对齐；hover 整体略放大并加强渐变 */}
+          <div className="hero-middle-oval-stack">
+            <div className="hero-middle-oval-stack__tilt">
+              <img className="hero-middle-oval-stack__fill" src={LANDING_HERO_FIGMA_1146.ellipseCenterB} alt="" aria-hidden />
+              <img
+                className="hero-vrm-silhouette"
+                src={LANDING_HERO_FIGMA_1146.vrm}
+                alt=""
+                aria-hidden
+              />
+              <img className="hero-middle-oval-stack__ring" src={LANDING_HERO_FIGMA_1146.ellipseCenterA} alt="" aria-hidden />
+              <button type="button" className="hero-play" onClick={goLogin} aria-label="Create Streamer">
+                <img src={LANDING_HERO_FIGMA_1146.play} alt="" />
+              </button>
             </div>
-            <div className="hero-orbit hero-orbit-center-b" aria-hidden>
-              <img src={LANDING_HERO_FIGMA_1146.ellipseCenterB} alt="" />
-            </div>
-            <img className="hero-vrm-silhouette" src={LANDING_HERO_FIGMA_1146.vrm} alt="" />
-            <button type="button" className="hero-play" onClick={goLogin} aria-label="Create Streamer">
-              <img src={LANDING_HERO_FIGMA_1146.play} alt="" />
-            </button>
           </div>
           <header className="thin-header">
-            <span className="hero-tagline-left">Turn Your Original Character into AI Vtuber</span>
+            <span className="hero-tagline-left">{SITE_CHROME_HEADER.leftTagline}</span>
             <strong className="hero-brand">
-              <img className="hero-brand__mark" src={LANDING_HERO_FIGMA_1146.wingMark} alt="" />
-              <span className="hero-wing">🪽</span>
-              <span>ECHUU</span>
-              <b>AI Vtuber Live Streaming Platform</b>
+              <img className="hero-brand__mark" src={SITE_CHROME_STAR_LOGO_SRC} alt="" width={32} height={32} />
+              <span className="hero-brand__name">{SITE_CHROME_HEADER.brandName}</span>
+              <b className="hero-brand__subtitle">{SITE_CHROME_HEADER.brandSubtitle}</b>
             </strong>
-            <span className="hero-tagline-right">To Recreate Life out of Live</span>
-            <span className="hero-email">cory@anngel.live</span>
+            <span className="hero-tagline-right">{SITE_CHROME_HEADER.rightTagline}</span>
+            <span className="hero-email">{SITE_CHROME_HEADER.contactEmail}</span>
           </header>
           <div className="orb-nav">
             <button type="button" className="hero-nav-button hero-about-button" onClick={() => setMode('about')}>
@@ -256,13 +265,7 @@ function LandingStage({
               <p>A one-take AI VTuber studio for original characters, live scenes, persona memory, and audience interaction.</p>
             </div>
           ) : null}
-          <p className="footer-note">
-            <span>Welcome to Join our </span>
-            <strong>Discord Channel</strong>
-            <span> and </span>
-            <em>Weixin group</em>
-            <span> to meet more friends and asking for help</span>
-          </p>
+          <SiteFooterNote variant="default" className="footer-note" />
         </>
       )}
     </section>
@@ -276,6 +279,7 @@ function PlaygroundStage({
   onRequireLogin,
   onSignUp,
   onSignOut,
+  useRootHdrBackdrop = false,
 }: {
   isAuthenticated: boolean;
   onEnterLive: (card: PlaygroundStreamCard) => void;
@@ -283,6 +287,8 @@ function PlaygroundStage({
   onRequireLogin: () => void;
   onSignUp: () => void;
   onSignOut: () => void;
+  /** true：由 App 根部 LoadingSky 提供 HDR，此处不再挂载第二块 Canvas */
+  useRootHdrBackdrop?: boolean;
 }) {
   const [view, setView] = useState({ x: -760, y: -360, scale: 0.72 });
   const [drag, setDrag] = useState<{ px: number; py: number; x: number; y: number } | null>(null);
@@ -361,22 +367,11 @@ function PlaygroundStage({
       }}
     >
       <div className="playground-sky-r3f-wrap" aria-hidden="true">
-        <PlaygroundSky />
+        {useRootHdrBackdrop ? null : <PlaygroundSky />}
         <div className="playground-sky-r3f-bloom" />
         <div className="playground-sky-r3f-mist" />
       </div>
-      <header className="playground-top-chrome">
-        <span className="playground-top-chrome__left">Turn Your Original Character into AI Vtuber</span>
-        <div className="playground-top-chrome__center">
-          <img className="playground-top-chrome__star" src={publicUrl('figma/playground-ux/pg-star-logo.png')} alt="" width={32} height={30} />
-          <strong>ECHUU</strong>
-          <span>AI Vtuber Live Streaming Platform</span>
-        </div>
-        <div className="playground-top-chrome__right-block">
-          <span className="playground-top-chrome__right">To Recreate Life out of Live</span>
-          <span className="playground-top-chrome__email">cory@anngel.live</span>
-        </div>
-      </header>
+      <PlaygroundTopChrome />
       <div className="profile-menu-root" onPointerDown={(event) => event.stopPropagation()}>
         <button className="profile-avatar-button" onClick={() => setProfileOpen((value) => !value)} aria-label="Open profile menu">
           <span className="profile-avatar-art" />
@@ -851,7 +846,12 @@ function App() {
   const isAudienceLiveView = stageId === 'live' && shotIndex === 0;
   const [globalUserOpen, setGlobalUserOpen] = useState(false);
   const showPreviewChrome = stageId !== 'loading' && stageId !== 'landing';
-  const usesSharedSky = stageId === 'loading' || stageId === 'landing';
+  /** 同一 R3F HDR（LoadingSky）贯彻 landing → playground → 观众房，避免切换时卸载 Canvas 再加载 Environment */
+  const usesSharedSky =
+    stageId === 'loading' ||
+    stageId === 'landing' ||
+    stageId === 'playground' ||
+    (stageId === 'live' && shotIndex === 0);
 
   return (
     <div className={`app ${usesSharedSky ? 'has-shared-sky' : ''} ${isFigmaDriven ? 'is-figma-driven' : ''} ${stageId === 'playground' ? 'is-playground' : ''} ${stageId === 'live' && shotIndex === 0 ? 'is-audience-live' : ''}`}>
@@ -924,6 +924,7 @@ function App() {
           ) : null}
           {!isFigmaDriven && stageId === 'playground' ? (
             <PlaygroundStage
+              useRootHdrBackdrop={usesSharedSky}
               isAuthenticated={isAuthenticated}
               onEnterLive={enterAudienceView}
               onStartCreatorLive={startCreatorLiveFromPlayground}
@@ -935,6 +936,7 @@ function App() {
           {!isFigmaDriven && stageId === 'onboarding' ? <OnboardingStage onDone={enterStreamerRoom} /> : null}
           {!isFigmaDriven && stageId === 'live' && shotIndex === 0 ? (
             <AudienceLiveRoom
+              useRootHdrBackdrop={usesSharedSky}
               stream={audienceStream}
               catalog={playgroundStreamCatalog}
               onBack={() => {

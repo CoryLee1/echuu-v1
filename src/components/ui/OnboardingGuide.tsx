@@ -30,7 +30,7 @@ import {
   OnboardingModelPreview,
   DEFAULT_ONBOARDING_PREVIEW_CONFIG,
   type OnboardingPreviewConfig,
-} from '@/components/dressing-room/OnboardingModelPreview';
+} from '@/components/three/OnboardingModelPreview';
 import type { VRMModel } from '@/types';
 
 interface OnboardingGuideProps {

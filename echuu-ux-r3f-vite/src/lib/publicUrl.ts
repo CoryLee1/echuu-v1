@@ -6,15 +6,18 @@
  */
 export function publicUrl(pathFromPublic: string): string {
   const path = pathFromPublic.replace(/^\/+/, '');
+  const segments = path.split('/').filter((segment) => segment.length > 0);
+  const encodedPath = segments.map((segment) => encodeURIComponent(segment)).join('/');
+
   let rawBase: string = import.meta.env.BASE_URL as string;
   if (rawBase == null || rawBase === '' || rawBase === 'undefined') {
     rawBase = '/';
   }
 
   if (rawBase === '/') {
-    return `/${path}`;
+    return encodedPath ? `/${encodedPath}` : '/';
   }
 
   const trimmed = rawBase.endsWith('/') ? rawBase.slice(0, -1) : rawBase;
-  return `${trimmed}/${path}`;
+  return encodedPath ? `${trimmed}/${encodedPath}` : trimmed;
 }

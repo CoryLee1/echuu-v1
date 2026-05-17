@@ -1,9 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { S3Client, GetObjectCommand, HeadObjectCommand } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
-import { getServerSession } from 'next-auth';
-import { authOptions } from '@/lib/auth';
-import { prisma } from '@/lib/prisma';
 
 export const dynamic = 'force-dynamic';
 
@@ -100,17 +97,20 @@ function isDefaultReadAllowedKey(key: string): boolean {
 
 /** 预设资源的 presigned URL 缓存，减少重复/并发请求时的 S3 签名延迟（TTL 50 分钟，小于 1 小时有效期） */
 const PRESIGNED_CACHE_TTL_MS = 50 * 60 * 1000;
+const PRESIGNED_CACHE_KEY_VERSION = 'v2'; // 变更后不再命中旧缓存（避免使用带 x-amz-checksum-mode 的旧 URL）
 const presignedUrlCache = new Map<string, { url: string; expiresAt: number }>();
 function getCachedPresignedUrl(resolvedKey: string): string | null {
-  const entry = presignedUrlCache.get(resolvedKey);
+  const cacheKey = `${resolvedKey}\0${PRESIGNED_CACHE_KEY_VERSION}`;
+  const entry = presignedUrlCache.get(cacheKey);
   if (!entry || entry.expiresAt <= Date.now()) {
-    if (entry) presignedUrlCache.delete(resolvedKey);
+    if (entry) presignedUrlCache.delete(cacheKey);
     return null;
   }
   return entry.url;
 }
 function setCachedPresignedUrl(resolvedKey: string, url: string): void {
-  presignedUrlCache.set(resolvedKey, {
+  const cacheKey = `${resolvedKey}\0${PRESIGNED_CACHE_KEY_VERSION}`;
+  presignedUrlCache.set(cacheKey, {
     url,
     expiresAt: Date.now() + PRESIGNED_CACHE_TTL_MS,
   });
@@ -145,6 +145,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     const skipDbCheck = isDefaultReadAllowedKey(key);
     let allowS3Fallback = false;
     if (!skipDbCheck) {
+      const { prisma } = await import('@/lib/prisma');
       let asset;
       try {
         asset = await prisma.asset.findUnique({ where: { s3Key: key } });
@@ -164,6 +165,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
           if (isAllowedKey(key)) allowS3Fallback = true;
           else return NextResponse.json({ success: false, message: 'Resource not found' }, { status: 404 });
         } else if (asset.visibility === 'PRIVATE') {
+          const { getServerSession } = await import('next-auth');
+          const { authOptions } = await import('@/lib/auth');
           const session = await getServerSession(authOptions);
           const userId = (session?.user as any)?.id;
           if (!session || asset.userId !== userId) {
@@ -240,12 +243,12 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     const isImage = isImageKey(resolvedKey);
     const isThumbKey = THUMB_SUFFIX_RE.test(resolvedKey);
 
-    // 大文件（VRM/FBX 等）：用长有效期 presigned URL redirect（避免 Node.js 内存 OOM）
-    // 小文件（缩略图/图片）：直接代理 body（避免 <img> 302 跨域裂图）
+    // 大文件（VRM/FBX 等）：默认 presigned redirect；proxy=1 且为预设 key 时改为代理 body，避免 presigned 带 checksum 导致 403
     const isLargeAsset = /\.(vrm|fbx|glb|gltf|hdr)$/i.test(resolvedKey);
+    const proxyLargeAsset = proxyMode && isDefaultReadAllowedKey(resolvedKey);
 
-    if ((isImage || proxyMode) && !isLargeAsset) {
-      // 小文件走 proxy body
+    if ((isImage || proxyMode) && (!isLargeAsset || proxyLargeAsset)) {
+      // 小文件或 proxy=1 的预设大文件：走 proxy body（避免 302 + presigned 的 checksum/403）
       const getCmd = new GetObjectCommand({ Bucket: bucket, Key: resolvedKey });
       const obj = await s3Client.send(getCmd);
       if (!obj.Body) {
@@ -263,25 +266,19 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     }
 
     // 大文件或非 proxy 请求：presigned URL redirect；预设 key 走内存缓存，减少 S3 签名延迟
+    // ChecksumMode: 'DISABLED' 避免 presigned URL 带 x-amz-checksum-mode，否则浏览器请求会 ERR_CONTENT_LENGTH_MISMATCH
+    const getObjectInput = { Bucket: bucket, Key: resolvedKey, ChecksumMode: 'DISABLED' as const };
     let signedUrl: string;
     if (isDefaultReadAllowedKey(resolvedKey)) {
       const cached = getCachedPresignedUrl(resolvedKey);
       if (cached) {
         signedUrl = cached;
       } else {
-        signedUrl = await getSignedUrl(
-          s3Client,
-          new GetObjectCommand({ Bucket: bucket, Key: resolvedKey }),
-          { expiresIn: 3600 }
-        );
+        signedUrl = await getSignedUrl(s3Client, new GetObjectCommand(getObjectInput), { expiresIn: 3600 });
         setCachedPresignedUrl(resolvedKey, signedUrl);
       }
     } else {
-      signedUrl = await getSignedUrl(
-        s3Client,
-        new GetObjectCommand({ Bucket: bucket, Key: resolvedKey }),
-        { expiresIn: 3600 }
-      );
+      signedUrl = await getSignedUrl(s3Client, new GetObjectCommand(getObjectInput), { expiresIn: 3600 });
     }
 
     const response = NextResponse.redirect(signedUrl, { status: 302 });

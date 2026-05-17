@@ -7,9 +7,10 @@ import * as THREE from 'three';
 import { SceneFbxWithGizmo } from './SceneFbxWithGizmo';
 import { PRELOAD_ANIMATION_URLS, DEFAULT_IDLE_URL, DEFAULT_PREVIEW_MODEL_URL } from '@/config/vtuber-animations';
 import { EffectComposer, BrightnessContrast, HueSaturation, ChromaticAberration, Autofocus } from '@react-three/postprocessing';
-import { Vector2 } from 'three';
+import { CameraController } from '@/components/three/CameraController';
+import { VRMAvatar } from '@/components/three/VRMAvatar';
 /** Shared zero Vector2 for disabled ChromaticAberration (avoid allocating per render) */
-const _zeroVec2 = new Vector2(0, 0);
+const _zeroVec2 = new THREE.Vector2(0, 0);
 
 /** 预加载单个 FBX，填满 useLoader 缓存，切换动画时无需再等 */
 const PreloadFbx = memo(({ url }: { url: string }) => {
@@ -17,9 +18,6 @@ const PreloadFbx = memo(({ url }: { url: string }) => {
   return null;
 });
 PreloadFbx.displayName = 'PreloadFbx';
-import { Vector3 } from 'three';
-import { CameraController } from '@/components/three/CameraController';
-import { VRMAvatar } from '@/components/three/VRMAvatar';
 import { useSceneStore } from '@/hooks/use-scene-store';
 import { useRenderingConfigStore } from '@/stores/use-rendering-config-store';
 import { useEchuuConfigStore } from '@/stores/use-echuu-config-store';
@@ -29,7 +27,7 @@ import { TheatreCamera, TheatreSequenceController } from './TheatreCamera';
 // ─── Hand Trail Effect (drei Trail) ─────────────────────────────────────────
 // A small invisible mesh tracked to each wrist bone, wrapped in drei <Trail>.
 // Trail draws a ribbon of geometry along the path the mesh has traveled.
-const _tmpHandVec = new Vector3();
+const _tmpHandVec = new THREE.Vector3();
 
 /** Moves an invisible mesh to follow a VRM bone every frame, then Trail does the rest. */
 function HandBoneMesh({
@@ -229,13 +227,13 @@ class ModelErrorBoundary extends React.Component<
  * 
  * 从 useSceneStore 读取配置和模型 URL
  */
-export const MainScene: React.FC = () => {
+export function MainScene() {
   const vrmRef = useRef<any>(null);
   const avatarGroupRef = useRef<THREE.Group | null>(null);
   const [avatarGroupMounted, setAvatarGroupMounted] = useState(false);
   // PERF: 使用 useRef 替代 useState，避免每帧触发重渲染
   const headPositionRef = useRef<[number, number, number]>([0, 1.2, 0]);
-  const headPositionVec3Ref = useRef(new Vector3(0, 1.2, 0));
+  const headPositionVec3Ref = useRef(new THREE.Vector3(0, 1.2, 0));
   // PERF: 获取性能设置
   const { settings: perfSettings } = usePerformance();
   
@@ -284,7 +282,7 @@ export const MainScene: React.FC = () => {
   } = useRenderingConfigStore();
 
   const chromaticOffsetVec = useMemo(
-    () => new Vector2(chromaticOffset, chromaticOffset * 0.1),
+    () => new THREE.Vector2(chromaticOffset, chromaticOffset * 0.1),
     [chromaticOffset]
   );
   
@@ -347,16 +345,10 @@ export const MainScene: React.FC = () => {
   const defaultModelUrl = DEFAULT_PREVIEW_MODEL_URL;
   const defaultAnimationUrl = DEFAULT_IDLE_URL;
 
-  // DEBUG: 诊断模型 URL 解析
-  const resolvedModelUrl = vrmModelUrl || preloadedPreviewModelUrl || defaultModelUrl;
-  useEffect(() => {
-    console.log('[MainScene] Model URL resolution:', {
-      vrmModelUrl,
-      preloadedPreviewModelUrl: preloadedPreviewModelUrl ? '(blob)' : null,
-      defaultModelUrl,
-      resolved: resolvedModelUrl?.substring(0, 80),
-    });
-  }, [vrmModelUrl, preloadedPreviewModelUrl, resolvedModelUrl]);
+  const resolvedModelUrl =
+    (vrmModelUrl && (!vrmModelUrl.startsWith('blob:') || vrmModelUrl === preloadedPreviewModelUrl))
+      ? vrmModelUrl
+      : (preloadedPreviewModelUrl || defaultModelUrl);
 
   const envUrl = hdrUrl || DEFAULT_ENV_BACKGROUND_URL;
   const useHdrEnv = isHdrEnvUrl(envUrl);
@@ -423,7 +415,7 @@ export const MainScene: React.FC = () => {
               <Suspense fallback={<LoadingIndicator />}>
                 <VRMAvatar
                 ref={vrmRef}
-                modelUrl={vrmModelUrl || preloadedPreviewModelUrl || defaultModelUrl}
+                modelUrl={resolvedModelUrl}
                 animationUrl={animationUrl || defaultAnimationUrl}
                 nextAnimationUrl={nextAnimationUrl}
                 scale={1}
@@ -479,7 +471,12 @@ export const MainScene: React.FC = () => {
       )}
 
       {perfSettings.postProcessing && postProcessingEnabled && (
-        <EffectComposer enableNormalPass={false} resolutionScale={composerResolutionScale}>
+        <EffectComposer
+          enableNormalPass={false}
+          depthBuffer={true}
+          resolutionScale={composerResolutionScale}
+        >
+          {/* 始终 depthBuffer 避免关 DoF 时角色透明；DoF 关时 bokehScale=0。下面所有 effect 常挂载，用 0 禁用。 */}
           {/* Always render all effects — use intensity/opacity 0 to disable.
               Conditional {flag && <Effect>} returns false/null which crashes
               EffectComposer's addPass (reads .alpha on null). */}
@@ -497,5 +494,5 @@ export const MainScene: React.FC = () => {
       )}
     </>
   );
-};
+}
 

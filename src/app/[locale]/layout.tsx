@@ -1,5 +1,4 @@
 import type { Metadata } from 'next'
-import { Inter } from 'next/font/google'
 import { NextIntlClientProvider } from 'next-intl'
 import { getMessages } from 'next-intl/server'
 import { notFound } from 'next/navigation'
@@ -11,8 +10,6 @@ import { ThemeProvider } from '@/providers/ThemeProvider'
 import { Canvas3DProvider } from '@/providers/Canvas3DProvider'
 import { AuthProvider } from '@/providers/AuthProvider'
 import { locales } from '@/i18n/config'
-
-const inter = Inter({ subsets: ['latin'] })
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://echuu.xyz';
 
@@ -76,38 +73,29 @@ export default async function RootLayout({
     });
 
     return (
-      <html lang={locale} suppressHydrationWarning>
-        <body className={`${inter.className} font-zen`}>
-          <NextIntlClientProvider messages={messages}>
-            <PostHogProvider>
-              <ThemeProvider>
-                <AuthProvider>
-                  <Canvas3DProvider>
-                    <InternationalizationTracker currentLocale={locale} />
-                    {children}
-                    <Toaster />
-                  </Canvas3DProvider>
-                </AuthProvider>
-              </ThemeProvider>
-            </PostHogProvider>
-          </NextIntlClientProvider>
-        </body>
-      </html>
+      <NextIntlClientProvider messages={messages}>
+        <PostHogProvider>
+          <ThemeProvider>
+            <AuthProvider>
+              <Canvas3DProvider>
+                <InternationalizationTracker currentLocale={locale} />
+                {children}
+                <Toaster />
+              </Canvas3DProvider>
+            </AuthProvider>
+          </ThemeProvider>
+        </PostHogProvider>
+      </NextIntlClientProvider>
     )
   } catch (error) {
     console.error('Error in RootLayout:', error)
-    // 返回一个基本的错误页面
     return (
-      <html lang="zh" suppressHydrationWarning>
-        <body className={`${inter.className} font-zen`}>
-          <div className="min-h-screen flex items-center justify-center">
-            <div className="text-center">
-              <h1 className="text-2xl font-bold text-red-600 mb-4">加载错误</h1>
-              <p className="text-gray-600">页面加载时发生错误，请刷新页面重试。</p>
-            </div>
-          </div>
-        </body>
-      </html>
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="text-center">
+          <h1 className="text-2xl font-bold text-red-600 mb-4">加载错误</h1>
+          <p className="text-gray-600">页面加载时发生错误，请刷新页面重试。</p>
+        </div>
+      </div>
     )
   }
 } 

@@ -73,7 +73,10 @@ export const useEchuuConfigStore = create<EchuuConfigState>()(
     {
       name: 'vtuber-echuu-config-storage',
       partialize: (state) => ({
-        echuuConfig: state.echuuConfig,
+        echuuConfig: {
+          ...state.echuuConfig,
+          modelUrl: state.echuuConfig.modelUrl?.startsWith('blob:') ? DEFAULT_PREVIEW_MODEL_URL : state.echuuConfig.modelUrl,
+        },
         bgmUrl: state.bgmUrl,
         bgmVolume: state.bgmVolume,
       }),
