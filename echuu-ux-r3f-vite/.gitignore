@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+
+# Build
+dist/
+
+# Env
+.env
+.env.*
+!.env.example
+
+# Logs / caches
+*.log
+.npm-cache
+.DS_Store
+
+# Vite/tsc stray emits (source is vite.config.ts)
+vite.config.js
+vite.config.d.ts
+
+# HDR 超过 GitHub 单文件 100MB 上限；本地从 monorepo 根目录复制，或 npm install 后 postinstall 拉取
+public/assets/loading/HDR_IntoTheClouds__38_.HDR

@@ -1,0 +1,972 @@
+import { type ChangeEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ArrowRight,
+  ChevronLeft,
+  ChevronRight,
+  Edit3,
+  Mic2,
+  Play,
+  RotateCcw,
+} from 'lucide-react';
+import LoadingWorld, { LoadingSky } from './components/LoadingWorld';
+import { PlaygroundSky } from './components/PlaygroundSky';
+import { MockAvatar } from './components/MockAvatar';
+import { ReferenceStrip } from './components/ReferenceStrip';
+import { StageChrome } from './components/StageChrome';
+import { AudienceLiveRoom } from './components/AudienceLiveRoom';
+import { CreatorDashboard, type DashboardView } from './components/CreatorDashboard';
+import {
+  type PlaygroundStreamCard,
+  playgroundStreamCatalog,
+  PLAYGROUND_CARD_BOUNDS,
+  PLAYGROUND_PLAY_ICON,
+  PLAYGROUND_WORLD,
+} from './data/playgroundStreams';
+import { LANDING_HERO_FIGMA_1146 } from './data/landingHeroAssets';
+import { stageOrder, stages, type StageId } from './data/uxFlow';
+import { publicUrl } from './lib/publicUrl';
+
+const voices = ['Cory soft JP', 'Angel bright EN', 'Night radio ZH'];
+const tools = ['Persona', 'Live', 'Sound', 'Scene', 'Memory'];
+
+type CreatorStreamPreset = {
+  model: string;
+  persona: string;
+  topic: string;
+};
+
+function clampIndex(index: number) {
+  if (index < 0) return stages.length - 1;
+  if (index >= stages.length) return 0;
+  return index;
+}
+
+function usePreviewHotkeys(setStageId: (id: StageId) => void, next: () => void, prev: () => void, reset: () => void, toggleRefs: () => void) {
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target?.tagName === 'INPUT' || target?.tagName === 'TEXTAREA') return;
+      if (event.key >= '1' && event.key <= '6') setStageId(stageOrder[Number(event.key) - 1]);
+      if (event.key === 'ArrowRight' || event.key === ' ') next();
+      if (event.key === 'ArrowLeft') prev();
+      if (event.key.toLowerCase() === 'r') reset();
+      if (event.key.toLowerCase() === 'f') toggleRefs();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [next, prev, reset, setStageId, toggleRefs]);
+}
+
+function LoadingStage({ onComplete }: { onComplete: () => void }) {
+  useEffect(() => {
+    const timer = window.setTimeout(onComplete, 9200);
+    return () => window.clearTimeout(timer);
+  }, [onComplete]);
+
+  return (
+    <section className="screen loading-screen">
+      <div className="loading-design-frame">
+        <div className="loading-sky-soften" />
+        <LoadingWorld />
+        <div className="loading-vrm-reflection" />
+        <div className="loading-halo-ring" />
+        <div className="loading-reveal-mask" aria-hidden="true">
+          <span className="loading-mask-panel loading-mask-top" />
+          <span className="loading-mask-panel loading-mask-bottom" />
+          <span className="loading-mask-panel loading-mask-left" />
+          <span className="loading-mask-panel loading-mask-right" />
+        </div>
+        <div className="loading-year">2025-2026</div>
+        <div className="loading-progress">
+          <span />
+        </div>
+        <div className="loading-narration">「……聞こえる？今、あなたを見つけた。」</div>
+      </div>
+      <button className="primary floating-next" onClick={onComplete}>
+        Skip opening <ArrowRight size={16} />
+      </button>
+    </section>
+  );
+}
+
+function LandingStage({
+  onCreate,
+  onPlayground,
+  initialAuth = 'home',
+  onLandingShot,
+}: {
+  onCreate: () => void;
+  onPlayground: () => void;
+  initialAuth?: 'home' | 'login' | 'signup';
+  onLandingShot?: (shotIndex: number) => void;
+}) {
+  const [mode, setMode] = useState<'home' | 'login' | 'signup' | 'about'>(() =>
+    initialAuth === 'login' || initialAuth === 'signup' ? initialAuth : 'home',
+  );
+  const [email, setEmail] = useState('cory@anngel.live');
+  const [code, setCode] = useState('');
+
+  useEffect(() => {
+    if (initialAuth === 'login' || initialAuth === 'signup') {
+      setMode(initialAuth);
+    }
+  }, [initialAuth]);
+
+  const goLogin = () => {
+    setMode('login');
+    onLandingShot?.(2);
+  };
+  const goSignup = () => {
+    setMode('signup');
+    onLandingShot?.(1);
+  };
+  const goHome = () => {
+    setMode('home');
+    onLandingShot?.(0);
+  };
+
+  const isAuth = mode === 'login' || mode === 'signup';
+
+  return (
+    <section className={`screen hero-screen mode-${mode}`}>
+      {isAuth ? (
+        <>
+          <div className="playground-sky-stack landing-auth-sky" aria-hidden="true">
+            <div className="playground-sky-stack__hdr" />
+            <div className="playground-sky-stack__bloom" />
+            <div className="playground-sky-stack__blur" />
+          </div>
+          <header className="landing-auth-top">
+            <span className="landing-auth-top__left">Turn Your Original Character into AI Vtuber</span>
+            <div className="landing-auth-top__center">
+              <strong>ECHUU</strong>
+              <span>AI Vtuber Live Streaming Platform</span>
+            </div>
+            <span className="landing-auth-top__right">To Recreate Life out of Live</span>
+          </header>
+          <div className="landing-auth-stage">
+            <div className="landing-auth-modal-anchor">
+              <div className="landing-auth-modal-glow">
+                <div className="landing-auth-card">
+                  <button type="button" className="landing-auth-back" onClick={goHome} aria-label="返回首页">
+                    ← 返回
+                  </button>
+                  <h2 className="landing-auth-title" id="landing-auth-heading">
+                    {mode === 'signup' ? 'Create Your Own Account' : 'Log in to your account'}
+                  </h2>
+                  <p className="landing-auth-sub">{mode === 'signup' ? '注册新账号，开始创造你的 AI 主播' : '登录后继续定制角色与开播'}</p>
+                  <div className="landing-auth-fields" role="form" aria-labelledby="landing-auth-heading">
+                    <label className="landing-auth-label">
+                      <span>Email</span>
+                      <input
+                        type="email"
+                        name="email"
+                        autoComplete="email"
+                        placeholder="you@example.com"
+                        value={email}
+                        onChange={(event) => setEmail(event.target.value)}
+                      />
+                    </label>
+                    <label className="landing-auth-label">
+                      <span>Verification code</span>
+                      <input
+                        type="text"
+                        name="verification"
+                        autoComplete="one-time-code"
+                        inputMode="numeric"
+                        placeholder={mode === 'signup' ? 'Enter code from email' : '6-digit code'}
+                        value={code}
+                        onChange={(event) => setCode(event.target.value)}
+                      />
+                    </label>
+                  </div>
+                  <button type="button" className="landing-auth-submit" onClick={onCreate}>
+                    {mode === 'signup' ? 'Sign up' : 'Log in'}
+                  </button>
+                  <button type="button" className="landing-auth-google" onClick={onCreate}>
+                    Continue with Google
+                  </button>
+                  <p className="landing-auth-switch">
+                    {mode === 'signup' ? 'Already have an account?' : 'Need an account?'}{' '}
+                    <button type="button" onClick={() => (mode === 'signup' ? goLogin() : goSignup())}>
+                      {mode === 'signup' ? 'Log in' : 'Sign up here'}
+                    </button>
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+          <p className="landing-auth-footer-note">
+            <span>Welcome to join our </span>
+            <strong>Discord Channel</strong>
+            <span> and </span>
+            <em>Weixin group</em>
+            <span> to meet more vtuber friends</span>
+          </p>
+        </>
+      ) : (
+        <>
+          <div className="hero-bg-layer">
+            <img className="hero-bg-sky" src={LANDING_HERO_FIGMA_1146.sky} alt="" />
+            <img className="hero-bg-glow" src={LANDING_HERO_FIGMA_1146.skyGlow} alt="" />
+          </div>
+          <div className="hero-orbit hero-orbit-left" aria-hidden>
+            <img src={LANDING_HERO_FIGMA_1146.ellipseLeft} alt="" />
+          </div>
+          <div className="hero-orbit hero-orbit-right" aria-hidden>
+            <img src={LANDING_HERO_FIGMA_1146.ellipseRight} alt="" />
+          </div>
+          <div className="hero-center-group">
+            <div className="hero-orbit hero-orbit-center-a" aria-hidden>
+              <img src={LANDING_HERO_FIGMA_1146.ellipseCenterA} alt="" />
+            </div>
+            <div className="hero-orbit hero-orbit-center-b" aria-hidden>
+              <img src={LANDING_HERO_FIGMA_1146.ellipseCenterB} alt="" />
+            </div>
+            <img className="hero-vrm-silhouette" src={LANDING_HERO_FIGMA_1146.vrm} alt="" />
+            <button type="button" className="hero-play" onClick={goLogin} aria-label="Create Streamer">
+              <img src={LANDING_HERO_FIGMA_1146.play} alt="" />
+            </button>
+          </div>
+          <header className="thin-header">
+            <span className="hero-tagline-left">Turn Your Original Character into AI Vtuber</span>
+            <strong className="hero-brand">
+              <img className="hero-brand__mark" src={LANDING_HERO_FIGMA_1146.wingMark} alt="" />
+              <span className="hero-wing">🪽</span>
+              <span>ECHUU</span>
+              <b>AI Vtuber Live Streaming Platform</b>
+            </strong>
+            <span className="hero-tagline-right">To Recreate Life out of Live</span>
+            <span className="hero-email">cory@anngel.live</span>
+          </header>
+          <div className="orb-nav">
+            <button type="button" className="hero-nav-button hero-about-button" onClick={() => setMode('about')}>
+              About
+            </button>
+            <button type="button" className="hero-nav-button hero-create-button" onClick={goLogin}>
+              Create Streamer
+            </button>
+            <button type="button" className="hero-nav-button hero-playground-button" onClick={onPlayground}>
+              Playground
+            </button>
+          </div>
+          {mode === 'about' ? (
+            <div className="landing-copy">
+              <h2>What is Echuu?</h2>
+              <p>A one-take AI VTuber studio for original characters, live scenes, persona memory, and audience interaction.</p>
+            </div>
+          ) : null}
+          <p className="footer-note">
+            <span>Welcome to Join our </span>
+            <strong>Discord Channel</strong>
+            <span> and </span>
+            <em>Weixin group</em>
+            <span> to meet more friends and asking for help</span>
+          </p>
+        </>
+      )}
+    </section>
+  );
+}
+
+function PlaygroundStage({
+  isAuthenticated,
+  onEnterLive,
+  onStartCreatorLive,
+  onRequireLogin,
+  onSignUp,
+  onSignOut,
+}: {
+  isAuthenticated: boolean;
+  onEnterLive: (card: PlaygroundStreamCard) => void;
+  onStartCreatorLive: (preset: CreatorStreamPreset) => void;
+  onRequireLogin: () => void;
+  onSignUp: () => void;
+  onSignOut: () => void;
+}) {
+  const [view, setView] = useState({ x: -760, y: -360, scale: 0.72 });
+  const [drag, setDrag] = useState<{ px: number; py: number; x: number; y: number } | null>(null);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [dashboardView, setDashboardView] = useState<DashboardView | null>(null);
+  const [streamModalOpen, setStreamModalOpen] = useState(false);
+  const [win, setWin] = useState(() => ({
+    w: typeof window !== 'undefined' ? window.innerWidth : 1280,
+    h: typeof window !== 'undefined' ? window.innerHeight : 720,
+  }));
+  const [quickStream, setQuickStream] = useState({
+    model: 'Cory default VRM',
+    persona: '温柔、好奇，会主动回应观众的记忆修复型主播',
+    topic: 'Late night memory repair',
+  });
+  const viewportRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const onResize = () => setWin({ w: window.innerWidth, h: window.innerHeight });
+    onResize();
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  const visibleCards = useMemo(() => {
+    const { w: bw, h: bh } = PLAYGROUND_CARD_BOUNDS;
+    const width = win.w / view.scale;
+    const height = win.h / view.scale;
+    const minX = -view.x / view.scale - bw;
+    const minY = -view.y / view.scale - bh;
+    const maxX = minX + width + bw * 2;
+    const maxY = minY + height + bh * 2;
+    return playgroundStreamCatalog
+      .filter((card) => card.x + bw > minX && card.x < maxX && card.y + bh > minY && card.y < maxY)
+      .sort((a, b) => a.id.localeCompare(b.id, 'en'));
+  }, [view, win]);
+  const enterChannel = (card: PlaygroundStreamCard) => {
+    if (!isAuthenticated) {
+      onRequireLogin();
+      return;
+    }
+    onEnterLive(card);
+  };
+  const openDashboard = (viewId: DashboardView) => {
+    setDashboardView(viewId);
+    setProfileOpen(false);
+  };
+  const handleProfileMenu = (viewId: DashboardView) => (isAuthenticated ? openDashboard(viewId) : onRequireLogin());
+  const openStreamModal = () => {
+    if (!isAuthenticated) {
+      onRequireLogin();
+      return;
+    }
+    setProfileOpen(false);
+    setDashboardView(null);
+    setStreamModalOpen(true);
+  };
+  const updateQuickStream = (field: keyof typeof quickStream) => (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
+    setQuickStream((value) => ({ ...value, [field]: event.target.value }));
+  };
+
+  return (
+    <section
+      className="screen infinite-playground"
+      ref={viewportRef}
+      onPointerDown={(event) => setDrag({ px: event.clientX, py: event.clientY, x: view.x, y: view.y })}
+      onPointerMove={(event) => {
+        if (!drag) return;
+        setView((value) => ({ ...value, x: drag.x + event.clientX - drag.px, y: drag.y + event.clientY - drag.py }));
+      }}
+      onPointerUp={() => setDrag(null)}
+      onPointerLeave={() => setDrag(null)}
+      onWheel={(event) => {
+        const nextScale = Math.min(1.2, Math.max(0.45, view.scale - event.deltaY * 0.0007));
+        setView((value) => ({ ...value, scale: nextScale }));
+      }}
+    >
+      <div className="playground-sky-r3f-wrap" aria-hidden="true">
+        <PlaygroundSky />
+        <div className="playground-sky-r3f-bloom" />
+        <div className="playground-sky-r3f-mist" />
+      </div>
+      <header className="playground-top-chrome">
+        <span className="playground-top-chrome__left">Turn Your Original Character into AI Vtuber</span>
+        <div className="playground-top-chrome__center">
+          <img className="playground-top-chrome__star" src={publicUrl('figma/playground-ux/pg-star-logo.png')} alt="" width={32} height={30} />
+          <strong>ECHUU</strong>
+          <span>AI Vtuber Live Streaming Platform</span>
+        </div>
+        <div className="playground-top-chrome__right-block">
+          <span className="playground-top-chrome__right">To Recreate Life out of Live</span>
+          <span className="playground-top-chrome__email">cory@anngel.live</span>
+        </div>
+      </header>
+      <div className="profile-menu-root" onPointerDown={(event) => event.stopPropagation()}>
+        <button className="profile-avatar-button" onClick={() => setProfileOpen((value) => !value)} aria-label="Open profile menu">
+          <span className="profile-avatar-art" />
+        </button>
+        {profileOpen ? (
+          <div className="profile-dropdown">
+            {isAuthenticated ? (
+              <>
+                <button onClick={() => openDashboard('profile')}>PROFILE</button>
+                <button onClick={() => openDashboard('channel')}>CHANNEL</button>
+                <button onClick={() => openDashboard('character')}>CHARACTER</button>
+                <button onClick={() => openDashboard('history')}>HISTORY</button>
+                <button
+                  onClick={() => {
+                    onSignOut();
+                    setProfileOpen(false);
+                  }}
+                >
+                  SIGN OUT
+                </button>
+              </>
+            ) : (
+              <>
+                <button onClick={onSignUp}>SIGN UP</button>
+                <button onClick={onRequireLogin}>LOG IN</button>
+              </>
+            )}
+          </div>
+        ) : null}
+      </div>
+      <div
+        className="canvas-world"
+        style={{
+          width: PLAYGROUND_WORLD.width,
+          height: PLAYGROUND_WORLD.height,
+          transform: `translate3d(${view.x}px, ${view.y}px, 0) scale(${view.scale})`,
+        }}
+      >
+        {visibleCards.map((card, visibleIndex) => (
+          <button
+            type="button"
+            className="playground-stream-oval"
+            key={card.id}
+            aria-label={`${card.title}, Created by ${card.author}`}
+            onClick={(event) => {
+              event.stopPropagation();
+              enterChannel(card);
+            }}
+            style={{
+              left: card.x,
+              top: card.y,
+              ['--grow-stagger' as string]: String(visibleIndex % 48),
+            }}
+          >
+            <span className="playground-stream-oval__rotor">
+              <span className="playground-stream-oval__ellipse" aria-hidden>
+                <img className="playground-stream-oval__portrait" src={card.portraitSrc} alt="" loading="lazy" decoding="async" />
+                <img className="playground-stream-oval__frame" src={card.frameSrc} alt="" loading="lazy" decoding="async" />
+              </span>
+            </span>
+            <span className="playground-stream-oval__caption">
+              <span className="playground-stream-oval__play">
+                <img src={PLAYGROUND_PLAY_ICON} width={31} height={35} alt="" decoding="async" />
+              </span>
+              <span className="playground-stream-oval__meta">
+                <strong>{card.title}</strong>
+                <span className="playground-stream-oval__author">Created by {card.author}</span>
+                <span className="playground-stream-oval__watched">{card.watched}</span>
+              </span>
+            </span>
+          </button>
+        ))}
+      </div>
+      <div className="playground-figma-dock" onPointerDown={(event) => event.stopPropagation()}>
+        <img className="playground-figma-dock__pan" src={publicUrl('figma/playground-ux/pan.svg')} alt="" aria-hidden />
+        <button type="button" className="playground-figma-dock__pill playground-figma-dock__pill--left" onClick={() => openDashboard('help')} aria-label="About">
+          <img src={publicUrl('figma/playground-ux/about-btn.svg')} alt="" width={91} height={83} decoding="async" />
+        </button>
+        <button type="button" className="playground-figma-dock__start" onClick={openStreamModal} aria-label="开始直播">
+          <img src={publicUrl('figma/playground-ux/start-stream-btn.svg')} alt="" width={168} height={142} decoding="async" />
+        </button>
+        <button type="button" className="playground-figma-dock__pill playground-figma-dock__pill--right" onClick={() => openDashboard('help')} aria-label="Contact">
+          <img src={publicUrl('figma/playground-ux/contact-btn.svg')} alt="" width={91} height={83} decoding="async" />
+        </button>
+      </div>
+      <p className="playground-dock-caption">
+        <span className="playground-dock-caption__live">Start Live</span>
+        <span className="playground-dock-caption__sub">
+          Welcome to join our <em>Discord channel</em> and <strong>WeChat group</strong> to meet more creators and friends!
+        </span>
+      </p>
+      <div className="canvas-hint">
+        Drag to pan · wheel to zoom · visible {visibleCards.length} / {playgroundStreamCatalog.length} rooms (virtual)
+      </div>
+      {dashboardView ? (
+        <CreatorDashboard activeView={dashboardView} onChange={handleProfileMenu} onClose={() => setDashboardView(null)} />
+      ) : null}
+      {streamModalOpen ? (
+        <section
+          className="quick-stream-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="create-stream-title"
+          onPointerDown={(event) => {
+            if (event.target === event.currentTarget) setStreamModalOpen(false);
+          }}
+        >
+          <div className="quick-stream-modal-anchor" onPointerDown={(event) => event.stopPropagation()}>
+            <div className="quick-stream-modal-glow">
+              <div className="quick-stream-card">
+                <button type="button" className="quick-stream-close" onClick={() => setStreamModalOpen(false)} aria-label="关闭">
+                  ×
+                </button>
+                <h2 id="create-stream-title">创建直播</h2>
+                <div className="quick-stream-fields">
+                  <label>
+                    <span>设定模型</span>
+                    <select value={quickStream.model} onChange={updateQuickStream('model')}>
+                      <option>Cory default VRM</option>
+                      <option>Angel sample VRM</option>
+                      <option>Upload new model</option>
+                    </select>
+                  </label>
+                  <label>
+                    <span>设定人设</span>
+                    <textarea value={quickStream.persona} onChange={updateQuickStream('persona')} rows={3} />
+                  </label>
+                  <label>
+                    <span>设定直播主题</span>
+                    <input maxLength={20} value={quickStream.topic} onChange={updateQuickStream('topic')} />
+                  </label>
+                </div>
+                <button
+                  type="button"
+                  className="quick-stream-confirm"
+                  onClick={() => {
+                    setStreamModalOpen(false);
+                    onStartCreatorLive({
+                      model: quickStream.model,
+                      persona: quickStream.persona,
+                      topic: quickStream.topic,
+                    });
+                  }}
+                >
+                  确认
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+      ) : null}
+    </section>
+  );
+}
+
+function OnboardingStage({ onDone }: { onDone: () => void }) {
+  const [step, setStep] = useState(0);
+  const [character, setCharacter] = useState(1);
+  const [topic, setTopic] = useState('Late night memory repair');
+  const next = () => (step < 2 ? setStep(step + 1) : onDone());
+
+  return (
+    <section className="screen onboarding-screen">
+      <div className="wizard-head">
+        <h2>Onboarding</h2>
+        <div>{['Model', 'Persona', 'Topic'].map((item, index) => <span className={index === step ? 'active' : ''} key={item}>{item}</span>)}</div>
+      </div>
+      {step === 0 ? (
+        <div className="character-step">
+          <div className="avatar-carousel">
+            <button onClick={() => setCharacter(Math.max(0, character - 1))}><ChevronLeft /></button>
+            {[0, 1, 2].map((item) => <MockAvatar key={item} size="lg" muted={item !== character} label={item === character ? 'Selected' : ''} />)}
+            <button onClick={() => setCharacter(Math.min(2, character + 1))}><ChevronRight /></button>
+          </div>
+          <aside className="thumb-rail">
+            {[0, 1, 2, 3, 4].map((item) => <button className={item === character ? 'active' : ''} key={item} onClick={() => setCharacter(item % 3)}><MockAvatar size="sm" /><span>Auto shot {item + 1}</span></button>)}
+          </aside>
+        </div>
+      ) : null}
+      {step === 1 ? (
+        <div className="persona-step">
+          <MockAvatar size="lg" />
+          <div className="persona-card">
+            <h3>Cory <Edit3 size={18} /></h3>
+            <p>Default persona: curious, soft-spoken, slightly theatrical. Likes finding forgotten memories in chat.</p>
+            <button>AI continue</button>
+            <button>Choose template</button>
+          </div>
+        </div>
+      ) : null}
+      {step === 2 ? (
+        <div className="topic-step">
+          <div className="blender-mock">
+            <MockAvatar size="lg" muted />
+            <MockAvatar size="lg" />
+          </div>
+          <div className="topic-panel">
+            <label>直播主题 20 char max</label>
+            <input maxLength={20} value={topic} onChange={(e) => setTopic(e.target.value)} />
+            <h3>Voice preview</h3>
+            {voices.map((voice) => <button key={voice}><Mic2 size={16} /> {voice} <Play size={15} /></button>)}
+          </div>
+        </div>
+      ) : null}
+      <button className="primary wizard-next" onClick={next}>{step < 2 ? 'Next step' : 'Enter live room'}</button>
+    </section>
+  );
+}
+
+function LiveStage({ onEnd, preset }: { onEnd: () => void; preset: CreatorStreamPreset | null }) {
+  const [tool, setTool] = useState('Persona');
+  const [topic, setTopic] = useState(() => preset?.topic ?? 'Late night memory repair');
+  const [started, setStarted] = useState(false);
+
+  useEffect(() => {
+    if (preset?.topic) setTopic(preset.topic);
+  }, [preset]);
+
+  return (
+    <section className="screen live-screen">
+      <aside className="live-tools">
+        {tools.map((item) => <button className={tool === item ? 'active' : ''} key={item} onClick={() => setTool(item)}>{item}</button>)}
+      </aside>
+      <main className="live-stage">
+        <div className="stream-canvas">
+          <MockAvatar size="lg" label={started ? 'Live' : 'Preview'} />
+          <div className="script-card">
+            <strong>Next 2 lines</strong>
+            <p>1. I remember the color of the window.</p>
+            <p>2. Chat, should we open the old room?</p>
+          </div>
+        </div>
+        <div className="player-bar">
+          <button onClick={() => setStarted(!started)}>{started ? 'Pause' : 'Start Live'}</button>
+          <input value={topic} maxLength={20} onChange={(e) => setTopic(e.target.value)} />
+          <button onClick={onEnd}>End</button>
+        </div>
+      </main>
+      <aside className="monitor">
+        <h3>{tool}</h3>
+        <p>
+          {tool === 'Persona'
+            ? preset?.persona ?? 'Persona and Background support AI continuation and template selection.'
+            : 'Panel is viewable before live starts; fake data keeps flow complete.'}
+        </p>
+        <button>AI continue</button>
+        <button>Template</button>
+      </aside>
+    </section>
+  );
+}
+
+function EndingStage({ onResume, onLeave }: { onResume: () => void; onLeave: () => void }) {
+  return (
+    <section className="screen ending-screen">
+      <img className="ending-bg" src={publicUrl('figma/ending/stream-end-mvp.png')} alt="Stream end MVP" />
+      <div className="ending-result-card" aria-hidden="true">
+        <span>That Hiiiiit!</span>
+        <strong>virtual cat-parenting</strong>
+        <small>23:14 - 23:47</small>
+        <p>You stayed · 28 min<br />Interactions · 4</p>
+      </div>
+      <div className="ending-actions">
+        <button onClick={onResume}><RotateCcw size={16} /> Resume later</button>
+        <button onClick={onLeave}>Leave</button>
+      </div>
+    </section>
+  );
+}
+
+function FigmaDrivenStage({
+  stageId,
+  shotSrc,
+  shotLabel,
+  onCreate,
+  onPlayground,
+  onEnterLive,
+  onNextShot,
+  onPrevShot,
+  onEnd,
+  onAuthSubmit,
+}: {
+  stageId: StageId;
+  shotSrc: string;
+  shotLabel: string;
+  onCreate: () => void;
+  onPlayground: () => void;
+  onEnterLive: () => void;
+  onNextShot: () => void;
+  onPrevShot: () => void;
+  onEnd: () => void;
+  onAuthSubmit: () => void;
+}) {
+  const [authForm, setAuthForm] = useState({ email: 'cory@anngel.live', code: '111111' });
+  const [persona, setPersona] = useState('温柔、好奇，会主动回应观众的记忆修复型主播。');
+  const [topic, setTopic] = useState('Late night memory');
+  const [voice, setVoice] = useState(voices[0]);
+
+  return (
+    <section className={`screen figma-stage figma-stage-${stageId}`}>
+      <img className="figma-main" key={shotSrc} src={shotSrc} alt={shotLabel} />
+      <div className="figma-vignette" />
+      {stageId === 'landing' ? (
+        <>
+          <button className="hotspot about" onClick={onPrevShot} aria-label="About" />
+          <button className="hotspot create" onClick={onCreate} aria-label="Create streamer" />
+          <button className="hotspot playground" onClick={onPlayground} aria-label="Playground" />
+          <button className="hotspot auth-submit" onClick={onAuthSubmit} aria-label="Submit auth" />
+          <button className="hotspot auth-toggle" onClick={onNextShot} aria-label="Switch login signup" />
+          {shotLabel !== 'Home' ? (
+            <div className="auth-live-form">
+              <input
+                aria-label="Email"
+                placeholder="Email"
+                value={authForm.email}
+                onChange={(event) => setAuthForm((value) => ({ ...value, email: event.target.value }))}
+              />
+              <input
+                aria-label="Verification code"
+                placeholder="Verification code"
+                value={authForm.code}
+                onChange={(event) => setAuthForm((value) => ({ ...value, code: event.target.value }))}
+              />
+              <button onClick={onAuthSubmit}>{shotLabel === 'Sign up' ? 'Sign Up' : 'Log In'}</button>
+              <button className="google-auth" onClick={onAuthSubmit}>Google</button>
+              <button className="auth-mode-link" onClick={onNextShot}>
+                {shotLabel === 'Sign up' ? 'Already have account? Log in' : 'Need an account? Sign up'}
+              </button>
+            </div>
+          ) : null}
+        </>
+      ) : null}
+      {stageId === 'playground' ? (
+        <>
+          <button className="hotspot channel-main" onClick={onEnterLive} aria-label="Enter channel" />
+          <button className="hotspot create-live" onClick={onCreate} aria-label="Create live" />
+        </>
+      ) : null}
+      {stageId === 'onboarding' ? (
+        <>
+          <div className="onboarding-progress">
+            {['Model', 'Persona', 'Topic'].map((step) => (
+              <span className={shotLabel === step || (shotLabel === 'Character' && step === 'Model') ? 'active' : ''} key={step}>{step}</span>
+            ))}
+          </div>
+          {shotLabel === 'Persona' ? (
+            <div className="persona-live-form">
+              <label>
+                人格设定
+                <textarea value={persona} onChange={(event) => setPersona(event.target.value)} />
+              </label>
+              <button>AI continue</button>
+              <button>Template</button>
+            </div>
+          ) : null}
+          {shotLabel === 'Topic' ? (
+            <div className="topic-live-form">
+              <label>
+                直播主题
+                <input maxLength={20} value={topic} onChange={(event) => setTopic(event.target.value)} />
+              </label>
+              <label>
+                声音
+                <select value={voice} onChange={(event) => setVoice(event.target.value)}>
+                  {voices.map((item) => <option key={item}>{item}</option>)}
+                </select>
+              </label>
+              <button className="topic-send-button" onClick={onEnterLive} aria-label="Send topic and enter live">
+                Send
+              </button>
+            </div>
+          ) : null}
+          {shotLabel === 'Topic' ? <button className="hotspot topic-send-hotspot" onClick={onEnterLive} aria-label="Send topic and enter live" /> : null}
+          <button className="hotspot carousel-left" onClick={onPrevShot} aria-label="Previous onboarding frame" />
+          <button className="hotspot carousel-right" onClick={onNextShot} aria-label="Next onboarding frame" />
+          <button className="hotspot onboarding-next" onClick={shotLabel === 'Topic' ? onEnterLive : onNextShot} aria-label="Next onboarding step" />
+        </>
+      ) : null}
+      {stageId === 'live' ? (
+        <>
+          <button className="hotspot live-monitor-one" onClick={onPrevShot} aria-label="Previous monitor" />
+          <button className="hotspot live-monitor-two" onClick={onNextShot} aria-label="Next monitor" />
+          <button className="hotspot live-end" onClick={onEnd} aria-label="End live" />
+        </>
+      ) : null}
+    </section>
+  );
+}
+
+function App() {
+  const [stageId, setStageId] = useState<StageId>('loading');
+  const [referenceVisible, setReferenceVisible] = useState(false);
+  const [shotIndex, setShotIndex] = useState(0);
+  const [isAuthenticated, setIsAuthenticated] = useState(() => localStorage.getItem('echuu-preview-auth') === 'true');
+  const [audienceStream, setAudienceStream] = useState<PlaygroundStreamCard | null>(null);
+  const [creatorLivePreset, setCreatorLivePreset] = useState<CreatorStreamPreset | null>(null);
+  const stageIndex = stages.findIndex((stage) => stage.id === stageId);
+  const stage = stages[stageIndex] ?? stages[0];
+
+  useEffect(() => {
+    if (shotIndex >= stage.shots.length) setShotIndex(0);
+  }, [shotIndex, stage.shots.length]);
+
+  const goToIndex = useCallback((index: number) => {
+    setStageId(stages[clampIndex(index)].id);
+    setShotIndex(0);
+  }, []);
+  const next = useCallback(() => goToIndex(stageIndex + 1), [goToIndex, stageIndex]);
+  const prev = useCallback(() => goToIndex(stageIndex - 1), [goToIndex, stageIndex]);
+  const reset = useCallback(() => goToIndex(0), [goToIndex]);
+  const goLogin = useCallback(() => {
+    setStageId('landing');
+    setShotIndex(2);
+  }, []);
+  const goSignUp = useCallback(() => {
+    setStageId('landing');
+    setShotIndex(1);
+  }, []);
+  const completeAuth = useCallback(() => {
+    localStorage.setItem('echuu-preview-auth', 'true');
+    setIsAuthenticated(true);
+    goToIndex(3);
+  }, [goToIndex]);
+  const signOut = useCallback(() => {
+    localStorage.removeItem('echuu-preview-auth');
+    setIsAuthenticated(false);
+  }, []);
+  const requestCreate = useCallback(() => {
+    if (isAuthenticated) {
+      goToIndex(3);
+      return;
+    }
+    goLogin();
+  }, [goLogin, goToIndex, isAuthenticated]);
+  const enterAudienceView = useCallback((card?: PlaygroundStreamCard | null) => {
+    setAudienceStream(card ?? null);
+    setStageId('live');
+    setShotIndex(0);
+  }, []);
+  const enterStreamerRoom = useCallback(() => {
+    setCreatorLivePreset(null);
+    setStageId('live');
+    setShotIndex(1);
+  }, []);
+  const startCreatorLiveFromPlayground = useCallback((form: CreatorStreamPreset) => {
+    setCreatorLivePreset(form);
+    setStageId('live');
+    setShotIndex(1);
+  }, []);
+  const requestChannel = useCallback(() => {
+    if (isAuthenticated) {
+      enterAudienceView();
+      return;
+    }
+    goLogin();
+  }, [enterAudienceView, goLogin, isAuthenticated]);
+
+  usePreviewHotkeys(setStageId, next, prev, reset, () => setReferenceVisible((value) => !value));
+
+  const currentShot = useMemo(() => stage.shots[shotIndex], [shotIndex, stage.shots]);
+  const nextShot = useCallback(() => {
+    if (stage.shots.length === 0) return;
+    setShotIndex((value) => (value + 1) % stage.shots.length);
+  }, [stage.shots.length]);
+  const prevShot = useCallback(() => {
+    if (stage.shots.length === 0) return;
+    setShotIndex((value) => (value - 1 + stage.shots.length) % stage.shots.length);
+  }, [stage.shots.length]);
+  const isFigmaDriven = Boolean(
+    currentShot && stageId !== 'loading' && stageId !== 'landing' && stageId !== 'ending' && stageId !== 'playground' && stageId !== 'live',
+  );
+  const isAudienceLiveView = stageId === 'live' && shotIndex === 0;
+  const [globalUserOpen, setGlobalUserOpen] = useState(false);
+  const showPreviewChrome = stageId !== 'loading' && stageId !== 'landing';
+  const usesSharedSky = stageId === 'loading' || stageId === 'landing';
+
+  return (
+    <div className={`app ${usesSharedSky ? 'has-shared-sky' : ''} ${isFigmaDriven ? 'is-figma-driven' : ''} ${stageId === 'playground' ? 'is-playground' : ''} ${stageId === 'live' && shotIndex === 0 ? 'is-audience-live' : ''}`}>
+      {usesSharedSky ? (
+        <div className={`shared-sky-backdrop shared-sky-backdrop--${stageId}`} aria-hidden="true">
+          <LoadingSky />
+        </div>
+      ) : null}
+      {showPreviewChrome && stageId !== 'playground' ? (
+        <div className="global-user-menu">
+          <button className="profile-avatar-button" onClick={() => setGlobalUserOpen((value) => !value)} aria-label="Open user menu">
+            <span className="profile-avatar-art" />
+          </button>
+          {globalUserOpen ? (
+            <div className="profile-dropdown">
+              {isAuthenticated ? (
+                <>
+                  <button onClick={() => { setGlobalUserOpen(false); goToIndex(2); }}>PROFILE</button>
+                  <button onClick={() => { setGlobalUserOpen(false); goToIndex(2); }}>CHANNEL</button>
+                  <button onClick={() => { setGlobalUserOpen(false); goToIndex(2); }}>CHARACTER</button>
+                  <button onClick={() => { setGlobalUserOpen(false); goToIndex(2); }}>HISTORY</button>
+                  <button onClick={() => { setGlobalUserOpen(false); signOut(); }}>SIGN OUT</button>
+                </>
+              ) : (
+                <>
+                  <button onClick={() => { setGlobalUserOpen(false); goSignUp(); }}>SIGN UP</button>
+                  <button onClick={() => { setGlobalUserOpen(false); goLogin(); }}>LOG IN</button>
+                </>
+              )}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+      {showPreviewChrome && !isAudienceLiveView ? (
+        <StageChrome stage={stage} stageIndex={stageIndex} total={stages.length} onPrev={prev} onNext={next} />
+      ) : null}
+      {showPreviewChrome && !isAudienceLiveView ? (
+        <nav className="module-dock">
+          {stages.map((item, index) => (
+            <button className={item.id === stageId ? 'active' : ''} key={item.id} onClick={() => goToIndex(index)}>
+              {index + 1}
+            </button>
+          ))}
+        </nav>
+      ) : null}
+      <div className="viewport-shell">
+        <div className="screen-stack" key={stageId}>
+          {stageId === 'loading' ? <LoadingStage onComplete={() => goToIndex(1)} /> : null}
+          {isFigmaDriven && currentShot ? (
+            <FigmaDrivenStage
+              stageId={stageId}
+              shotSrc={currentShot.src}
+              shotLabel={currentShot.label}
+              onCreate={requestCreate}
+              onPlayground={() => goToIndex(2)}
+              onEnterLive={currentShot.label === 'Topic' ? enterStreamerRoom : requestChannel}
+              onNextShot={nextShot}
+              onPrevShot={prevShot}
+              onEnd={() => goToIndex(5)}
+              onAuthSubmit={completeAuth}
+            />
+          ) : null}
+          {!isFigmaDriven && stageId === 'landing' ? (
+            <LandingStage
+              initialAuth={shotIndex === 1 ? 'signup' : shotIndex === 2 ? 'login' : 'home'}
+              onLandingShot={setShotIndex}
+              onCreate={requestCreate}
+              onPlayground={() => goToIndex(2)}
+            />
+          ) : null}
+          {!isFigmaDriven && stageId === 'playground' ? (
+            <PlaygroundStage
+              isAuthenticated={isAuthenticated}
+              onEnterLive={enterAudienceView}
+              onStartCreatorLive={startCreatorLiveFromPlayground}
+              onRequireLogin={goLogin}
+              onSignUp={goSignUp}
+              onSignOut={signOut}
+            />
+          ) : null}
+          {!isFigmaDriven && stageId === 'onboarding' ? <OnboardingStage onDone={enterStreamerRoom} /> : null}
+          {!isFigmaDriven && stageId === 'live' && shotIndex === 0 ? (
+            <AudienceLiveRoom
+              stream={audienceStream}
+              catalog={playgroundStreamCatalog}
+              onBack={() => {
+                setAudienceStream(null);
+                goToIndex(2);
+              }}
+              onEnd={() => goToIndex(5)}
+              onSwitchStream={setAudienceStream}
+            />
+          ) : null}
+          {!isFigmaDriven && stageId === 'live' && shotIndex !== 0 ? <LiveStage onEnd={() => goToIndex(5)} preset={creatorLivePreset} /> : null}
+          {stageId === 'ending' ? <EndingStage onResume={() => goToIndex(4)} onLeave={() => goToIndex(1)} /> : null}
+        </div>
+        {currentShot && !isFigmaDriven && !isAudienceLiveView ? (
+          <div className={`reference-ghost ${referenceVisible ? 'visible' : ''}`}>
+            <img src={currentShot.src} alt={`${stage.title} reference`} />
+          </div>
+        ) : null}
+      </div>
+      {showPreviewChrome && !isAudienceLiveView ? (
+        <ReferenceStrip shots={stage.shots} activeIndex={shotIndex} onSelect={setShotIndex} visible={referenceVisible} />
+      ) : null}
+      {showPreviewChrome && !isAudienceLiveView ? (
+        <div className="shortcut-help">
+          <span>1-6 jump</span>
+          <span>Space / Arrow next</span>
+          <span>F toggle Figma</span>
+          <span>R reset</span>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+export default App;
