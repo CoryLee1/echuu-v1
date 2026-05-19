@@ -685,10 +685,33 @@ button {
   gap: 8px;
 }
 
+.app.is-landing {
+  background: transparent;
+}
+
+.app.is-landing.has-shared-sky {
+  background: #53aee0;
+}
+
+.app.is-landing .viewport-shell,
+.app.is-landing .screen-stack {
+  width: 100vw;
+  height: 100vh;
+  max-height: none;
+  aspect-ratio: auto;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 0;
+}
+
+.app.is-landing .viewport-shell {
+  place-items: stretch;
+}
+
 .hero-screen {
   background: transparent;
   color: #393939;
-  filter: saturate(1.06) contrast(1.02);
+  overflow: hidden;
 }
 
 /* 与开屏 Loading 内 `loading-sky-soften` 同系调色，叠在透明 hero 上统一 HDR 观感 */
@@ -708,34 +731,36 @@ button {
   inset: 0;
   z-index: 0;
   overflow: hidden;
-  background: transparent;
+  background: #ffffff;
+  pointer-events: none;
 }
 
 .hero-bg-sky {
   position: absolute;
-  left: -6%;
-  top: -14%;
-  width: 122%;
-  height: 122%;
+  left: -3.1%;
+  top: 0;
+  width: 106.2%;
+  height: 100%;
   max-width: none;
   object-fit: cover;
-  object-position: 52% 28%;
+  object-position: center center;
   z-index: 0;
   pointer-events: none;
 }
 
 .hero-bg-glow {
   position: absolute;
-  inset: -14% -4% -8% -4%;
-  z-index: 1;
-  width: 108%;
-  height: 118%;
+  left: 0.29%;
+  top: -14.96%;
+  width: 106.9%;
+  height: 122.1%;
   max-width: none;
   object-fit: cover;
   object-position: center 42%;
-  opacity: 0.92;
+  z-index: 1;
+  opacity: 0.88;
   filter: blur(7.4px);
-  mix-blend-mode: screen;
+  mix-blend-mode: normal;
   pointer-events: none;
 }
 
@@ -774,12 +799,6 @@ button {
   max-width: 100%;
   transform: rotate(-47deg);
   transform-origin: center center;
-  cursor: pointer;
-  transition: transform 0.42s cubic-bezier(0.34, 1.45, 0.64, 1);
-}
-
-.hero-orbit__tilt:hover {
-  transform: rotate(-47deg) scale(1.08);
 }
 
 .hero-orbit__tilt--left {
@@ -791,20 +810,7 @@ button {
 }
 
 .hero-orbit__fill {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  display: block;
-  z-index: 0;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.38s ease;
-}
-
-.hero-orbit__tilt:hover .hero-orbit__fill {
-  opacity: 0.94;
+  display: none;
 }
 
 .hero-orbit__ring {
@@ -816,12 +822,7 @@ button {
   display: block;
   z-index: 1;
   pointer-events: none;
-  filter: drop-shadow(0 0 14px rgba(140, 255, 220, 0.42));
-  transition: filter 0.35s ease;
-}
-
-.hero-orbit__tilt:hover .hero-orbit__ring {
-  filter: drop-shadow(0 0 22px rgba(150, 255, 228, 0.72));
+  filter: none;
 }
 
 .hero-orbit-left {
@@ -866,7 +867,7 @@ button {
 }
 
 .hero-middle-oval-stack__tilt:hover {
-  transform: rotate(-47deg) scale(1.08);
+  transform: rotate(-47deg) scale(1.04);
 }
 
 .hero-middle-oval-stack__fill,
@@ -888,17 +889,17 @@ button {
 
 .hero-middle-oval-stack__tilt:hover .hero-middle-oval-stack__fill {
   opacity: 1;
-  filter: saturate(1.18) brightness(1.08);
+  filter: saturate(1.06) brightness(1.03);
 }
 
 .hero-middle-oval-stack__ring {
   z-index: 3;
-  filter: drop-shadow(0 0 14px rgba(160, 255, 220, 0.45));
+  filter: none;
   transition: filter 0.35s ease;
 }
 
 .hero-middle-oval-stack__tilt:hover .hero-middle-oval-stack__ring {
-  filter: drop-shadow(0 0 24px rgba(170, 255, 230, 0.78));
+  filter: drop-shadow(0 0 12px rgba(160, 255, 220, 0.35));
 }
 
 /* 与外层椭圆同容器：补偿父级 -47°，使人物在屏幕坐标约 142.37° */
@@ -912,7 +913,14 @@ button {
   object-position: center center;
   transform: rotate(189.37deg);
   transform-origin: center center;
-  filter: contrast(1.22) brightness(1.15) drop-shadow(0 10px 28px rgba(0, 0, 0, 0.62));
+  opacity: 0;
+  transition: opacity 0.35s ease;
+  filter: contrast(1.12) brightness(1.05) drop-shadow(0 10px 28px rgba(0, 0, 0, 0.45));
+  pointer-events: none;
+}
+
+.hero-middle-oval-stack__tilt:hover .hero-vrm-silhouette {
+  opacity: 1;
 }
 
 .hero-middle-oval-stack__tilt .hero-play {
@@ -940,21 +948,17 @@ button {
 .thin-header {
   position: absolute;
   z-index: 8;
-  top: clamp(28px, 4vh, 44px);
+  top: 40px;
   left: 50%;
-  width: min(86%, 1400px);
-  min-height: 56px;
+  width: min(78%, 1328px);
+  min-height: 24px;
   height: auto;
   transform: translateX(-50%);
   color: #fff;
-  font-size: clamp(9px, 0.72vw, 11px);
-  line-height: 1.25;
+  font-family: "League Spartan", "Spartan", ui-sans-serif, system-ui, sans-serif;
+  font-size: 8px;
+  line-height: 9px;
   letter-spacing: 0.02em;
-  mix-blend-mode: difference;
-}
-
-.thin-header strong {
-  color: #000;
 }
 
 .hero-tagline-left,
@@ -968,74 +972,64 @@ button {
 
 .hero-tagline-left {
   left: 0;
+  mix-blend-mode: difference;
 }
 
 .hero-tagline-right {
   left: 77.4%;
+  mix-blend-mode: difference;
 }
 
 .hero-email {
   right: 0;
+  mix-blend-mode: difference;
 }
 
 .hero-brand {
   left: 50%;
   top: 0;
-  width: min(300px, 38vw);
-  min-height: 52px;
+  width: min(240px, 34vw);
+  min-height: 24px;
   height: auto;
   transform: translateX(-50%);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: flex-start;
-  gap: 3px;
-  padding: 2px 8px 0;
+  gap: 2px;
+  padding: 0;
   text-align: center;
-  font-family: Georgia, "Times New Roman", serif;
-  font-style: italic;
-  font-weight: 800;
   mix-blend-mode: normal;
   white-space: normal;
 }
 
-.hero-brand__mark {
-  position: relative;
-  left: auto;
-  top: auto;
-  width: 32px;
-  height: 32px;
+.hero-brand__wing {
+  width: 24px;
+  height: 24px;
   display: block;
   object-fit: contain;
   pointer-events: none;
-  filter: drop-shadow(0 2px 10px rgba(0, 0, 0, 0.22));
 }
 
-.hero-brand__name {
+.hero-brand__title {
   display: block;
   margin: 0;
   padding: 0;
-  font-size: clamp(11px, 1.1vw, 13px);
+  font-family: "Shrikhand", Georgia, serif;
   font-style: italic;
-  font-weight: 800;
-  line-height: 1.15;
+  font-weight: 400;
+  font-size: 8px;
+  line-height: 12px;
   color: transparent;
   background: linear-gradient(180deg, #ffffff 0%, #a1ffb4 53.37%, #8bffea 100%);
   -webkit-background-clip: text;
   background-clip: text;
 }
 
+.hero-brand__mark,
+.hero-brand__name,
 .hero-brand__subtitle {
-  display: block;
-  margin: 0;
-  padding: 0;
-  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
-  font-style: normal;
-  font-weight: 600;
-  color: rgba(255, 255, 255, 0.92);
-  font-size: clamp(7px, 0.75vw, 9px);
-  line-height: 1.2;
-  text-shadow: 0 1px 6px rgba(20, 40, 55, 0.35);
+  display: none;
 }
 
 .hero-wing {
@@ -1049,24 +1043,39 @@ button {
   pointer-events: none;
 }
 
+/* Figma 05-HeroLandingPage：About / Create Streamer / Playground 仅为文字 (#393939)，无半透明白底卡片 */
 .hero-nav-button {
   position: absolute;
   top: 55.96%;
   width: 240px;
-  min-height: 28px;
-  padding: 6px 12px;
+  min-height: unset;
+  padding: 6px 0;
+  margin: 0;
   border: 0;
-  border-radius: 12px;
-  color: #2a2a2a;
-  background: rgba(255, 255, 255, 0.38);
-  box-shadow: 0 2px 16px rgba(25, 70, 65, 0.12);
-  backdrop-filter: blur(10px);
+  border-radius: 0;
+  color: #393939;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-tap-highlight-color: transparent;
   font-family: "MuseoModerno", ui-rounded, system-ui, sans-serif;
   font-size: clamp(13px, 1.05vw, 16px);
   font-weight: 500;
-  line-height: 1.2;
+  line-height: 25px;
   text-align: center;
+  letter-spacing: 0.02em;
   pointer-events: auto;
+  cursor: pointer;
+}
+
+.hero-nav-button:hover {
+  opacity: 0.92;
+}
+
+.hero-nav-button:focus-visible {
+  outline: 2px solid rgba(57, 57, 57, 0.38);
+  outline-offset: 4px;
+  border-radius: 2px;
 }
 
 .hero-nav-button::before {
@@ -1074,18 +1083,28 @@ button {
 }
 
 .hero-about-button {
-  left: calc(50% - min(480px, 29vw));
+  left: calc(50% - 492.5px);
   transform: translateX(-50%);
 }
 
 .hero-create-button {
-  left: 50%;
+  left: calc(50% + 0.5px);
   transform: translateX(-50%);
 }
 
 .hero-playground-button {
-  left: calc(50% + min(480px, 29vw));
+  left: calc(50% + 450.5px);
   transform: translateX(-50%);
+}
+
+@media (max-width: 1200px) {
+  .hero-about-button {
+    left: calc(50% - min(492.5px, 36vw));
+  }
+
+  .hero-playground-button {
+    left: calc(50% + min(450.5px, 36vw));
+  }
 }
 
 .landing-copy,
@@ -1512,6 +1531,289 @@ button {
   background-clip: text;
 }
 
+/* 05-HeroLandingPage SignUp / LogIn：复用 HeroLandingPage 组件语言，去掉居中毛玻璃弹窗 */
+.hero-screen.mode-login,
+.hero-screen.mode-signup {
+  background: transparent;
+  color: #393939;
+}
+
+.landing-auth-thin-header {
+  top: 40px;
+}
+
+.landing-auth-atmosphere-soften {
+  background:
+    radial-gradient(ellipse at 50% 40%, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0) 34%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(163, 232, 255, 0.12));
+}
+
+.landing-auth-hero-decor__middle {
+  left: 50%;
+  top: 32.6%;
+  width: min(62vw, 900px);
+  height: min(38vh, 360px);
+}
+
+.landing-auth-hero-decor__tilt {
+  width: min(52vw, 880px);
+  max-width: min(92vw, 880px);
+  opacity: 0.95;
+  transform: rotate(-6deg);
+}
+
+.landing-auth-hero-decor__ring {
+  filter: drop-shadow(0 0 10px rgba(115, 255, 220, 0.34));
+  transform: translateY(17%) scale(0.96);
+}
+
+.landing-auth-hero-decor__character {
+  left: 50%;
+  top: 16.6%;
+  width: min(43vw, 640px);
+  max-height: min(34vh, 330px);
+  transform: translateX(-50%) rotate(0deg) scale(1);
+  filter: brightness(1.08);
+  opacity: 1;
+  z-index: 4;
+}
+
+.landing-auth-side-link {
+  position: absolute;
+  z-index: 8;
+  left: calc(50% - min(590px, 34vw));
+  top: 45.6%;
+  transform: translate(-50%, -50%);
+  min-height: 0;
+  padding: 1px 7px;
+  border: 0;
+  border-radius: 8px;
+  background: rgba(132, 255, 211, 0.52);
+  color: rgba(70, 75, 76, 0.8);
+  font-family: "MuseoModerno", ui-rounded, system-ui, sans-serif;
+  font-size: clamp(20px, 2vw, 30px);
+  font-weight: 500;
+  line-height: 1.1;
+  text-shadow: 0 1px 8px rgba(255, 255, 255, 0.35);
+  cursor: pointer;
+}
+
+.landing-auth-side-play {
+  position: absolute;
+  z-index: 8;
+  left: calc(50% + min(620px, 36vw));
+  top: 45.8%;
+  width: clamp(36px, 3.6vw, 52px);
+  aspect-ratio: 1;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  transform: translate(-50%, -50%);
+  cursor: pointer;
+}
+
+.landing-auth-side-play img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  opacity: 0.88;
+  filter: drop-shadow(0 0 12px rgba(130, 255, 220, 0.5));
+}
+
+.landing-auth-arc-title {
+  position: absolute;
+  z-index: 7;
+  left: 50%;
+  top: 54.5%;
+  width: min(520px, 56vw);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.landing-auth-arc-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.landing-auth-arc-svg text {
+  font-family: "MuseoModerno", ui-rounded, system-ui, sans-serif;
+  font-size: 30px;
+  font-weight: 500;
+  fill: rgba(52, 52, 52, 0.62);
+  letter-spacing: 0.5px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.landing-auth-stage {
+  z-index: 8;
+  inset: auto auto 24.5% 50%;
+  width: min(530px, 52vw);
+  padding: 0;
+  display: block;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.landing-auth-card {
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  text-align: center;
+  pointer-events: auto;
+}
+
+.landing-auth-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 0;
+  align-items: center;
+  text-align: left;
+  width: 100%;
+}
+
+.landing-auth-label {
+  position: relative;
+  display: block;
+  margin: 0;
+}
+
+.landing-auth-label span {
+  position: absolute;
+  z-index: 2;
+  left: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-family: "MuseoModerno", ui-rounded, system-ui, sans-serif;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+  color: rgba(255, 255, 255, 0.68);
+  pointer-events: none;
+}
+
+.landing-auth-label input {
+  width: 100%;
+  min-height: 26px;
+  padding: 0 12px 0 72px;
+  border: 1px solid rgba(40, 115, 105, 0.42);
+  outline: 0;
+  border-radius: 999px 0 0 999px;
+  font-family: "MuseoModerno", ui-rounded, system-ui, sans-serif;
+  font-size: 11px;
+  font-weight: 500;
+  color: #14302c;
+  background: rgba(108, 246, 198, 0.64);
+  box-shadow:
+    inset 0 1px 4px rgba(255, 255, 255, 0.28),
+    0 2px 8px rgba(35, 90, 105, 0.1);
+}
+
+.landing-auth-label--password input {
+  border-left: 0;
+  border-radius: 0;
+  padding-left: 88px;
+  background: rgba(91, 225, 187, 0.64);
+}
+
+.landing-auth-submit {
+  width: 76px;
+  min-height: 26px;
+  margin: 0;
+  padding: 0 14px;
+  border: 1px solid rgba(10, 18, 20, 0.28);
+  border-radius: 999px;
+  font-family: "MuseoModerno", ui-rounded, system-ui, sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: rgba(245, 255, 252, 0.92);
+  background: rgba(36, 45, 45, 0.7);
+  box-shadow:
+    inset 0 1px 4px rgba(255, 255, 255, 0.22),
+    0 2px 8px rgba(0, 0, 0, 0.12);
+  transition: opacity 160ms ease;
+}
+
+.landing-auth-submit:hover {
+  transform: none;
+  opacity: 0.9;
+  box-shadow:
+    inset 0 1px 4px rgba(255, 255, 255, 0.22),
+    0 2px 8px rgba(0, 0, 0, 0.12);
+}
+
+.landing-auth-google {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: min(230px, 64%);
+  min-height: 26px;
+  margin-top: 8px;
+  padding: 0 16px;
+  border-radius: 999px;
+  font-family: "MuseoModerno", ui-rounded, system-ui, sans-serif;
+  font-size: 11px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.86) !important;
+  background: rgba(104, 116, 112, 0.6) !important;
+  border: 0 !important;
+  box-shadow: inset 0 1px 4px rgba(255, 255, 255, 0.18);
+}
+
+.landing-auth-google__mark {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.92);
+  color: #35a853;
+  font-family: Arial, sans-serif;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.landing-auth-switch {
+  margin: 10px 0 0;
+  font-family: "MuseoModerno", ui-rounded, system-ui, sans-serif;
+  font-size: 9px;
+  font-weight: 500;
+  color: rgba(5, 15, 15, 0.9);
+}
+
+.landing-auth-switch button {
+  color: rgba(238, 255, 0, 0.95);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.landing-auth-footer-note {
+  color: rgba(0, 0, 0, 0.9);
+  text-shadow: none;
+  bottom: 36px;
+  font-size: 9px;
+}
+
 @media (max-width: 640px) {
   .landing-auth-top {
     grid-template-columns: 1fr;
@@ -1525,6 +1827,475 @@ button {
     max-width: none;
     text-align: center;
   }
+}
+
+/* ═══════════════════════════════════════════════════════
+   Onboarding Steps — Figma 1147:1681 / 1733 / 1825
+   背景沿用 App 根级 shared-sky HDR
+   ═══════════════════════════════════════════════════════ */
+.onboarding-screen {
+  background: transparent;
+  position: relative;
+  padding: 0;
+  overflow: hidden;
+}
+
+.ob-step {
+  position: absolute;
+  inset: 0;
+  display: grid;
+}
+
+/* ─── Step 1: Character Selection ─── */
+.ob-step-character {
+  grid-template-columns: 1fr 200px;
+  grid-template-rows: auto 1fr auto;
+  gap: 0;
+  padding: 32px 28px 28px;
+}
+
+.ob-header {
+  grid-column: 1 / -1;
+  z-index: 4;
+}
+
+.ob-title {
+  margin: 0;
+  font-family: "MuseoModerno", ui-rounded, system-ui, sans-serif;
+  font-size: clamp(18px, 2vw, 26px);
+  font-weight: 600;
+  color: #1a1a1a;
+}
+
+.ob-title em {
+  font-style: italic;
+  color: transparent;
+  background: linear-gradient(90deg, #5ee8b7, #5ec8ff);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+.ob-subtitle {
+  margin: 4px 0 0;
+  font-size: 10px;
+  color: rgba(40, 60, 55, 0.6);
+}
+
+.ob-name-field {
+  grid-column: 1;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 8px;
+  z-index: 4;
+}
+
+.ob-name-label {
+  font-family: "MuseoModerno", ui-rounded, system-ui, sans-serif;
+  font-size: clamp(28px, 3.5vw, 42px);
+  font-weight: 700;
+  color: #111;
+}
+
+.ob-name-count {
+  font-size: 13px;
+  color: rgba(0, 0, 0, 0.4);
+}
+
+.ob-carousel-area {
+  grid-column: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  min-height: 0;
+}
+
+.ob-carousel-arrow {
+  position: absolute;
+  z-index: 5;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 38px;
+  height: 38px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.6);
+  color: #222;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.ob-carousel-arrow--left {
+  left: 2vw;
+}
+
+.ob-carousel-arrow--right {
+  right: 2vw;
+}
+
+.ob-carousel-stage {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: clamp(8px, 1.5vw, 20px);
+  width: 100%;
+  height: 100%;
+  padding-bottom: 40px;
+}
+
+.ob-carousel-item {
+  flex: 0 0 auto;
+  cursor: pointer;
+  transition: transform 0.3s ease, opacity 0.3s ease;
+}
+
+.ob-carousel-item--active {
+  transform: scale(1.15) translateY(-10px);
+  z-index: 3;
+}
+
+.ob-carousel-item--muted {
+  opacity: 0.5;
+  filter: grayscale(0.6) brightness(0.7);
+  transform: scale(0.85);
+}
+
+.ob-carousel-ring {
+  position: absolute;
+  bottom: 12px;
+  left: 10%;
+  right: 10%;
+  height: 0;
+  border: 2px solid rgba(100, 255, 220, 0.55);
+  border-radius: 50%;
+  padding-bottom: 12%;
+  pointer-events: none;
+}
+
+.ob-thumb-grid {
+  grid-column: 2;
+  grid-row: 1 / 4;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 8px;
+  overflow-y: auto;
+  align-content: start;
+  border-left: 2px solid rgba(140, 200, 220, 0.3);
+  margin-left: 12px;
+}
+
+.ob-thumb-item {
+  aspect-ratio: 1;
+  min-height: 0;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  overflow: hidden;
+  cursor: pointer;
+  background: rgba(230, 235, 240, 0.7);
+}
+
+.ob-thumb-item img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ob-thumb-item--active {
+  border-color: rgba(80, 220, 180, 0.8);
+  box-shadow: 0 0 12px rgba(80, 255, 200, 0.3);
+}
+
+.ob-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  align-items: center;
+  z-index: 4;
+}
+
+.ob-btn {
+  min-height: 32px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 999px;
+  font-family: "MuseoModerno", ui-rounded, system-ui, sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ob-btn--upload {
+  background: rgba(255, 110, 130, 0.85);
+  color: #fff;
+}
+
+.ob-btn--next {
+  background: rgba(100, 255, 200, 0.85);
+  color: #111;
+}
+
+/* ─── Step 2: Persona ─── */
+.ob-step-persona {
+  grid-template-columns: 1fr min(420px, 40vw);
+  grid-template-rows: auto 1fr auto;
+  gap: 0;
+  padding: 28px;
+}
+
+.ob-step-persona .ob-header {
+  grid-column: 1 / -1;
+  margin-bottom: 8px;
+}
+
+.ob-step-hint {
+  margin: 0;
+  font-size: 13px;
+  color: rgba(30, 50, 45, 0.8);
+}
+
+.ob-step-hint em {
+  font-style: italic;
+  color: transparent;
+  background: linear-gradient(90deg, #5ee8b7, #5ec8ff);
+  -webkit-background-clip: text;
+  background-clip: text;
+  font-weight: 600;
+}
+
+.ob-persona-avatar {
+  grid-column: 1;
+  grid-row: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ob-persona-panel {
+  grid-column: 2;
+  grid-row: 2;
+  padding: 24px;
+  border-radius: 24px;
+  background: rgba(240, 243, 246, 0.88);
+  backdrop-filter: blur(14px);
+  overflow-y: auto;
+}
+
+.ob-persona-name {
+  margin: 0 0 16px;
+  font-family: "MuseoModerno", ui-rounded, system-ui, sans-serif;
+  font-size: 36px;
+  font-weight: 700;
+  color: #111;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ob-persona-field {
+  margin-bottom: 16px;
+}
+
+.ob-persona-field h4 {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 800;
+  text-transform: uppercase;
+  color: #222;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ob-persona-field textarea {
+  width: 100%;
+  min-height: 60px;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.8);
+  font-size: 12px;
+  line-height: 1.5;
+  color: #333;
+  resize: vertical;
+  outline: 0;
+}
+
+.ob-voice-preview {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 14px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.7);
+}
+
+.ob-voice-wave {
+  letter-spacing: 2px;
+  font-size: 16px;
+  color: rgba(60, 60, 60, 0.5);
+  overflow: hidden;
+  max-width: 160px;
+}
+
+.ob-voice-label {
+  font-size: 11px;
+  color: rgba(80, 90, 86, 0.7);
+}
+
+.ob-persona-bottom {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ob-chat-preview {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  max-width: 380px;
+}
+
+.ob-chat-preview input {
+  flex: 1;
+  min-height: 32px;
+  padding: 0 14px;
+  border: 1px solid rgba(40, 100, 90, 0.2);
+  border-radius: 999px;
+  font-size: 11px;
+  color: #444;
+  background: rgba(255, 255, 255, 0.6);
+  outline: 0;
+}
+
+.ob-chat-preview button {
+  width: 32px;
+  height: 32px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(80, 200, 160, 0.7);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+/* ─── Step 3: Topic ─── */
+.ob-step-topic {
+  grid-template-columns: 1fr;
+  grid-template-rows: 1fr auto;
+  place-items: center;
+}
+
+.ob-topic-scene {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.ob-topic-bg-char {
+  position: absolute;
+  inset: -8%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  filter: blur(2.5px) brightness(1.08);
+  transform: scale(1.35);
+  opacity: 0.85;
+}
+
+.ob-topic-fg-silhouette {
+  position: relative;
+  z-index: 2;
+  filter: brightness(2) contrast(0.1) drop-shadow(0 4px 20px rgba(255, 255, 255, 0.6));
+  transform: scale(0.7);
+}
+
+.ob-topic-bar {
+  position: absolute;
+  z-index: 5;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px 8px 18px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.08);
+  white-space: nowrap;
+}
+
+.ob-topic-label {
+  font-family: "MuseoModerno", ui-rounded, system-ui, sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  color: #333;
+}
+
+.ob-topic-label em {
+  color: transparent;
+  background: linear-gradient(90deg, #5ee8b7, #5ec8ff);
+  -webkit-background-clip: text;
+  background-clip: text;
+  font-style: italic;
+  font-weight: 600;
+}
+
+.ob-topic-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  border: 1px solid rgba(80, 200, 180, 0.5);
+}
+
+.ob-topic-input {
+  min-width: 140px;
+  width: 160px;
+  min-height: 28px;
+  padding: 0 12px;
+  border: 0;
+  outline: 0;
+  font-family: "MuseoModerno", ui-rounded, system-ui, sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  color: #1a1a1a;
+  background: rgba(200, 255, 230, 0.5);
+}
+
+.ob-topic-send {
+  width: 32px;
+  height: 28px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0 999px 999px 0;
+  background: rgba(80, 200, 170, 0.8);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
 }
 
 .page-header,

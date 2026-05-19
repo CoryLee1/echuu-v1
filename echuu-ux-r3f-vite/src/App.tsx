@@ -95,18 +95,20 @@ function LoadingStage({ onComplete }: { onComplete: () => void }) {
 function LandingStage({
   onCreate,
   onPlayground,
+  onAuthSubmit,
   initialAuth = 'home',
   onLandingShot,
 }: {
   onCreate: () => void;
   onPlayground: () => void;
+  onAuthSubmit: () => void;
   initialAuth?: 'home' | 'login' | 'signup';
   onLandingShot?: (shotIndex: number) => void;
 }) {
   const [mode, setMode] = useState<'home' | 'login' | 'signup' | 'about'>(() =>
     initialAuth === 'login' || initialAuth === 'signup' ? initialAuth : 'home',
   );
-  const [email, setEmail] = useState<string>(SITE_CHROME_HEADER.contactEmail);
+  const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
 
   useEffect(() => {
@@ -144,81 +146,88 @@ function LandingStage({
             </div>
             <img className="landing-auth-hero-decor__character" src={LANDING_HERO_FIGMA_1146.characterFigure} alt="" />
           </div>
-          <header className="landing-auth-top">
-            <span className="landing-auth-top__left">{SITE_CHROME_HEADER.leftTagline}</span>
-            <div className="landing-auth-top__center">
-              <img className="landing-auth-top__logo" src={SITE_CHROME_STAR_LOGO_SRC} alt="" width={28} height={28} />
-              <strong>{SITE_CHROME_HEADER.brandName}</strong>
-              <span>{SITE_CHROME_HEADER.brandSubtitle}</span>
+          <header className="thin-header landing-auth-thin-header">
+            <span className="hero-tagline-left">{SITE_CHROME_HEADER.leftTagline}</span>
+            <div className="hero-brand">
+              <img className="hero-brand__wing" src={LANDING_HERO_FIGMA_1146.wingMark} alt="" width={24} height={24} />
+              <span className="hero-brand__title">{SITE_CHROME_HEADER.brandName} {SITE_CHROME_HEADER.brandSubtitle}</span>
             </div>
-            <span className="landing-auth-top__right">{SITE_CHROME_HEADER.rightTagline}</span>
+            <span className="hero-tagline-right">{SITE_CHROME_HEADER.rightTagline}</span>
+            <span className="hero-email">{SITE_CHROME_HEADER.contactEmail}</span>
           </header>
+          <button type="button" className="landing-auth-side-link" onClick={mode === 'signup' ? goSignup : goLogin}>
+            {mode === 'signup' ? 'Sign UP' : 'Log in'}
+          </button>
+          <button type="button" className="landing-auth-side-play" onClick={onAuthSubmit} aria-label={mode === 'signup' ? 'Sign up' : 'Log in'}>
+            <img src={LANDING_HERO_FIGMA_1146.play} alt="" />
+          </button>
+          <div className="landing-auth-arc-title" aria-hidden="true">
+            <svg viewBox="0 0 600 200" xmlns="http://www.w3.org/2000/svg" className="landing-auth-arc-svg">
+              <defs>
+                <path id="authArcPath" d="M 60,40 Q 300,160 540,40" fill="none" />
+              </defs>
+              <text>
+                <textPath href="#authArcPath" startOffset="50%" textAnchor="middle">
+                  {mode === 'signup' ? 'Create Your Own Account' : 'Login your Own Account'}
+                </textPath>
+              </text>
+            </svg>
+          </div>
+          <h1 className="sr-only" id="landing-auth-heading">
+            {mode === 'signup' ? 'Create Your Own Account' : 'Login your Own Account'}
+          </h1>
           <div className="landing-auth-stage">
-            <div className="landing-auth-modal-anchor">
-              <div className="landing-auth-modal-glow">
-                <div className="landing-auth-card">
-                  <button type="button" className="landing-auth-back" onClick={goHome} aria-label="返回首页">
-                    ← 返回
-                  </button>
-                  <h2 className="landing-auth-title" id="landing-auth-heading">
-                    {mode === 'signup' ? 'Create Your Own Account' : 'Log in to your account'}
-                  </h2>
-                  <p className="landing-auth-sub">{mode === 'signup' ? '注册新账号，开始创造你的 AI 主播' : '登录后继续定制角色与开播'}</p>
-                  <div className="landing-auth-fields" role="form" aria-labelledby="landing-auth-heading">
-                    <label className="landing-auth-label">
-                      <span>Email</span>
-                      <input
-                        type="email"
-                        name="email"
-                        autoComplete="email"
-                        placeholder="you@example.com"
-                        value={email}
-                        onChange={(event) => setEmail(event.target.value)}
-                      />
-                    </label>
-                    <label className="landing-auth-label">
-                      <span>Verification code</span>
-                      <input
-                        type="text"
-                        name="verification"
-                        autoComplete="one-time-code"
-                        inputMode="numeric"
-                        placeholder={mode === 'signup' ? 'Enter code from email' : '6-digit code'}
-                        value={code}
-                        onChange={(event) => setCode(event.target.value)}
-                      />
-                    </label>
-                  </div>
-                  <button type="button" className="landing-auth-submit" onClick={onCreate}>
-                    {mode === 'signup' ? 'Sign up' : 'Log in'}
-                  </button>
-                  <button type="button" className="landing-auth-google" onClick={onCreate}>
-                    Continue with Google
-                  </button>
-                  <p className="landing-auth-switch">
-                    {mode === 'signup' ? 'Already have an account?' : 'Need an account?'}{' '}
-                    <button type="button" onClick={() => (mode === 'signup' ? goLogin() : goSignup())}>
-                      {mode === 'signup' ? 'Log in' : 'Sign up here'}
-                    </button>
-                  </p>
-                </div>
+            <div className="landing-auth-card" role="form" aria-labelledby="landing-auth-heading">
+              <div className="landing-auth-fields">
+                <label className="landing-auth-label landing-auth-label--email">
+                  <span>Email :</span>
+                  <input
+                    type="email"
+                    name="email"
+                    autoComplete="email"
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                  />
+                </label>
+                <label className="landing-auth-label landing-auth-label--password">
+                  <span>Password :</span>
+                  <input
+                    type="password"
+                    name="password"
+                    autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+                    value={code}
+                    onChange={(event) => setCode(event.target.value)}
+                  />
+                </label>
+                <button type="button" className="landing-auth-submit" onClick={onAuthSubmit}>
+                  {mode === 'signup' ? 'Sign UP' : 'Log in'}
+                </button>
               </div>
+              <button type="button" className="landing-auth-google" onClick={onAuthSubmit}>
+                <span className="landing-auth-google__mark">G</span>
+                Continue with google
+              </button>
+              <p className="landing-auth-switch">
+                {mode === 'signup' ? 'Already have account? Click ' : 'Already have account? Click '}
+                <button type="button" onClick={() => (mode === 'signup' ? goLogin() : goSignup())}>
+                  Here
+                </button>
+                {mode === 'signup' ? ' to Log in' : ' to Sign UP'}
+              </p>
             </div>
           </div>
           <SiteFooterNote variant="auth" className="landing-auth-footer-note" />
         </>
       ) : (
         <>
-          <div className="hero-sky-soften" aria-hidden="true" />
+          <div className="hero-sky-soften" aria-hidden />
           <div className="hero-orbit hero-orbit-left" aria-hidden>
             <div className="hero-orbit__tilt hero-orbit__tilt--left">
-              <img className="hero-orbit__fill" src={LANDING_HERO_FIGMA_1146.ellipseCenterB} alt="" />
               <img className="hero-orbit__ring" src={LANDING_HERO_FIGMA_1146.ellipseLeft} alt="" />
             </div>
           </div>
           <div className="hero-orbit hero-orbit-right" aria-hidden>
             <div className="hero-orbit__tilt hero-orbit__tilt--right">
-              <img className="hero-orbit__fill" src={LANDING_HERO_FIGMA_1146.ellipseCenterB} alt="" />
               <img className="hero-orbit__ring" src={LANDING_HERO_FIGMA_1146.ellipseRight} alt="" />
             </div>
           </div>
@@ -228,7 +237,7 @@ function LandingStage({
               <img className="hero-middle-oval-stack__fill" src={LANDING_HERO_FIGMA_1146.ellipseCenterB} alt="" aria-hidden />
               <img
                 className="hero-vrm-silhouette"
-                src={LANDING_HERO_FIGMA_1146.vrm}
+                src={LANDING_HERO_FIGMA_1146.characterFigure}
                 alt=""
                 aria-hidden
               />
@@ -240,11 +249,10 @@ function LandingStage({
           </div>
           <header className="thin-header">
             <span className="hero-tagline-left">{SITE_CHROME_HEADER.leftTagline}</span>
-            <strong className="hero-brand">
-              <img className="hero-brand__mark" src={SITE_CHROME_STAR_LOGO_SRC} alt="" width={32} height={32} />
-              <span className="hero-brand__name">{SITE_CHROME_HEADER.brandName}</span>
-              <b className="hero-brand__subtitle">{SITE_CHROME_HEADER.brandSubtitle}</b>
-            </strong>
+            <div className="hero-brand">
+              <img className="hero-brand__wing" src={LANDING_HERO_FIGMA_1146.wingMark} alt="" width={24} height={24} />
+              <span className="hero-brand__title">{SITE_CHROME_HEADER.brandName} {SITE_CHROME_HEADER.brandSubtitle}</span>
+            </div>
             <span className="hero-tagline-right">{SITE_CHROME_HEADER.rightTagline}</span>
             <span className="hero-email">{SITE_CHROME_HEADER.contactEmail}</span>
           </header>
@@ -527,56 +535,147 @@ function PlaygroundStage({
   );
 }
 
+/** 角色假数据（后续替换为 S3 真实缩略图与 VRM） */
+const ONBOARDING_CHARACTERS = [
+  { id: 0, name: 'Cathy', thumb: publicUrl('figma/dashboard-ux/char-thumb-1.png') },
+  { id: 1, name: 'Kira', thumb: publicUrl('figma/dashboard-ux/char-thumb-2.png') },
+  { id: 2, name: 'Hana', thumb: publicUrl('figma/dashboard-ux/char-thumb-1.png') },
+  { id: 3, name: 'Miku', thumb: publicUrl('figma/dashboard-ux/char-thumb-2.png') },
+  { id: 4, name: 'Sora', thumb: publicUrl('figma/dashboard-ux/char-thumb-1.png') },
+  { id: 5, name: 'Yuki', thumb: publicUrl('figma/dashboard-ux/char-thumb-2.png') },
+];
+
 function OnboardingStage({ onDone }: { onDone: () => void }) {
   const [step, setStep] = useState(0);
-  const [character, setCharacter] = useState(1);
-  const [topic, setTopic] = useState('Late night memory repair');
+  const [character, setCharacter] = useState(2);
+  const [charName, setCharName] = useState('Cathy');
+  const [voiceId, setVoiceId] = useState('Cute Girl Voice');
+  const [persona, setPersona] = useState('A gentle yet alert catgirl observer, playful on the surface, quietly perceptive of human emotions.');
+  const [background, setBackground] = useState('Born at the edge of data and dreams, she learned language through silent companionship and chose to stay in the stream.');
+  const [topic, setTopic] = useState('virtual cat-parenting');
   const next = () => (step < 2 ? setStep(step + 1) : onDone());
+  const prev = () => (step > 0 ? setStep(step - 1) : undefined);
 
   return (
     <section className="screen onboarding-screen">
-      <div className="wizard-head">
-        <h2>Onboarding</h2>
-        <div>{['Model', 'Persona', 'Topic'].map((item, index) => <span className={index === step ? 'active' : ''} key={item}>{item}</span>)}</div>
-      </div>
+      {/* Step 1: Character Selection */}
       {step === 0 ? (
-        <div className="character-step">
-          <div className="avatar-carousel">
-            <button onClick={() => setCharacter(Math.max(0, character - 1))}><ChevronLeft /></button>
-            {[0, 1, 2].map((item) => <MockAvatar key={item} size="lg" muted={item !== character} label={item === character ? 'Selected' : ''} />)}
-            <button onClick={() => setCharacter(Math.min(2, character + 1))}><ChevronRight /></button>
+        <div className="ob-step ob-step-character">
+          <header className="ob-header">
+            <div>
+              <h2 className="ob-title">Choose <em>your character</em> or upload your own avatar</h2>
+              <p className="ob-subtitle">How to get your VRM Model? Click here!</p>
+            </div>
+          </header>
+          <div className="ob-name-field">
+            <span className="ob-name-label">Name</span>
+            <span className="ob-name-count">{charName.length}/20</span>
           </div>
-          <aside className="thumb-rail">
-            {[0, 1, 2, 3, 4].map((item) => <button className={item === character ? 'active' : ''} key={item} onClick={() => setCharacter(item % 3)}><MockAvatar size="sm" /><span>Auto shot {item + 1}</span></button>)}
+          <div className="ob-carousel-area">
+            <button className="ob-carousel-arrow ob-carousel-arrow--left" onClick={() => setCharacter((character - 1 + ONBOARDING_CHARACTERS.length) % ONBOARDING_CHARACTERS.length)}>
+              <ChevronLeft size={28} />
+            </button>
+            {/* 中央选中角色 + 两侧灰色剪影 */}
+            <div className="ob-carousel-stage">
+              {[-2, -1, 0, 1, 2].map((offset) => {
+                const idx = (character + offset + ONBOARDING_CHARACTERS.length) % ONBOARDING_CHARACTERS.length;
+                const isCenter = offset === 0;
+                return (
+                  <div key={idx} className={`ob-carousel-item ${isCenter ? 'ob-carousel-item--active' : 'ob-carousel-item--muted'}`} onClick={() => setCharacter(idx)}>
+                    <MockAvatar size="lg" muted={!isCenter} />
+                  </div>
+                );
+              })}
+              {/* 底部椭圆 ring */}
+              <div className="ob-carousel-ring" aria-hidden />
+            </div>
+            <button className="ob-carousel-arrow ob-carousel-arrow--right" onClick={() => setCharacter((character + 1) % ONBOARDING_CHARACTERS.length)}>
+              <ChevronRight size={28} />
+            </button>
+          </div>
+          {/* 右侧缩略图列表 */}
+          <aside className="ob-thumb-grid">
+            {ONBOARDING_CHARACTERS.map((ch) => (
+              <button key={ch.id} className={`ob-thumb-item ${ch.id === character ? 'ob-thumb-item--active' : ''}`} onClick={() => setCharacter(ch.id)}>
+                <img src={ch.thumb} alt={ch.name} />
+              </button>
+            ))}
           </aside>
-        </div>
-      ) : null}
-      {step === 1 ? (
-        <div className="persona-step">
-          <MockAvatar size="lg" />
-          <div className="persona-card">
-            <h3>Cory <Edit3 size={18} /></h3>
-            <p>Default persona: curious, soft-spoken, slightly theatrical. Likes finding forgotten memories in chat.</p>
-            <button>AI continue</button>
-            <button>Choose template</button>
+          <div className="ob-actions">
+            <button className="ob-btn ob-btn--upload" onClick={() => {}}>Upload</button>
+            <button className="ob-btn ob-btn--next" onClick={next}>Next</button>
           </div>
         </div>
       ) : null}
-      {step === 2 ? (
-        <div className="topic-step">
-          <div className="blender-mock">
-            <MockAvatar size="lg" muted />
+
+      {/* Step 2: Persona Setting */}
+      {step === 1 ? (
+        <div className="ob-step ob-step-persona">
+          <header className="ob-header">
+            <p className="ob-step-hint">Set your streamer's <em>voice and character setting</em></p>
+          </header>
+          {/* 左侧：角色大图（后续换 R3F） */}
+          <div className="ob-persona-avatar">
             <MockAvatar size="lg" />
           </div>
-          <div className="topic-panel">
-            <label>直播主题 20 char max</label>
-            <input maxLength={20} value={topic} onChange={(e) => setTopic(e.target.value)} />
-            <h3>Voice preview</h3>
-            {voices.map((voice) => <button key={voice}><Mic2 size={16} /> {voice} <Play size={15} /></button>)}
+          {/* 右侧：设定面板 */}
+          <div className="ob-persona-panel">
+            <h2 className="ob-persona-name">{charName} <Edit3 size={16} /></h2>
+            <div className="ob-persona-field">
+              <h4>Voice</h4>
+              <div className="ob-voice-preview">
+                <span className="ob-voice-wave">{'|'.repeat(20)}</span>
+                <span className="ob-voice-label">{voiceId}</span>
+              </div>
+            </div>
+            <div className="ob-persona-field">
+              <h4>PERSONA <Edit3 size={14} /></h4>
+              <textarea value={persona} onChange={(e) => setPersona(e.target.value)} rows={3} />
+            </div>
+            <div className="ob-persona-field">
+              <h4>Background <Edit3 size={14} /></h4>
+              <textarea value={background} onChange={(e) => setBackground(e.target.value)} rows={3} />
+            </div>
+          </div>
+          {/* 底部：聊天预览 + Next */}
+          <div className="ob-persona-bottom">
+            <div className="ob-chat-preview">
+              <input type="text" placeholder="Chat with your streamer..." readOnly />
+              <button><Mic2 size={16} /></button>
+            </div>
+            <button className="ob-btn ob-btn--next" onClick={next}>Next</button>
           </div>
         </div>
       ) : null}
-      <button className="primary wizard-next" onClick={next}>{step < 2 ? 'Next step' : 'Enter live room'}</button>
+
+      {/* Step 3: Stream Topic */}
+      {step === 2 ? (
+        <div className="ob-step ob-step-topic">
+          {/* 前景白色剪影 + 背景近景角色 */}
+          <div className="ob-topic-scene">
+            <div className="ob-topic-bg-char">
+              <MockAvatar size="lg" />
+            </div>
+            <div className="ob-topic-fg-silhouette">
+              <MockAvatar size="lg" muted />
+            </div>
+          </div>
+          {/* 中间 topic 输入 */}
+          <div className="ob-topic-bar">
+            <span className="ob-topic-label">GO Live ! Your <em>Streaming Topic</em> is</span>
+            <div className="ob-topic-input-wrap">
+              <input
+                type="text"
+                maxLength={20}
+                value={topic}
+                onChange={(e) => setTopic(e.target.value)}
+                className="ob-topic-input"
+              />
+              <button className="ob-topic-send" onClick={onDone}><ArrowRight size={18} /></button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </section>
   );
 }
@@ -846,20 +945,25 @@ function App() {
   const isAudienceLiveView = stageId === 'live' && shotIndex === 0;
   const [globalUserOpen, setGlobalUserOpen] = useState(false);
   const showPreviewChrome = stageId !== 'loading' && stageId !== 'landing';
-  /** 同一 R3F HDR（LoadingSky）贯彻 landing → playground → 观众房，避免切换时卸载 Canvas 再加载 Environment */
-  const usesSharedSky =
-    stageId === 'loading' ||
-    stageId === 'landing' ||
-    stageId === 'playground' ||
-    (stageId === 'live' && shotIndex === 0);
+  /** 同一 R3F HDR（LoadingSky）从 App 启动即常驻，后续页面只切换调色 class，不卸载 Canvas。 */
+  const usesSharedSky = true;
+  const sharedSkyVariant =
+    stageId === 'playground'
+      ? 'playground'
+      : stageId === 'live' && shotIndex === 0
+        ? 'live'
+        : stageId === 'loading'
+          ? 'loading'
+          : 'landing';
+  const isLandingView = stageId === 'landing';
 
   return (
-    <div className={`app ${usesSharedSky ? 'has-shared-sky' : ''} ${isFigmaDriven ? 'is-figma-driven' : ''} ${stageId === 'playground' ? 'is-playground' : ''} ${stageId === 'live' && shotIndex === 0 ? 'is-audience-live' : ''}`}>
-      {usesSharedSky ? (
-        <div className={`shared-sky-backdrop shared-sky-backdrop--${stageId}`} aria-hidden="true">
-          <LoadingSky />
-        </div>
-      ) : null}
+    <div
+      className={`app ${usesSharedSky ? 'has-shared-sky' : ''} ${isLandingView ? 'is-landing' : ''} ${isFigmaDriven ? 'is-figma-driven' : ''} ${stageId === 'playground' ? 'is-playground' : ''} ${stageId === 'live' && shotIndex === 0 ? 'is-audience-live' : ''}`}
+    >
+      <div className={`shared-sky-backdrop shared-sky-backdrop--${sharedSkyVariant}`} aria-hidden="true">
+        <LoadingSky />
+      </div>
       {showPreviewChrome && stageId !== 'playground' ? (
         <div className="global-user-menu">
           <button className="profile-avatar-button" onClick={() => setGlobalUserOpen((value) => !value)} aria-label="Open user menu">
@@ -919,6 +1023,7 @@ function App() {
               initialAuth={shotIndex === 1 ? 'signup' : shotIndex === 2 ? 'login' : 'home'}
               onLandingShot={setShotIndex}
               onCreate={requestCreate}
+              onAuthSubmit={completeAuth}
               onPlayground={() => goToIndex(2)}
             />
           ) : null}
@@ -950,7 +1055,7 @@ function App() {
           {!isFigmaDriven && stageId === 'live' && shotIndex !== 0 ? <LiveStage onEnd={() => goToIndex(5)} preset={creatorLivePreset} /> : null}
           {stageId === 'ending' ? <EndingStage onResume={() => goToIndex(4)} onLeave={() => goToIndex(1)} /> : null}
         </div>
-        {currentShot && !isFigmaDriven && !isAudienceLiveView ? (
+        {currentShot && !isFigmaDriven && !isAudienceLiveView && !isLandingView ? (
           <div className={`reference-ghost ${referenceVisible ? 'visible' : ''}`}>
             <img src={currentShot.src} alt={`${stage.title} reference`} />
           </div>
