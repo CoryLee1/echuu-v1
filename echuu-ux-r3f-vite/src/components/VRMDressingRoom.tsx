@@ -46,7 +46,8 @@ type RenderSettings = {
   showStats: boolean;
 };
 
-type CameraPreset = 'free' | 'orbit' | 'front' | 'fullbody' | 'low-angle' | 'dollycurve';
+type CameraPreset = 'free' | 'orbit' | 'front' | 'back' | 'left' | 'right' | 'top' | 'bottom' | 'dollycurve';
+type DrivenCameraPreset = Exclude<CameraPreset, 'free' | 'dollycurve'>;
 
 type RetargetReport = {
   rawTracks: number;
@@ -196,6 +197,24 @@ function computeMeshBounds(root: THREE.Object3D): VrmBounds {
   };
 }
 
+function getTransformedModelCenter(bounds: VrmBounds | null, settings: RenderSettings): [number, number, number] {
+  if (!bounds) return [settings.modelX, settings.modelY + 1.25, settings.modelZ];
+  return [
+    bounds.center[0] * settings.modelScale + settings.modelX,
+    bounds.center[1] * settings.modelScale + settings.modelY,
+    bounds.center[2] * settings.modelScale + settings.modelZ,
+  ];
+}
+
+function getScaledBoundsSize(bounds: VrmBounds | null, settings: RenderSettings): [number, number, number] {
+  if (!bounds) return [1, 1.8, 1];
+  return [
+    Math.max(bounds.size[0] * settings.modelScale, 0.01),
+    Math.max(bounds.size[1] * settings.modelScale, 0.01),
+    Math.max(bounds.size[2] * settings.modelScale, 0.01),
+  ];
+}
+
 function VrmModel({
   modelUrl,
   animation,
@@ -300,36 +319,36 @@ function DollyCamera({
   timeSeconds,
   preset,
   bounds,
+  settings,
 }: {
   action: CameraAction;
   enabled: boolean;
   timeSeconds: number;
   preset: CameraPreset;
   bounds: VrmBounds | null;
+  settings: RenderSettings;
 }) {
   const { camera } = useThree();
   const bindingRef = useRef<CameraTrackBinding | null>(null);
   const targetPositionRef = useRef(new THREE.Vector3());
+  const targetUpRef = useRef(new THREE.Vector3(0, 1, 0));
+  const worldUpRef = useRef(new THREE.Vector3(0, 1, 0));
   const orbitTargets = (() => {
-    if (!bounds) {
-      return {
-        orbit: { pos: [0, 1.4, 4.2], target: [0, 1.25, 0], fov: 32 },
-        front: { pos: [0, 1.55, 2.65], target: [0, 1.35, 0], fov: 24 },
-        fullbody: { pos: [0, 1.25, 5.25], target: [0, 1.1, 0], fov: 38 },
-        'low-angle': { pos: [0.45, 0.72, 3.35], target: [0, 1.42, 0], fov: 30 },
-      } as Record<Exclude<CameraPreset, 'dollycurve'>, { pos: [number, number, number]; target: [number, number, number]; fov: number }>;
-    }
-    const [cx, cy, cz] = bounds.center;
-    const [sx, sy, sz] = bounds.size;
+    const [cx, cy, cz] = getTransformedModelCenter(bounds, settings);
+    const [sx, sy, sz] = getScaledBoundsSize(bounds, settings);
     const radius = Math.max(sx, sy, sz, 1);
-    const focusHead = cy + sy * 0.22;
-    const focusBody = cy + sy * 0.03;
+    const distance = radius * 2.18;
+    const diagonal = radius * 1.45;
+    const target: [number, number, number] = [cx, cy, cz];
     return {
-      orbit: { pos: [cx + radius * 0.65, focusBody, bounds.max[2] + radius * 1.7], target: [cx, focusBody, cz], fov: 32 },
-      front: { pos: [cx, focusHead, bounds.max[2] + radius * 1.05], target: [cx, focusHead, cz], fov: 26 },
-      fullbody: { pos: [cx, focusBody, bounds.max[2] + radius * 1.95], target: [cx, focusBody, cz], fov: 34 },
-      'low-angle': { pos: [cx + radius * 0.16, bounds.min[1] + sy * 0.25, bounds.max[2] + radius * 1.25], target: [cx, focusHead, cz], fov: 30 },
-    } as Record<Exclude<CameraPreset, 'dollycurve'>, { pos: [number, number, number]; target: [number, number, number]; fov: number }>;
+      front: { pos: [cx, cy, cz + distance], target, up: [0, 1, 0], fov: 30 },
+      back: { pos: [cx, cy, cz - distance], target, up: [0, 1, 0], fov: 30 },
+      left: { pos: [cx - distance, cy, cz], target, up: [0, 1, 0], fov: 30 },
+      right: { pos: [cx + distance, cy, cz], target, up: [0, 1, 0], fov: 30 },
+      top: { pos: [cx, cy + distance, cz], target, up: [0, 0, -1], fov: 34 },
+      bottom: { pos: [cx, cy - distance, cz], target, up: [0, 0, 1], fov: 34 },
+      orbit: { pos: [cx + diagonal, cy + radius * 0.18, cz + diagonal], target, up: [0, 1, 0], fov: 32 },
+    } as Record<DrivenCameraPreset, { pos: [number, number, number]; target: [number, number, number]; up: [number, number, number]; fov: number }>;
   })();
 
   useEffect(() => {
@@ -339,15 +358,21 @@ function DollyCamera({
   useFrame(() => {
     const perspective = camera as THREE.PerspectiveCamera;
     if (enabled) {
+      perspective.up.set(0, 1, 0);
       bindingRef.current?.evaluate(timeSeconds);
       perspective.lookAt(0, 1.25, 0);
       perspective.updateProjectionMatrix();
       return;
     }
-    if (preset === 'dollycurve' || preset === 'free') return;
+    if (preset === 'dollycurve' || preset === 'free') {
+      perspective.up.lerp(worldUpRef.current, 0.16).normalize();
+      return;
+    }
     const next = orbitTargets[preset];
     targetPositionRef.current.set(...next.pos);
+    targetUpRef.current.set(...next.up);
     perspective.position.lerp(targetPositionRef.current, 0.08);
+    perspective.up.lerp(targetUpRef.current, 0.16).normalize();
     perspective.fov = THREE.MathUtils.lerp(perspective.fov, next.fov, 0.08);
     perspective.lookAt(...next.target);
     perspective.updateProjectionMatrix();
@@ -392,6 +417,7 @@ function DressingScene({
   onReport: (report: RetargetReport) => void;
 }) {
   const { gl } = useThree();
+  const orbitTarget = getTransformedModelCenter(bounds, settings);
 
   useEffect(() => {
     gl.toneMapping = THREE.ACESFilmicToneMapping;
@@ -406,7 +432,7 @@ function DressingScene({
       <directionalLight position={[2.4, 3.4, 3.2]} intensity={settings.key} />
       <directionalLight position={[-3.4, 2.2, -2.4]} intensity={settings.rim} color="#8bffea" />
       {settings.showGrid ? <Grid args={[8, 8]} cellColor="#345a62" sectionColor="#8bffea" fadeDistance={8} position={[0, 0, 0]} /> : null}
-      <DollyCamera action={cameraAction} enabled={dollyEnabled} preset={cameraPreset} timeSeconds={dollyTime} bounds={bounds} />
+      <DollyCamera action={cameraAction} enabled={dollyEnabled} preset={cameraPreset} timeSeconds={dollyTime} bounds={bounds} settings={settings} />
       <Suspense fallback={null}>
         <VrmModel
           modelUrl={modelUrl}
@@ -422,7 +448,7 @@ function DressingScene({
           onReport={onReport}
         />
       </Suspense>
-      {!dollyEnabled ? <OrbitControls target={bounds?.center ?? [0, 1.25, 0]} enableDamping dampingFactor={0.08} /> : null}
+      {!dollyEnabled ? <OrbitControls target={orbitTarget} enableDamping dampingFactor={0.08} /> : null}
       {settings.showStats ? <Stats /> : null}
     </>
   );
@@ -572,6 +598,14 @@ export default function VRMDressingRoom() {
   const activeAnimation = animations.find((item) => item.id === activeAnimationId) ?? animations[0] ?? null;
   const dollyTime = currentFrame / cameraAction.fps;
   const cameraJson = exportCameraActionToJson(cameraAction);
+  const sixViewPresets: { preset: CameraPreset; label: string }[] = [
+    { preset: 'front', label: '正面 Front' },
+    { preset: 'back', label: '背面 Back' },
+    { preset: 'left', label: '左侧 Left' },
+    { preset: 'right', label: '右侧 Right' },
+    { preset: 'top', label: '俯视 Top' },
+    { preset: 'bottom', label: '仰视 Bottom' },
+  ];
 
   useEffect(() => {
     return () => {
@@ -966,8 +1000,9 @@ export default function VRMDressingRoom() {
       <section className="vrm-room-panel vrm-room-panel--right">
         <div className="vrm-panel-block">
           <h2>Camera</h2>
-          <div className="vrm-camera-grid">
-            {(['free', 'front', 'fullbody', 'low-angle', 'orbit'] as CameraPreset[]).map((preset) => (
+          <p className="vrm-panel-note">6 view keeps the avatar centered from current model transform.</p>
+          <div className="vrm-camera-grid vrm-camera-grid--six">
+            {sixViewPresets.map(({ preset, label }) => (
               <button
                 key={preset}
                 className={!dollyEnabled && cameraPreset === preset ? 'active' : ''}
@@ -976,7 +1011,21 @@ export default function VRMDressingRoom() {
                   setCameraPreset(preset);
                 }}
               >
-                {preset}
+                {label}
+              </button>
+            ))}
+          </div>
+          <div className="vrm-camera-grid vrm-camera-grid--utility">
+            {(['free', 'orbit'] as CameraPreset[]).map((preset) => (
+              <button
+                key={preset}
+                className={!dollyEnabled && cameraPreset === preset ? 'active' : ''}
+                onClick={() => {
+                  setDollyEnabled(false);
+                  setCameraPreset(preset);
+                }}
+              >
+                {preset === 'free' ? 'Free Observe' : 'Orbit 3/4'}
               </button>
             ))}
           </div>

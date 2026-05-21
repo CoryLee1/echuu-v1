@@ -152,6 +152,22 @@
   grid-template-columns: repeat(2, 1fr);
 }
 
+.vrm-camera-grid--six {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.vrm-camera-grid--utility {
+  grid-template-columns: repeat(2, 1fr);
+  margin-top: 8px;
+}
+
+.vrm-panel-note {
+  margin: -4px 0 10px;
+  color: rgba(236, 255, 248, 0.58);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
 .vrm-transfer-grid {
   display: grid;
   grid-template-columns: 1fr;
