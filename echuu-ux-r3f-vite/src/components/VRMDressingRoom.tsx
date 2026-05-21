@@ -45,6 +45,8 @@ type RenderSettings = {
   showGrid: boolean;
   showStats: boolean;
   transparentBackground: boolean;
+  viewAnchorY: number;
+  viewDistance: number;
 };
 
 type CameraPreset = 'free' | 'orbit' | 'front' | 'back' | 'left' | 'right' | 'top' | 'bottom' | 'dollycurve';
@@ -116,6 +118,8 @@ const defaultRenderSettings: RenderSettings = {
   showGrid: true,
   showStats: false,
   transparentBackground: false,
+  viewAnchorY: -0.32,
+  viewDistance: 3.05,
 };
 
 function createDefaultCameraAction(): CameraAction {
@@ -339,10 +343,10 @@ function DollyCamera({
     const [cx, cy, cz] = getTransformedModelCenter(bounds, settings);
     const [sx, sy, sz] = getScaledBoundsSize(bounds, settings);
     const radius = Math.max(sx, sy, sz, 1);
-    const viewY = cy - sy * 0.12;
-    const verticalY = cy - sy * 0.04;
-    const distance = radius * 2.42;
-    const diagonal = radius * 1.45;
+    const viewY = cy + sy * settings.viewAnchorY;
+    const verticalY = cy + sy * settings.viewAnchorY * 0.45;
+    const distance = radius * settings.viewDistance;
+    const diagonal = radius * settings.viewDistance * 0.62;
     const target: [number, number, number] = [cx, viewY, cz];
     const verticalTarget: [number, number, number] = [cx, verticalY, cz];
     return {
@@ -1037,6 +1041,8 @@ export default function VRMDressingRoom() {
               </button>
             ))}
           </div>
+          <ControlRow label="View Y" value={settings.viewAnchorY} min={-0.65} max={0.18} step={0.01} onChange={(value) => updateSetting('viewAnchorY', value)} />
+          <ControlRow label="View dist" value={settings.viewDistance} min={1.8} max={4.4} step={0.05} onChange={(value) => updateSetting('viewDistance', value)} />
           <div className="vrm-button-row">
             <button className={dollyEnabled ? 'active' : ''} onClick={() => { setDollyEnabled((value) => !value); setCameraPreset('dollycurve'); }}>
               Dollycurve
