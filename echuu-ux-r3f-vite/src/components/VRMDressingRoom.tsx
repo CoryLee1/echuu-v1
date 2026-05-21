@@ -71,6 +71,25 @@ type VrmModelInfo = {
   scale: number;
 };
 
+type TransferJson = {
+  kind?: string;
+  renderSettings?: Partial<RenderSettings>;
+  playback?: {
+    activeAnimationId?: string;
+    loop?: boolean;
+    timeScale?: number;
+  };
+  camera?: {
+    preset?: CameraPreset;
+    dollyEnabled?: boolean;
+    currentFrame?: number;
+    dollycurve?: unknown;
+  };
+  model?: {
+    transform?: Partial<Pick<RenderSettings, 'modelX' | 'modelY' | 'modelZ' | 'modelRotX' | 'modelRotY' | 'modelRotZ' | 'modelScale'>>;
+  };
+};
+
 const DEFAULT_VRM = publicUrl('assets/loading/corynorootbone.vrm');
 const DEFAULT_FBX = publicUrl('assets/loading/Running.fbx');
 const DEFAULT_HDR = publicUrl('assets/loading/HDR_IntoTheClouds__38_.HDR');
@@ -124,6 +143,16 @@ function fileToObjectUrl(file: File, revokeBag: MutableRefObject<string[]>) {
   const url = URL.createObjectURL(file);
   revokeBag.current.push(url);
   return url;
+}
+
+function downloadJson(filename: string, payload: unknown) {
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = filename;
+  anchor.click();
+  URL.revokeObjectURL(url);
 }
 
 function initVrm(vrm: VRM) {
@@ -542,6 +571,7 @@ export default function VRMDressingRoom() {
 
   const activeAnimation = animations.find((item) => item.id === activeAnimationId) ?? animations[0] ?? null;
   const dollyTime = currentFrame / cameraAction.fps;
+  const cameraJson = exportCameraActionToJson(cameraAction);
 
   useEffect(() => {
     return () => {
@@ -633,13 +663,179 @@ export default function VRMDressingRoom() {
   };
 
   const exportCameraJson = () => {
-    const blob = new Blob([JSON.stringify(exportCameraActionToJson(cameraAction), null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = 'echuu-dollycurve-camera-action.json';
-    anchor.click();
-    URL.revokeObjectURL(url);
+    downloadJson('echuu-dollycurve-camera-action.json', cameraJson);
+  };
+
+  const buildMigrationPayload = () => ({
+    kind: 'echuu-vrm-dressing-room-migration',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    target: {
+      app: 'echuu-ux-r3f-vite',
+      route: '/vrm-dressing-room',
+      notes: [
+        'VRM0 is normalized with VRMUtils.rotateVRM0; runtime expects avatar forward to be +Z.',
+        'Keep vrm.update(delta) in the render loop after mixer.update(delta).',
+        'Object URLs from uploaded files are session-local; copy the original assets into public assets before migration.',
+      ],
+    },
+    assets: {
+      vrm: { name: loadedVrmName, url: modelUrl, defaultUrl: DEFAULT_VRM },
+      hdr: { url: DEFAULT_HDR, backgroundRotation: [0, Math.PI / 2, 0] },
+      animations: animations.map((item, index) => ({
+        index,
+        id: item.id,
+        name: item.name,
+        url: item.url,
+        isActive: item.id === activeAnimationId,
+      })),
+    },
+    playback: {
+      activeAnimationId,
+      loop,
+      timeScale,
+      currentFrame,
+      fps: cameraAction.fps,
+    },
+    renderSettings: settings,
+    model: {
+      info: modelInfo,
+      bounds,
+      transform: {
+        position: [settings.modelX, settings.modelY, settings.modelZ],
+        rotationEuler: [settings.modelRotX, settings.modelRotY, settings.modelRotZ],
+        scale: settings.modelScale,
+      },
+    },
+    camera: {
+      preset: cameraPreset,
+      dollyEnabled,
+      currentFrame,
+      dollycurve: cameraJson,
+    },
+    retarget: {
+      report,
+      implementation: '../lib/vrmRetarget.ts',
+    },
+  });
+
+  const extractBlenderFcurves = () => cameraJson.fcurves.map((curve) => ({
+    dataPath: curve.rnaPath,
+    arrayIndex: curve.arrayIndex,
+    keyframes: curve.keyframes.map((key) => ({
+      frame: key.vec[1][0],
+      value: key.vec[1][1],
+      interpolation: key.ipo,
+      handleLeft: key.vec[0],
+      handleRight: key.vec[2],
+    })),
+  }));
+
+  const buildBlenderPayload = () => ({
+    kind: 'echuu-blender-transfer',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    coordinateSystem: {
+      source: 'Three.js / R3F',
+      avatarForward: '+Z after VRMUtils.rotateVRM0 normalization',
+      rotationUnit: 'radians',
+      scaleUnit: 'scene units',
+      note: 'Blender import scripts should map Three camera/location axes according to the target scene convention.',
+    },
+    model: {
+      vrmName: loadedVrmName,
+      transform: {
+        location: [settings.modelX, settings.modelY, settings.modelZ],
+        rotationEuler: [settings.modelRotX, settings.modelRotY, settings.modelRotZ],
+        scale: [settings.modelScale, settings.modelScale, settings.modelScale],
+      },
+      vrmVersion: modelInfo?.version ?? 'unknown',
+      normalizedFacing: modelInfo?.normalizedFacing ?? '+Z',
+      bounds,
+    },
+    animationQueue: animations.map((item, index) => ({
+      index,
+      name: item.name,
+      url: item.url,
+      active: item.id === activeAnimationId,
+    })),
+    cameraAction: {
+      fps: cameraAction.fps,
+      currentFrame,
+      fcurves: extractBlenderFcurves(),
+      rawDollycurve: cameraJson,
+    },
+    render: {
+      exposure: settings.exposure,
+      hdr: DEFAULT_HDR,
+      hdrBackgroundRotation: [0, Math.PI / 2, 0],
+      lights: {
+        environment: settings.envIntensity,
+        ambient: settings.ambient,
+        key: settings.key,
+        rim: settings.rim,
+      },
+    },
+  });
+
+  const applyTransferJson = (raw: TransferJson) => {
+    const nextSettings = Object.fromEntries(
+      Object.entries({
+        ...raw.renderSettings,
+        ...raw.model?.transform,
+      }).filter(([, value]) => value !== undefined)
+    ) as Partial<RenderSettings>;
+    setSettings((current) => ({ ...current, ...nextSettings }));
+    if (typeof raw.playback?.loop === 'boolean') setLoop(raw.playback.loop);
+    if (typeof raw.playback?.timeScale === 'number') setTimeScale(raw.playback.timeScale);
+    if (raw.playback?.activeAnimationId) setActiveAnimationId(raw.playback.activeAnimationId);
+    if (raw.camera?.preset) setCameraPreset(raw.camera.preset);
+    if (typeof raw.camera?.dollyEnabled === 'boolean') setDollyEnabled(raw.camera.dollyEnabled);
+    if (typeof raw.camera?.currentFrame === 'number') setCurrentFrame(raw.camera.currentFrame);
+    if (raw.camera?.dollycurve) setCameraAction(importCameraActionFromJson(raw.camera.dollycurve));
+  };
+
+  const importTransferJson = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    try {
+      const raw = JSON.parse(await file.text());
+      if (raw?.kind === 'echuu-blender-transfer') {
+        applyTransferJson({
+          camera: {
+            dollycurve: raw.cameraAction?.rawDollycurve,
+            currentFrame: raw.cameraAction?.currentFrame,
+            preset: 'dollycurve',
+            dollyEnabled: true,
+          },
+          model: {
+            transform: {
+              modelX: raw.model?.transform?.location?.[0],
+              modelY: raw.model?.transform?.location?.[1],
+              modelZ: raw.model?.transform?.location?.[2],
+              modelRotX: raw.model?.transform?.rotationEuler?.[0],
+              modelRotY: raw.model?.transform?.rotationEuler?.[1],
+              modelRotZ: raw.model?.transform?.rotationEuler?.[2],
+              modelScale: raw.model?.transform?.scale?.[0],
+            },
+          },
+        });
+      } else {
+        applyTransferJson(raw);
+      }
+    } catch (error) {
+      console.error('Failed to import transfer json', error);
+    } finally {
+      event.target.value = '';
+    }
+  };
+
+  const exportMigrationJson = () => {
+    downloadJson('echuu-vrm-dressing-room-migration.json', buildMigrationPayload());
+  };
+
+  const exportBlenderJson = () => {
+    downloadJson('echuu-blender-transfer.json', buildBlenderPayload());
   };
 
   return (
@@ -797,6 +993,19 @@ export default function VRMDressingRoom() {
           <div className="vrm-key-row">
             {[1, 55, 110].map((frame) => <button key={frame} onClick={() => jumpCameraKey(frame)}>F{frame}</button>)}
           </div>
+        </div>
+
+        <div className="vrm-panel-block">
+          <h2>Export / Transfer</h2>
+          <div className="vrm-transfer-grid">
+            <button onClick={exportMigrationJson}>Export Vite Config</button>
+            <button onClick={exportBlenderJson}>Export Blender JSON</button>
+            <label className="vrm-mini-file">
+              <input type="file" accept=".json,application/json" onChange={importTransferJson} />
+              Import Transfer
+            </label>
+          </div>
+          <p className="vrm-room-copy">导出包含模型坐标、镜头曲线、动画队列、HDR/光照和 retarget 结果，方便迁移到主 Vite 或 Blender 脚本。</p>
         </div>
 
         <div className="vrm-panel-block">

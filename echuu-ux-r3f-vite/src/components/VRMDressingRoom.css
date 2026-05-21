@@ -152,6 +152,12 @@
   grid-template-columns: repeat(2, 1fr);
 }
 
+.vrm-transfer-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+
 .vrm-room button {
   min-height: 34px;
   padding: 0 10px;
