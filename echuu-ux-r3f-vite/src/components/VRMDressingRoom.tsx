@@ -44,6 +44,7 @@ type RenderSettings = {
   modelRotZ: number;
   showGrid: boolean;
   showStats: boolean;
+  transparentBackground: boolean;
 };
 
 type CameraPreset = 'free' | 'orbit' | 'front' | 'back' | 'left' | 'right' | 'top' | 'bottom' | 'dollycurve';
@@ -114,6 +115,7 @@ const defaultRenderSettings: RenderSettings = {
   modelRotZ: 0,
   showGrid: true,
   showStats: false,
+  transparentBackground: false,
 };
 
 function createDefaultCameraAction(): CameraAction {
@@ -422,12 +424,13 @@ function DressingScene({
   useEffect(() => {
     gl.toneMapping = THREE.ACESFilmicToneMapping;
     gl.toneMappingExposure = settings.exposure;
-  }, [gl, settings.exposure]);
+    gl.setClearAlpha(settings.transparentBackground ? 0 : 1);
+  }, [gl, settings.exposure, settings.transparentBackground]);
 
   return (
     <>
-      <color attach="background" args={['#071016']} />
-      <Environment files={DEFAULT_HDR} background backgroundRotation={[0, Math.PI / 2, 0]} environmentIntensity={settings.envIntensity} />
+      {!settings.transparentBackground ? <color attach="background" args={['#071016']} /> : null}
+      <Environment files={DEFAULT_HDR} background={!settings.transparentBackground} backgroundRotation={[0, Math.PI / 2, 0]} environmentIntensity={settings.envIntensity} />
       <ambientLight intensity={settings.ambient} />
       <directionalLight position={[2.4, 3.4, 3.2]} intensity={settings.key} />
       <directionalLight position={[-3.4, 2.2, -2.4]} intensity={settings.rim} color="#8bffea" />
@@ -957,19 +960,21 @@ export default function VRMDressingRoom() {
           <div className="vrm-button-row">
             <button className={settings.showGrid ? 'active' : ''} onClick={() => updateSetting('showGrid', !settings.showGrid)}>Grid</button>
             <button className={settings.showStats ? 'active' : ''} onClick={() => updateSetting('showStats', !settings.showStats)}>Stats</button>
+            <button className={settings.transparentBackground ? 'active' : ''} onClick={() => updateSetting('transparentBackground', !settings.transparentBackground)}>Alpha BG</button>
           </div>
         </div>
       </section>
 
-      <section className="vrm-stage-wrap">
+      <section className={`vrm-stage-wrap${settings.transparentBackground ? ' vrm-stage-wrap--transparent' : ''}`}>
         <Canvas
           className="vrm-room-canvas"
           camera={{ position: [0, 1.5, 3.2], fov: 28, near: 0.01, far: 100 }}
           dpr={[1, 2]}
-          gl={{ antialias: true, alpha: false, powerPreference: 'high-performance' }}
+          gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
           onCreated={({ gl }) => {
             gl.toneMapping = THREE.ACESFilmicToneMapping;
             gl.toneMappingExposure = settings.exposure;
+            gl.setClearAlpha(settings.transparentBackground ? 0 : 1);
           }}
         >
           <DressingScene
