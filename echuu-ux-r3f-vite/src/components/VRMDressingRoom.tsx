@@ -339,17 +339,20 @@ function DollyCamera({
     const [cx, cy, cz] = getTransformedModelCenter(bounds, settings);
     const [sx, sy, sz] = getScaledBoundsSize(bounds, settings);
     const radius = Math.max(sx, sy, sz, 1);
-    const distance = radius * 2.18;
+    const viewY = cy - sy * 0.12;
+    const verticalY = cy - sy * 0.04;
+    const distance = radius * 2.42;
     const diagonal = radius * 1.45;
-    const target: [number, number, number] = [cx, cy, cz];
+    const target: [number, number, number] = [cx, viewY, cz];
+    const verticalTarget: [number, number, number] = [cx, verticalY, cz];
     return {
-      front: { pos: [cx, cy, cz + distance], target, up: [0, 1, 0], fov: 30 },
-      back: { pos: [cx, cy, cz - distance], target, up: [0, 1, 0], fov: 30 },
-      left: { pos: [cx - distance, cy, cz], target, up: [0, 1, 0], fov: 30 },
-      right: { pos: [cx + distance, cy, cz], target, up: [0, 1, 0], fov: 30 },
-      top: { pos: [cx, cy + distance, cz], target, up: [0, 0, -1], fov: 34 },
-      bottom: { pos: [cx, cy - distance, cz], target, up: [0, 0, 1], fov: 34 },
-      orbit: { pos: [cx + diagonal, cy + radius * 0.18, cz + diagonal], target, up: [0, 1, 0], fov: 32 },
+      front: { pos: [cx, viewY, cz - distance], target, up: [0, 1, 0], fov: 32 },
+      back: { pos: [cx, viewY, cz + distance], target, up: [0, 1, 0], fov: 32 },
+      left: { pos: [cx - distance, viewY, cz], target, up: [0, 1, 0], fov: 32 },
+      right: { pos: [cx + distance, viewY, cz], target, up: [0, 1, 0], fov: 32 },
+      top: { pos: [cx, verticalY + distance, cz], target: verticalTarget, up: [0, 0, -1], fov: 36 },
+      bottom: { pos: [cx, verticalY - distance, cz], target: verticalTarget, up: [0, 0, 1], fov: 36 },
+      orbit: { pos: [cx + diagonal, viewY + radius * 0.12, cz - diagonal], target, up: [0, 1, 0], fov: 34 },
     } as Record<DrivenCameraPreset, { pos: [number, number, number]; target: [number, number, number]; up: [number, number, number]; fov: number }>;
   })();
 
