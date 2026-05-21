@@ -1,0 +1,824 @@
+import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber';
+import { Environment, Grid, OrbitControls, Stats } from '@react-three/drei';
+import { VRMLoaderPlugin, VRMUtils, type VRM } from '@pixiv/three-vrm';
+import {
+  CameraTrackBinding,
+  GraphEditor,
+  Timeline,
+  HandleType,
+  Interpolation,
+  makeCameraAction,
+  insertScalarKey,
+  insertVec3Key,
+  exportCameraActionToJson,
+  importCameraActionFromJson,
+  type CameraAction,
+  type SharedXView,
+} from 'dollycurve';
+import { type ChangeEvent, type MutableRefObject, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import * as THREE from 'three';
+import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { remapAnimationToVrm } from '../lib/vrmRetarget';
+import { publicUrl } from '../lib/publicUrl';
+import './VRMDressingRoom.css';
+
+type AnimationItem = {
+  id: string;
+  name: string;
+  url: string;
+};
+
+type RenderSettings = {
+  envIntensity: number;
+  ambient: number;
+  key: number;
+  rim: number;
+  exposure: number;
+  modelX: number;
+  modelScale: number;
+  modelY: number;
+  modelZ: number;
+  modelRotX: number;
+  modelRotY: number;
+  modelRotZ: number;
+  showGrid: boolean;
+  showStats: boolean;
+};
+
+type CameraPreset = 'free' | 'orbit' | 'front' | 'fullbody' | 'low-angle' | 'dollycurve';
+
+type RetargetReport = {
+  rawTracks: number;
+  mappedTracks: number;
+  duration: number;
+  clipName: string;
+  error?: string;
+};
+
+type VrmBounds = {
+  center: [number, number, number];
+  size: [number, number, number];
+  min: [number, number, number];
+  max: [number, number, number];
+};
+
+type VrmModelInfo = {
+  version: string;
+  normalizedFacing: string;
+  position: [number, number, number];
+  rotation: [number, number, number];
+  scale: number;
+};
+
+const DEFAULT_VRM = publicUrl('assets/loading/corynorootbone.vrm');
+const DEFAULT_FBX = publicUrl('assets/loading/Running.fbx');
+const DEFAULT_HDR = publicUrl('assets/loading/HDR_IntoTheClouds__38_.HDR');
+
+const defaultAnimations: AnimationItem[] = [
+  { id: 'running', name: 'Running.fbx', url: DEFAULT_FBX },
+];
+
+const defaultRenderSettings: RenderSettings = {
+  envIntensity: 1,
+  ambient: 0.55,
+  key: 1.7,
+  rim: 1.15,
+  exposure: 1,
+  modelX: 0,
+  modelScale: 1,
+  modelY: 0.62,
+  modelZ: 0,
+  modelRotX: 0,
+  modelRotY: 0,
+  modelRotZ: 0,
+  showGrid: true,
+  showStats: false,
+};
+
+function createDefaultCameraAction(): CameraAction {
+  const action = makeCameraAction([], 30, {
+    subjectTarget: [0, 1.25, 0],
+    markers: [
+      { frame: 1, name: 'Front' },
+      { frame: 55, name: 'Push in' },
+      { frame: 110, name: 'Orbit' },
+    ],
+  });
+  const opts = { ipo: Interpolation.BEZIER, h1: HandleType.AUTO_CLAMPED, h2: HandleType.AUTO_CLAMPED };
+  insertVec3Key(action, 'location', 1, [0, 1.45, 4.15], opts);
+  insertVec3Key(action, 'rotation_euler', 1, [THREE.MathUtils.degToRad(-2), 0, 0], opts);
+  insertScalarKey(action, 'lens', 1, 34, opts);
+
+  insertVec3Key(action, 'location', 55, [0.62, 1.55, 3.05], opts);
+  insertVec3Key(action, 'rotation_euler', 55, [THREE.MathUtils.degToRad(-4), THREE.MathUtils.degToRad(8), 0], opts);
+  insertScalarKey(action, 'lens', 55, 42, opts);
+
+  insertVec3Key(action, 'location', 110, [-1.12, 1.72, 3.45], opts);
+  insertVec3Key(action, 'rotation_euler', 110, [THREE.MathUtils.degToRad(-5), THREE.MathUtils.degToRad(-14), 0], opts);
+  insertScalarKey(action, 'lens', 110, 38, opts);
+  return action;
+}
+
+function fileToObjectUrl(file: File, revokeBag: MutableRefObject<string[]>) {
+  const url = URL.createObjectURL(file);
+  revokeBag.current.push(url);
+  return url;
+}
+
+function initVrm(vrm: VRM) {
+  if (vrm.scene.userData.__dressingRoomInit) return;
+  VRMUtils.removeUnnecessaryVertices(vrm.scene);
+  VRMUtils.removeUnnecessaryJoints(vrm.scene);
+  // VRM 0.x faces -Z while VRM 1.0 faces +Z. rotateVRM0 is a no-op for VRM 1.0,
+  // so after this call the lab treats every avatar as facing +Z.
+  VRMUtils.rotateVRM0(vrm);
+  vrm.scene.traverse((child) => {
+    const mesh = child as THREE.Mesh;
+    if (mesh.isMesh) mesh.frustumCulled = false;
+  });
+  vrm.scene.userData.__dressingRoomInit = true;
+}
+
+function readVrmVersion(vrm: VRM) {
+  const meta = vrm.meta as { metaVersion?: string; version?: string };
+  return meta?.metaVersion ?? meta?.version ?? 'unknown';
+}
+
+function computeMeshBounds(root: THREE.Object3D): VrmBounds {
+  root.updateMatrixWorld(true);
+  const box = new THREE.Box3();
+  const meshBox = new THREE.Box3();
+  root.traverse((child) => {
+    const mesh = child as THREE.Mesh;
+    if (!mesh.isMesh || !mesh.geometry) return;
+    if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();
+    if (!mesh.geometry.boundingBox) return;
+    meshBox.copy(mesh.geometry.boundingBox).applyMatrix4(mesh.matrixWorld);
+    box.union(meshBox);
+  });
+  const center = box.getCenter(new THREE.Vector3());
+  const size = box.getSize(new THREE.Vector3());
+  return {
+    center: [center.x, center.y, center.z],
+    size: [size.x, size.y, size.z],
+    min: [box.min.x, box.min.y, box.min.z],
+    max: [box.max.x, box.max.y, box.max.z],
+  };
+}
+
+function VrmModel({
+  modelUrl,
+  animation,
+  playing,
+  timeScale,
+  loop,
+  settings,
+  restartSignal,
+  onVrmLoaded,
+  onModelInfo,
+  onBounds,
+  onReport,
+}: {
+  modelUrl: string;
+  animation: AnimationItem | null;
+  playing: boolean;
+  timeScale: number;
+  loop: boolean;
+  settings: RenderSettings;
+  restartSignal: number;
+  onVrmLoaded: (vrm: VRM | null) => void;
+  onModelInfo: (info: VrmModelInfo | null) => void;
+  onBounds: (bounds: VrmBounds | null) => void;
+  onReport: (report: RetargetReport) => void;
+}) {
+  const gltf = useLoader(GLTFLoader, modelUrl, (loader) => {
+    loader.register((parser) => new VRMLoaderPlugin(parser));
+  });
+  const fbx = useLoader(FBXLoader, animation?.url ?? DEFAULT_FBX);
+  const vrm = (gltf as { userData: { vrm: VRM } }).userData.vrm;
+  const mixerRef = useRef<THREE.AnimationMixer | null>(null);
+  const actionRef = useRef<THREE.AnimationAction | null>(null);
+
+  useEffect(() => {
+    initVrm(vrm);
+    onVrmLoaded(vrm);
+    onBounds(computeMeshBounds(vrm.scene));
+    onModelInfo({
+      version: readVrmVersion(vrm),
+      normalizedFacing: '+Z',
+      position: [vrm.scene.position.x, vrm.scene.position.y, vrm.scene.position.z],
+      rotation: [vrm.scene.rotation.x, vrm.scene.rotation.y, vrm.scene.rotation.z],
+      scale: vrm.scene.scale.x,
+    });
+    return () => {
+      onVrmLoaded(null);
+      onModelInfo(null);
+      onBounds(null);
+    };
+  }, [onBounds, onModelInfo, onVrmLoaded, vrm]);
+
+  useEffect(() => {
+    if (!vrm || !fbx) return;
+    mixerRef.current?.stopAllAction();
+    mixerRef.current = new THREE.AnimationMixer(vrm.scene);
+
+    const sourceClip = fbx.animations[0];
+    const clip = remapAnimationToVrm(vrm, fbx);
+    if (!clip) {
+      onReport({
+        rawTracks: sourceClip?.tracks?.length ?? 0,
+        mappedTracks: 0,
+        duration: sourceClip?.duration ?? 0,
+        clipName: sourceClip?.name ?? animation?.name ?? 'unknown',
+        error: 'No VRM tracks mapped. Check FBX rig naming or mapping table.',
+      });
+      return;
+    }
+
+    actionRef.current = mixerRef.current.clipAction(clip);
+    actionRef.current.loop = loop ? THREE.LoopRepeat : THREE.LoopOnce;
+    actionRef.current.clampWhenFinished = !loop;
+    actionRef.current.enabled = true;
+    actionRef.current.play();
+    onReport({
+      rawTracks: sourceClip?.tracks?.length ?? 0,
+      mappedTracks: clip.tracks.length,
+      duration: clip.duration,
+      clipName: sourceClip?.name || animation?.name || clip.name,
+    });
+  }, [animation?.name, animation?.url, fbx, loop, onReport, restartSignal, vrm]);
+
+  useEffect(() => {
+    if (actionRef.current) actionRef.current.paused = !playing;
+  }, [playing]);
+
+  useFrame((_, delta) => {
+    const safeDelta = Math.min(delta, 1 / 24);
+    mixerRef.current?.update(safeDelta * timeScale);
+    vrm.scene.position.set(settings.modelX, settings.modelY, settings.modelZ);
+    vrm.scene.rotation.set(settings.modelRotX, settings.modelRotY, settings.modelRotZ);
+    vrm.scene.scale.setScalar(settings.modelScale);
+    vrm.update(safeDelta);
+  });
+
+  return <primitive object={vrm.scene} />;
+}
+
+function DollyCamera({
+  action,
+  enabled,
+  timeSeconds,
+  preset,
+  bounds,
+}: {
+  action: CameraAction;
+  enabled: boolean;
+  timeSeconds: number;
+  preset: CameraPreset;
+  bounds: VrmBounds | null;
+}) {
+  const { camera } = useThree();
+  const bindingRef = useRef<CameraTrackBinding | null>(null);
+  const targetPositionRef = useRef(new THREE.Vector3());
+  const orbitTargets = (() => {
+    if (!bounds) {
+      return {
+        orbit: { pos: [0, 1.4, 4.2], target: [0, 1.25, 0], fov: 32 },
+        front: { pos: [0, 1.55, 2.65], target: [0, 1.35, 0], fov: 24 },
+        fullbody: { pos: [0, 1.25, 5.25], target: [0, 1.1, 0], fov: 38 },
+        'low-angle': { pos: [0.45, 0.72, 3.35], target: [0, 1.42, 0], fov: 30 },
+      } as Record<Exclude<CameraPreset, 'dollycurve'>, { pos: [number, number, number]; target: [number, number, number]; fov: number }>;
+    }
+    const [cx, cy, cz] = bounds.center;
+    const [sx, sy, sz] = bounds.size;
+    const radius = Math.max(sx, sy, sz, 1);
+    const focusHead = cy + sy * 0.22;
+    const focusBody = cy + sy * 0.03;
+    return {
+      orbit: { pos: [cx + radius * 0.65, focusBody, bounds.max[2] + radius * 1.7], target: [cx, focusBody, cz], fov: 32 },
+      front: { pos: [cx, focusHead, bounds.max[2] + radius * 1.05], target: [cx, focusHead, cz], fov: 26 },
+      fullbody: { pos: [cx, focusBody, bounds.max[2] + radius * 1.95], target: [cx, focusBody, cz], fov: 34 },
+      'low-angle': { pos: [cx + radius * 0.16, bounds.min[1] + sy * 0.25, bounds.max[2] + radius * 1.25], target: [cx, focusHead, cz], fov: 30 },
+    } as Record<Exclude<CameraPreset, 'dollycurve'>, { pos: [number, number, number]; target: [number, number, number]; fov: number }>;
+  })();
+
+  useEffect(() => {
+    bindingRef.current = new CameraTrackBinding(camera as THREE.PerspectiveCamera, action);
+  }, [action, camera]);
+
+  useFrame(() => {
+    const perspective = camera as THREE.PerspectiveCamera;
+    if (enabled) {
+      bindingRef.current?.evaluate(timeSeconds);
+      perspective.lookAt(0, 1.25, 0);
+      perspective.updateProjectionMatrix();
+      return;
+    }
+    if (preset === 'dollycurve' || preset === 'free') return;
+    const next = orbitTargets[preset];
+    targetPositionRef.current.set(...next.pos);
+    perspective.position.lerp(targetPositionRef.current, 0.08);
+    perspective.fov = THREE.MathUtils.lerp(perspective.fov, next.fov, 0.08);
+    perspective.lookAt(...next.target);
+    perspective.updateProjectionMatrix();
+  });
+
+  return null;
+}
+
+function DressingScene({
+  modelUrl,
+  animation,
+  playing,
+  timeScale,
+  loop,
+  settings,
+  cameraAction,
+  cameraPreset,
+  dollyEnabled,
+  dollyTime,
+  restartSignal,
+  bounds,
+  onVrmLoaded,
+  onModelInfo,
+  onBounds,
+  onReport,
+}: {
+  modelUrl: string;
+  animation: AnimationItem | null;
+  playing: boolean;
+  timeScale: number;
+  loop: boolean;
+  settings: RenderSettings;
+  cameraAction: CameraAction;
+  cameraPreset: CameraPreset;
+  dollyEnabled: boolean;
+  dollyTime: number;
+  restartSignal: number;
+  bounds: VrmBounds | null;
+  onVrmLoaded: (vrm: VRM | null) => void;
+  onModelInfo: (info: VrmModelInfo | null) => void;
+  onBounds: (bounds: VrmBounds | null) => void;
+  onReport: (report: RetargetReport) => void;
+}) {
+  const { gl } = useThree();
+
+  useEffect(() => {
+    gl.toneMapping = THREE.ACESFilmicToneMapping;
+    gl.toneMappingExposure = settings.exposure;
+  }, [gl, settings.exposure]);
+
+  return (
+    <>
+      <color attach="background" args={['#071016']} />
+      <Environment files={DEFAULT_HDR} background backgroundRotation={[0, Math.PI / 2, 0]} environmentIntensity={settings.envIntensity} />
+      <ambientLight intensity={settings.ambient} />
+      <directionalLight position={[2.4, 3.4, 3.2]} intensity={settings.key} />
+      <directionalLight position={[-3.4, 2.2, -2.4]} intensity={settings.rim} color="#8bffea" />
+      {settings.showGrid ? <Grid args={[8, 8]} cellColor="#345a62" sectionColor="#8bffea" fadeDistance={8} position={[0, 0, 0]} /> : null}
+      <DollyCamera action={cameraAction} enabled={dollyEnabled} preset={cameraPreset} timeSeconds={dollyTime} bounds={bounds} />
+      <Suspense fallback={null}>
+        <VrmModel
+          modelUrl={modelUrl}
+          animation={animation}
+          playing={playing}
+          timeScale={timeScale}
+          loop={loop}
+          settings={settings}
+          restartSignal={restartSignal}
+          onVrmLoaded={onVrmLoaded}
+          onModelInfo={onModelInfo}
+          onBounds={onBounds}
+          onReport={onReport}
+        />
+      </Suspense>
+      {!dollyEnabled ? <OrbitControls target={bounds?.center ?? [0, 1.25, 0]} enableDamping dampingFactor={0.08} /> : null}
+      {settings.showStats ? <Stats /> : null}
+    </>
+  );
+}
+
+function DollyCurveEditors({
+  action,
+  currentFrame,
+  setCurrentFrame,
+  onChanged,
+}: {
+  action: CameraAction;
+  currentFrame: number;
+  setCurrentFrame: (frame: number) => void;
+  onChanged: () => void;
+}) {
+  const timelineRef = useRef<HTMLDivElement>(null);
+  const graphRef = useRef<HTMLDivElement>(null);
+  const currentFrameRef = useRef(currentFrame);
+  const viewRef = useRef<SharedXView>({ xMin: 0, xMax: 120 });
+  const timelineInstanceRef = useRef<Timeline | null>(null);
+  const graphInstanceRef = useRef<GraphEditor | null>(null);
+
+  useEffect(() => {
+    currentFrameRef.current = currentFrame;
+  }, [currentFrame]);
+
+  useEffect(() => {
+    if (!timelineRef.current || !graphRef.current) return;
+    const getCurrentFrame = () => currentFrameRef.current;
+    const timeline = new Timeline({
+      container: timelineRef.current,
+      action,
+      getCurrentFrame,
+      setCurrentFrame,
+      onChanged,
+      viewX: viewRef.current,
+      onViewXChanged: onChanged,
+      getFrameRange: () => [0, 120],
+    });
+    const graph = new GraphEditor({
+      container: graphRef.current,
+      action,
+      getCurrentFrame,
+      setCurrentFrame,
+      onChanged,
+      viewX: viewRef.current,
+      onViewXChanged: () => {
+        timeline.refresh();
+        onChanged();
+      },
+      getFrameRange: () => [0, 120],
+    });
+    timelineInstanceRef.current = timeline;
+    graphInstanceRef.current = graph;
+    return () => {
+      timelineInstanceRef.current = null;
+      graphInstanceRef.current = null;
+      timeline.destroy();
+      graph.destroy();
+    };
+  }, [action, onChanged, setCurrentFrame]);
+
+  useEffect(() => {
+    timelineInstanceRef.current?.refresh();
+    graphInstanceRef.current?.refresh();
+  }, [currentFrame]);
+
+  return (
+    <div className="vrm-dolly-editors">
+      <div className="vrm-editor-head">
+        <span>dollycurve Timeline</span>
+        <span>Frame {currentFrame.toFixed(1)} / 120</span>
+      </div>
+      <div ref={timelineRef} className="vrm-timeline-host" />
+      <div className="vrm-editor-head">
+        <span>F-Curve Graph Editor</span>
+        <span>camera location / rotation / lens</span>
+      </div>
+      <div ref={graphRef} className="vrm-graph-host" />
+    </div>
+  );
+}
+
+function ControlRow({
+  label,
+  value,
+  min,
+  max,
+  step = 0.01,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step?: number;
+  onChange: (value: number) => void;
+}) {
+  return (
+    <label className="vrm-control-row">
+      <span>{label}</span>
+      <input type="range" min={min} max={max} step={step} value={value} onChange={(event) => onChange(Number(event.target.value))} />
+      <b>{value.toFixed(step >= 1 ? 0 : 2)}</b>
+    </label>
+  );
+}
+
+function NumberField({
+  label,
+  value,
+  step = 0.01,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  step?: number;
+  onChange: (value: number) => void;
+}) {
+  return (
+    <label className="vrm-number-field">
+      <span>{label}</span>
+      <input type="number" step={step} value={Number(value.toFixed(3))} onChange={(event) => onChange(Number(event.target.value))} />
+    </label>
+  );
+}
+
+export default function VRMDressingRoom() {
+  const revokeBag = useRef<string[]>([]);
+  const [modelUrl, setModelUrl] = useState(DEFAULT_VRM);
+  const [animations, setAnimations] = useState<AnimationItem[]>(defaultAnimations);
+  const [activeAnimationId, setActiveAnimationId] = useState(defaultAnimations[0].id);
+  const [playing, setPlaying] = useState(true);
+  const [loop, setLoop] = useState(true);
+  const [timeScale, setTimeScale] = useState(1);
+  const [settings, setSettings] = useState(defaultRenderSettings);
+  const [cameraPreset, setCameraPreset] = useState<CameraPreset>('front');
+  const [dollyEnabled, setDollyEnabled] = useState(false);
+  const [currentFrame, setCurrentFrame] = useState(1);
+  const [animationRevision, setAnimationRevision] = useState(0);
+  const [report, setReport] = useState<RetargetReport | null>(null);
+  const [bounds, setBounds] = useState<VrmBounds | null>(null);
+  const [modelInfo, setModelInfo] = useState<VrmModelInfo | null>(null);
+  const [loadedVrmName, setLoadedVrmName] = useState('corynorootbone.vrm');
+  const [cameraAction, setCameraAction] = useState(() => createDefaultCameraAction());
+
+  const activeAnimation = animations.find((item) => item.id === activeAnimationId) ?? animations[0] ?? null;
+  const dollyTime = currentFrame / cameraAction.fps;
+
+  useEffect(() => {
+    return () => {
+      for (const url of revokeBag.current) URL.revokeObjectURL(url);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!playing || !dollyEnabled) return;
+    let raf = 0;
+    let last = performance.now();
+    const tick = (now: number) => {
+      const delta = ((now - last) / 1000) * cameraAction.fps * timeScale;
+      last = now;
+      setCurrentFrame((frame) => {
+        const next = frame + delta;
+        if (next > 120) return loop ? 1 : 120;
+        return next;
+      });
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [cameraAction.fps, dollyEnabled, loop, playing, timeScale]);
+
+  const updateSetting = useCallback(<K extends keyof RenderSettings>(key: K, value: RenderSettings[K]) => {
+    setSettings((current) => ({ ...current, [key]: value }));
+  }, []);
+
+  const onModelUpload = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setLoadedVrmName(file.name);
+    setModelUrl(fileToObjectUrl(file, revokeBag));
+  };
+
+  const onAnimationUpload = (event: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.target.files ?? []);
+    if (!files.length) return;
+    const next = files.map((file) => ({
+      id: `${file.name}-${file.lastModified}`,
+      name: file.name,
+      url: fileToObjectUrl(file, revokeBag),
+    }));
+    setAnimations((current) => [...current, ...next]);
+    setActiveAnimationId(next[0].id);
+  };
+
+  const activeAnimationIndex = Math.max(0, animations.findIndex((item) => item.id === activeAnimationId));
+
+  const moveAnimation = (direction: -1 | 1) => {
+    setAnimations((current) => {
+      const index = current.findIndex((item) => item.id === activeAnimationId);
+      const nextIndex = index + direction;
+      if (index < 0 || nextIndex < 0 || nextIndex >= current.length) return current;
+      const next = [...current];
+      [next[index], next[nextIndex]] = [next[nextIndex], next[index]];
+      return next;
+    });
+  };
+
+  const stepAnimation = (direction: -1 | 1) => {
+    if (!animations.length) return;
+    const nextIndex = (activeAnimationIndex + direction + animations.length) % animations.length;
+    setActiveAnimationId(animations[nextIndex].id);
+    setAnimationRevision((value) => value + 1);
+  };
+
+  const jumpCameraKey = (frame: number) => {
+    setCurrentFrame(frame);
+    setDollyEnabled(true);
+    setCameraPreset('dollycurve');
+  };
+
+  const importCameraJson = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    try {
+      const raw = JSON.parse(await file.text());
+      setCameraAction(importCameraActionFromJson(raw));
+      setCurrentFrame(1);
+      setDollyEnabled(true);
+      setCameraPreset('dollycurve');
+    } catch (error) {
+      console.error('Failed to import camera action', error);
+    } finally {
+      event.target.value = '';
+    }
+  };
+
+  const exportCameraJson = () => {
+    const blob = new Blob([JSON.stringify(exportCameraActionToJson(cameraAction), null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = 'echuu-dollycurve-camera-action.json';
+    anchor.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <main className="vrm-room">
+      <section className="vrm-room-panel vrm-room-panel--left">
+        <div>
+          <p className="vrm-room-kicker">ECHUU LAB</p>
+          <h1>VRM Dressing Room</h1>
+          <p className="vrm-room-copy">独立调试镜头、人物动作、FBX 顺序、渲染效果和 FBX→VRM 映射。</p>
+        </div>
+
+        <div className="vrm-panel-block">
+          <h2>Assets</h2>
+          <label className="vrm-file-button">
+            <input type="file" accept=".vrm,.glb,.gltf" onChange={onModelUpload} />
+            Upload VRM / GLB
+          </label>
+          <small>{loadedVrmName}</small>
+          <label className="vrm-file-button">
+            <input type="file" accept=".fbx" multiple onChange={onAnimationUpload} />
+            Add FBX animations
+          </label>
+          <select value={activeAnimationId} onChange={(event) => setActiveAnimationId(event.target.value)}>
+            {animations.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+          </select>
+        </div>
+
+        <div className="vrm-panel-block">
+          <h2>Playback</h2>
+          <div className="vrm-button-row">
+            <button onClick={() => setPlaying((value) => !value)}>{playing ? 'Pause' : 'Play'}</button>
+            <button onClick={() => setAnimationRevision((value) => value + 1)}>Restart</button>
+            <button className={loop ? 'active' : ''} onClick={() => setLoop((value) => !value)}>Loop</button>
+          </div>
+          <div className="vrm-button-row vrm-button-row--sequence">
+            <button onClick={() => stepAnimation(-1)}>Prev</button>
+            <button onClick={() => stepAnimation(1)}>Next</button>
+            <button onClick={() => moveAnimation(-1)}>Move Up</button>
+          </div>
+          <div className="vrm-sequence-list">
+            {animations.map((item, index) => (
+              <button
+                key={item.id}
+                className={item.id === activeAnimationId ? 'active' : ''}
+                onClick={() => {
+                  setActiveAnimationId(item.id);
+                  setAnimationRevision((value) => value + 1);
+                }}
+              >
+                <span>{String(index + 1).padStart(2, '0')}</span>
+                {item.name}
+              </button>
+            ))}
+          </div>
+          <ControlRow label="Time scale" value={timeScale} min={0.05} max={2.5} step={0.05} onChange={setTimeScale} />
+        </div>
+
+        <div className="vrm-panel-block">
+          <h2>Render</h2>
+          <ControlRow label="Exposure" value={settings.exposure} min={0.4} max={1.8} step={0.05} onChange={(value) => updateSetting('exposure', value)} />
+          <ControlRow label="HDR light" value={settings.envIntensity} min={0} max={3} step={0.05} onChange={(value) => updateSetting('envIntensity', value)} />
+          <ControlRow label="Ambient" value={settings.ambient} min={0} max={2} step={0.05} onChange={(value) => updateSetting('ambient', value)} />
+          <ControlRow label="Key light" value={settings.key} min={0} max={4} step={0.05} onChange={(value) => updateSetting('key', value)} />
+          <ControlRow label="Rim light" value={settings.rim} min={0} max={3} step={0.05} onChange={(value) => updateSetting('rim', value)} />
+        </div>
+
+        <div className="vrm-panel-block">
+          <h2>Model</h2>
+          <ControlRow label="Scale" value={settings.modelScale} min={0.45} max={1.8} step={0.01} onChange={(value) => updateSetting('modelScale', value)} />
+          <ControlRow label="Y offset" value={settings.modelY} min={-2} max={2} step={0.01} onChange={(value) => updateSetting('modelY', value)} />
+          <ControlRow label="Rotate Y" value={settings.modelRotY} min={-Math.PI} max={Math.PI} step={0.01} onChange={(value) => updateSetting('modelRotY', value)} />
+          <div className="vrm-coordinate-grid">
+            <NumberField label="X" value={settings.modelX} onChange={(value) => updateSetting('modelX', value)} />
+            <NumberField label="Y" value={settings.modelY} onChange={(value) => updateSetting('modelY', value)} />
+            <NumberField label="Z" value={settings.modelZ} onChange={(value) => updateSetting('modelZ', value)} />
+            <NumberField label="Rot X" value={settings.modelRotX} onChange={(value) => updateSetting('modelRotX', value)} />
+            <NumberField label="Rot Y" value={settings.modelRotY} onChange={(value) => updateSetting('modelRotY', value)} />
+            <NumberField label="Rot Z" value={settings.modelRotZ} onChange={(value) => updateSetting('modelRotZ', value)} />
+            <NumberField label="Scale" value={settings.modelScale} onChange={(value) => updateSetting('modelScale', value)} />
+          </div>
+          <div className="vrm-model-meta">
+            <span>VRM {modelInfo?.version ?? 'loading'}</span>
+            <span>Facing normalized to {modelInfo?.normalizedFacing ?? '+Z'}</span>
+          </div>
+          <div className="vrm-button-row">
+            <button className={settings.showGrid ? 'active' : ''} onClick={() => updateSetting('showGrid', !settings.showGrid)}>Grid</button>
+            <button className={settings.showStats ? 'active' : ''} onClick={() => updateSetting('showStats', !settings.showStats)}>Stats</button>
+          </div>
+        </div>
+      </section>
+
+      <section className="vrm-stage-wrap">
+        <Canvas
+          className="vrm-room-canvas"
+          camera={{ position: [0, 1.5, 3.2], fov: 28, near: 0.01, far: 100 }}
+          dpr={[1, 2]}
+          gl={{ antialias: true, alpha: false, powerPreference: 'high-performance' }}
+          onCreated={({ gl }) => {
+            gl.toneMapping = THREE.ACESFilmicToneMapping;
+            gl.toneMappingExposure = settings.exposure;
+          }}
+        >
+          <DressingScene
+            modelUrl={modelUrl}
+            animation={activeAnimation}
+            playing={playing}
+            timeScale={timeScale}
+            loop={loop}
+            settings={settings}
+            cameraAction={cameraAction}
+            cameraPreset={cameraPreset}
+            dollyEnabled={dollyEnabled}
+            dollyTime={dollyTime}
+            restartSignal={animationRevision}
+            bounds={bounds}
+            onVrmLoaded={() => undefined}
+            onModelInfo={setModelInfo}
+            onBounds={setBounds}
+            onReport={setReport}
+          />
+        </Canvas>
+        <div className="vrm-stage-overlay">
+          <strong>{activeAnimation?.name ?? 'No animation'}</strong>
+          <span>{dollyEnabled ? `Dolly frame ${currentFrame.toFixed(1)}` : cameraPreset === 'free' ? 'Free observe' : `Camera ${cameraPreset}`}</span>
+        </div>
+      </section>
+
+      <section className="vrm-room-panel vrm-room-panel--right">
+        <div className="vrm-panel-block">
+          <h2>Camera</h2>
+          <div className="vrm-camera-grid">
+            {(['free', 'front', 'fullbody', 'low-angle', 'orbit'] as CameraPreset[]).map((preset) => (
+              <button
+                key={preset}
+                className={!dollyEnabled && cameraPreset === preset ? 'active' : ''}
+                onClick={() => {
+                  setDollyEnabled(false);
+                  setCameraPreset(preset);
+                }}
+              >
+                {preset}
+              </button>
+            ))}
+          </div>
+          <div className="vrm-button-row">
+            <button className={dollyEnabled ? 'active' : ''} onClick={() => { setDollyEnabled((value) => !value); setCameraPreset('dollycurve'); }}>
+              Dollycurve
+            </button>
+            <button onClick={exportCameraJson}>Export JSON</button>
+            <label className="vrm-mini-file">
+              <input type="file" accept=".json,application/json" onChange={importCameraJson} />
+              Import
+            </label>
+          </div>
+          <div className="vrm-key-row">
+            {[1, 55, 110].map((frame) => <button key={frame} onClick={() => jumpCameraKey(frame)}>F{frame}</button>)}
+          </div>
+        </div>
+
+        <div className="vrm-panel-block">
+          <h2>Retarget</h2>
+          {report ? (
+            <dl className="vrm-report">
+              <div><dt>Clip</dt><dd>{report.clipName}</dd></div>
+              <div><dt>Raw tracks</dt><dd>{report.rawTracks}</dd></div>
+              <div><dt>Mapped</dt><dd>{report.mappedTracks}</dd></div>
+              <div><dt>Duration</dt><dd>{report.duration.toFixed(2)}s</dd></div>
+              {report.error ? <p>{report.error}</p> : null}
+            </dl>
+          ) : <p className="vrm-room-copy">等待 VRM 与 FBX 加载。</p>}
+        </div>
+
+        <DollyCurveEditors
+          action={cameraAction}
+          currentFrame={currentFrame}
+          setCurrentFrame={setCurrentFrame}
+          onChanged={() => undefined}
+        />
+      </section>
+    </main>
+  );
+}
