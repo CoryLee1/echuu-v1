@@ -1,5 +1,18 @@
 import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber';
 import { Environment, Grid, OrbitControls, Stats } from '@react-three/drei';
+import {
+  ASCII,
+  BrightnessContrast,
+  ColorDepth,
+  DotScreen,
+  EffectComposer,
+  HueSaturation,
+  Noise,
+  Outline,
+  Pixelation,
+  Select,
+  Selection,
+} from '@react-three/postprocessing';
 import { VRMLoaderPlugin, VRMUtils, type VRM } from '@pixiv/three-vrm';
 import {
   CameraTrackBinding,
@@ -16,6 +29,7 @@ import {
   type SharedXView,
 } from 'dollycurve';
 import { type ChangeEvent, type MutableRefObject, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { BlendFunction, KernelSize } from 'postprocessing';
 import * as THREE from 'three';
 import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -47,8 +61,13 @@ type RenderSettings = {
   transparentBackground: boolean;
   viewAnchorY: number;
   viewDistance: number;
+  avatarEffectMode: AvatarEffectMode;
+  avatarEffectStrength: number;
+  avatarEffectGranularity: number;
+  avatarEffectColor: string;
 };
 
+type AvatarEffectMode = 'none' | 'outline' | 'poster' | 'bitmap' | 'ascii' | 'sprint';
 type CameraPreset = 'free' | 'orbit' | 'front' | 'back' | 'left' | 'right' | 'top' | 'bottom' | 'dollycurve';
 type DrivenCameraPreset = Exclude<CameraPreset, 'free' | 'dollycurve'>;
 
@@ -120,6 +139,10 @@ const defaultRenderSettings: RenderSettings = {
   transparentBackground: false,
   viewAnchorY: -0.32,
   viewDistance: 3.05,
+  avatarEffectMode: 'none',
+  avatarEffectStrength: 0.65,
+  avatarEffectGranularity: 18,
+  avatarEffectColor: '#3d0bc4',
 };
 
 function createDefaultCameraAction(): CameraAction {
@@ -221,6 +244,39 @@ function getScaledBoundsSize(bounds: VrmBounds | null, settings: RenderSettings)
   ];
 }
 
+function shouldUseFlatAvatarMaterial(mode: AvatarEffectMode) {
+  return mode === 'poster' || mode === 'bitmap' || mode === 'sprint';
+}
+
+function getAvatarEffectColor(settings: RenderSettings) {
+  if (settings.avatarEffectMode === 'bitmap') return '#1599f5';
+  return settings.avatarEffectColor || '#3d0bc4';
+}
+
+function createFlatAvatarMaterial(settings: RenderSettings) {
+  return new THREE.MeshBasicMaterial({
+    color: getAvatarEffectColor(settings),
+    depthWrite: true,
+    depthTest: true,
+    side: THREE.DoubleSide,
+    toneMapped: false,
+  });
+}
+
+type EffectMesh = THREE.Mesh & {
+  userData: THREE.Mesh['userData'] & {
+    __vrmLabOriginalMaterial?: THREE.Material | THREE.Material[];
+  };
+};
+
+function restoreAvatarMaterials(root: THREE.Object3D) {
+  root.traverse((child) => {
+    const mesh = child as EffectMesh;
+    if (!mesh.isMesh || !mesh.userData.__vrmLabOriginalMaterial) return;
+    mesh.material = mesh.userData.__vrmLabOriginalMaterial;
+  });
+}
+
 function VrmModel({
   modelUrl,
   animation,
@@ -307,6 +363,24 @@ function VrmModel({
     if (actionRef.current) actionRef.current.paused = !playing;
   }, [playing]);
 
+  useEffect(() => {
+    restoreAvatarMaterials(vrm.scene);
+    if (!shouldUseFlatAvatarMaterial(settings.avatarEffectMode)) return;
+
+    const material = createFlatAvatarMaterial(settings);
+    vrm.scene.traverse((child) => {
+      const mesh = child as EffectMesh;
+      if (!mesh.isMesh) return;
+      if (!mesh.userData.__vrmLabOriginalMaterial) mesh.userData.__vrmLabOriginalMaterial = mesh.material;
+      mesh.material = material;
+    });
+
+    return () => {
+      restoreAvatarMaterials(vrm.scene);
+      material.dispose();
+    };
+  }, [settings.avatarEffectColor, settings.avatarEffectMode, vrm]);
+
   useFrame((_, delta) => {
     const safeDelta = Math.min(delta, 1 / 24);
     mixerRef.current?.update(safeDelta * timeScale);
@@ -390,6 +464,82 @@ function DollyCamera({
   return null;
 }
 
+function AvatarPostEffects({ settings }: { settings: RenderSettings }) {
+  const mode = settings.avatarEffectMode;
+  if (mode === 'none') return null;
+
+  const strength = THREE.MathUtils.clamp(settings.avatarEffectStrength, 0, 1);
+  const granularity = Math.round(settings.avatarEffectGranularity);
+  const effectColor = new THREE.Color(getAvatarEffectColor(settings)).getHex();
+
+  if (mode === 'outline') {
+    return (
+      <EffectComposer multisampling={0} autoClear={false}>
+        <Outline
+          visibleEdgeColor={effectColor}
+          hiddenEdgeColor={0x0b0718}
+          edgeStrength={2 + strength * 8}
+          pulseSpeed={0}
+          width={600}
+          blur={strength > 0.45}
+          kernelSize={KernelSize.SMALL}
+          xRay={false}
+        />
+      </EffectComposer>
+    );
+  }
+
+  if (mode === 'bitmap') {
+    return (
+      <EffectComposer multisampling={0} autoClear={false}>
+        <Pixelation granularity={Math.max(4, granularity)} />
+        <ColorDepth bits={Math.max(2, Math.round(3 + strength * 4))} />
+        <DotScreen angle={0.42} scale={0.18 + strength * 0.42} opacity={0.18 + strength * 0.28} />
+        <BrightnessContrast brightness={0.02} contrast={0.18 + strength * 0.36} />
+      </EffectComposer>
+    );
+  }
+
+  if (mode === 'ascii') {
+    return (
+      <EffectComposer multisampling={0} autoClear={false}>
+        <ASCII
+          characters=" .,:;i1tfLCG08@"
+          font="12px monospace"
+          fontSize={26}
+          cellSize={Math.max(7, 19 - granularity * 0.42)}
+          color={settings.avatarEffectColor}
+          invert={false}
+        />
+        <BrightnessContrast brightness={0.06} contrast={0.22 + strength * 0.45} />
+      </EffectComposer>
+    );
+  }
+
+  if (mode === 'poster') {
+    return (
+      <EffectComposer multisampling={0} autoClear={false}>
+        <HueSaturation hue={0.05} saturation={0.25 + strength * 0.55} />
+        <BrightnessContrast brightness={0.03} contrast={0.32 + strength * 0.42} />
+        <Noise blendFunction={BlendFunction.SOFT_LIGHT} opacity={0.14 + strength * 0.32} premultiply />
+      </EffectComposer>
+    );
+  }
+
+  if (mode === 'sprint') {
+    return (
+      <EffectComposer multisampling={0} autoClear={false}>
+        <DotScreen angle={1.1} scale={0.24 + strength * 0.56} opacity={0.35 + strength * 0.4} />
+        <ColorDepth bits={Math.max(2, Math.round(2 + strength * 3))} />
+        <Noise blendFunction={BlendFunction.MULTIPLY} opacity={0.18 + strength * 0.26} premultiply />
+        <BrightnessContrast brightness={0.04} contrast={0.4 + strength * 0.48} />
+      </EffectComposer>
+    );
+  }
+
+  return null;
+}
+
 function DressingScene({
   modelUrl,
   animation,
@@ -443,21 +593,26 @@ function DressingScene({
       <directionalLight position={[-3.4, 2.2, -2.4]} intensity={settings.rim} color="#8bffea" />
       {settings.showGrid ? <Grid args={[8, 8]} cellColor="#345a62" sectionColor="#8bffea" fadeDistance={8} position={[0, 0, 0]} /> : null}
       <DollyCamera action={cameraAction} enabled={dollyEnabled} preset={cameraPreset} timeSeconds={dollyTime} bounds={bounds} settings={settings} />
-      <Suspense fallback={null}>
-        <VrmModel
-          modelUrl={modelUrl}
-          animation={animation}
-          playing={playing}
-          timeScale={timeScale}
-          loop={loop}
-          settings={settings}
-          restartSignal={restartSignal}
-          onVrmLoaded={onVrmLoaded}
-          onModelInfo={onModelInfo}
-          onBounds={onBounds}
-          onReport={onReport}
-        />
-      </Suspense>
+      <Selection enabled={settings.avatarEffectMode === 'outline'}>
+        <Suspense fallback={null}>
+          <Select enabled={settings.avatarEffectMode === 'outline'}>
+            <VrmModel
+              modelUrl={modelUrl}
+              animation={animation}
+              playing={playing}
+              timeScale={timeScale}
+              loop={loop}
+              settings={settings}
+              restartSignal={restartSignal}
+              onVrmLoaded={onVrmLoaded}
+              onModelInfo={onModelInfo}
+              onBounds={onBounds}
+              onReport={onReport}
+            />
+          </Select>
+        </Suspense>
+        <AvatarPostEffects settings={settings} />
+      </Selection>
       {!dollyEnabled ? <OrbitControls target={orbitTarget} enableDamping dampingFactor={0.08} /> : null}
       {settings.showStats ? <Stats /> : null}
     </>
@@ -813,6 +968,12 @@ export default function VRMDressingRoom() {
       exposure: settings.exposure,
       hdr: DEFAULT_HDR,
       hdrBackgroundRotation: [0, Math.PI / 2, 0],
+      visualEffects: {
+        mode: settings.avatarEffectMode,
+        strength: settings.avatarEffectStrength,
+        granularity: settings.avatarEffectGranularity,
+        color: settings.avatarEffectColor,
+      },
       lights: {
         environment: settings.envIntensity,
         ambient: settings.ambient,
@@ -851,6 +1012,12 @@ export default function VRMDressingRoom() {
             currentFrame: raw.cameraAction?.currentFrame,
             preset: 'dollycurve',
             dollyEnabled: true,
+          },
+          renderSettings: {
+            avatarEffectMode: raw.render?.visualEffects?.mode,
+            avatarEffectStrength: raw.render?.visualEffects?.strength,
+            avatarEffectGranularity: raw.render?.visualEffects?.granularity,
+            avatarEffectColor: raw.render?.visualEffects?.color,
           },
           model: {
             transform: {
@@ -947,6 +1114,84 @@ export default function VRMDressingRoom() {
         </div>
 
         <div className="vrm-panel-block">
+          <h2>Visual FX</h2>
+          <select
+            value={settings.avatarEffectMode}
+            onChange={(event) => updateSetting('avatarEffectMode', event.target.value as AvatarEffectMode)}
+          >
+            <option value="none">Original render</option>
+            <option value="outline">Outer outline</option>
+            <option value="poster">Purple poster silhouette</option>
+            <option value="bitmap">Blue bitmap blocks</option>
+            <option value="ascii">ASCII monitor</option>
+            <option value="sprint">Sprint halftone</option>
+          </select>
+          <div className="vrm-color-field">
+            <span>Color</span>
+            <input
+              type="color"
+              value={settings.avatarEffectColor}
+              onChange={(event) => updateSetting('avatarEffectColor', event.target.value)}
+            />
+            <b>{settings.avatarEffectColor}</b>
+          </div>
+          <ControlRow
+            label="Strength"
+            value={settings.avatarEffectStrength}
+            min={0}
+            max={1}
+            step={0.01}
+            onChange={(value) => updateSetting('avatarEffectStrength', value)}
+          />
+          <ControlRow
+            label="Granular"
+            value={settings.avatarEffectGranularity}
+            min={6}
+            max={36}
+            step={1}
+            onChange={(value) => updateSetting('avatarEffectGranularity', value)}
+          />
+          <div className="vrm-effect-presets">
+            <button
+              className={settings.avatarEffectMode === 'outline' ? 'active' : ''}
+              onClick={() => setSettings((current) => ({
+                ...current,
+                avatarEffectMode: 'outline',
+                avatarEffectColor: '#8bffea',
+                avatarEffectStrength: 0.72,
+                avatarEffectGranularity: 14,
+              }))}
+            >
+              Neon Edge
+            </button>
+            <button
+              className={settings.avatarEffectMode === 'sprint' ? 'active' : ''}
+              onClick={() => setSettings((current) => ({
+                ...current,
+                avatarEffectMode: 'sprint',
+                avatarEffectColor: '#3d0bc4',
+                avatarEffectStrength: 0.82,
+                avatarEffectGranularity: 24,
+              }))}
+            >
+              Sprint
+            </button>
+            <button
+              className={settings.avatarEffectMode === 'bitmap' ? 'active' : ''}
+              onClick={() => setSettings((current) => ({
+                ...current,
+                avatarEffectMode: 'bitmap',
+                avatarEffectColor: '#1599f5',
+                avatarEffectStrength: 0.68,
+                avatarEffectGranularity: 20,
+              }))}
+            >
+              Bitmap
+            </button>
+          </div>
+        </div>
+
+        <div className="vrm-panel-block">
           <h2>Model</h2>
           <ControlRow label="Scale" value={settings.modelScale} min={0.45} max={1.8} step={0.01} onChange={(value) => updateSetting('modelScale', value)} />
           <ControlRow label="Y offset" value={settings.modelY} min={-2} max={2} step={0.01} onChange={(value) => updateSetting('modelY', value)} />
@@ -1005,7 +1250,10 @@ export default function VRMDressingRoom() {
         </Canvas>
         <div className="vrm-stage-overlay">
           <strong>{activeAnimation?.name ?? 'No animation'}</strong>
-          <span>{dollyEnabled ? `Dolly frame ${currentFrame.toFixed(1)}` : cameraPreset === 'free' ? 'Free observe' : `Camera ${cameraPreset}`}</span>
+          <span>
+            {dollyEnabled ? `Dolly frame ${currentFrame.toFixed(1)}` : cameraPreset === 'free' ? 'Free observe' : `Camera ${cameraPreset}`}
+            {settings.avatarEffectMode !== 'none' ? ` / FX ${settings.avatarEffectMode}` : ''}
+          </span>
         </div>
       </section>
 
