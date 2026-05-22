@@ -408,6 +408,151 @@
   gap: 8px;
 }
 
+.vrm-composer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid rgba(139, 255, 234, 0.16);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.055);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.16);
+}
+
+.vrm-composer-toolbar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.vrm-frame-scrub input {
+  width: 100%;
+  accent-color: #8bffea;
+}
+
+.vrm-timeline-board {
+  position: relative;
+  display: grid;
+  grid-template-columns: 58px 1fr;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid rgba(139, 255, 234, 0.16);
+  border-radius: 8px;
+  background:
+    repeating-linear-gradient(90deg, rgba(139, 255, 234, 0.05) 0 1px, transparent 1px 36px),
+    #050b0f;
+}
+
+.vrm-track-label {
+  display: flex;
+  align-items: center;
+  min-height: 42px;
+  color: rgba(236, 255, 248, 0.58);
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.vrm-edit-track {
+  position: relative;
+  min-height: 42px;
+  border-radius: 7px;
+  background: rgba(236, 255, 248, 0.055);
+  overflow: hidden;
+}
+
+.vrm-edit-clip {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  display: grid;
+  align-content: center;
+  min-width: 48px;
+  min-height: 0;
+  padding: 0 8px;
+  border: 1px solid rgba(236, 255, 248, 0.2);
+  border-radius: 7px;
+  text-align: left;
+  overflow: hidden;
+}
+
+.vrm-edit-clip--avatar {
+  background: linear-gradient(135deg, rgba(139, 255, 234, 0.82), rgba(161, 255, 180, 0.48));
+  color: #061018;
+}
+
+.vrm-edit-clip--camera {
+  background: linear-gradient(135deg, rgba(127, 148, 255, 0.76), rgba(61, 11, 196, 0.58));
+  color: #f7fffd;
+}
+
+.vrm-edit-clip.active {
+  outline: 2px solid #ffffff;
+  outline-offset: -2px;
+}
+
+.vrm-edit-clip.muted {
+  opacity: 0.42;
+}
+
+.vrm-edit-clip span,
+.vrm-edit-clip small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vrm-edit-clip small {
+  opacity: 0.66;
+  font-size: 9px;
+}
+
+.vrm-playhead {
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  width: 2px;
+  margin-left: 68px;
+  background: #ffffff;
+  box-shadow: 0 0 14px rgba(139, 255, 234, 0.78);
+  pointer-events: none;
+  z-index: 3;
+}
+
+.vrm-clip-inspector {
+  display: grid;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(236, 255, 248, 0.1);
+}
+
+.vrm-clip-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.vrm-clip-grid label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  color: rgba(236, 255, 248, 0.68);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.vrm-clip-grid input,
+.vrm-clip-grid select {
+  min-width: 0;
+  min-height: 30px;
+  padding: 0 9px;
+  border: 1px solid rgba(139, 255, 234, 0.22);
+  border-radius: 7px;
+  outline: 0;
+  background: rgba(2, 9, 12, 0.78);
+  color: #ecfff8;
+  font-size: 11px;
+}
+
 .vrm-editor-head {
   display: flex;
   justify-content: space-between;

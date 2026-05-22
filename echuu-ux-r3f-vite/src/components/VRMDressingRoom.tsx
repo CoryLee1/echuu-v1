@@ -43,6 +43,24 @@ type AnimationItem = {
   url: string;
 };
 
+type TimelineTrack = 'avatar' | 'camera';
+
+type TimelineClip = {
+  id: string;
+  track: TimelineTrack;
+  label: string;
+  startFrame: number;
+  durationFrames: number;
+  enabled: boolean;
+  sourceAnimationId?: string;
+  cameraPreset?: CameraPreset;
+  cameraMode?: 'preset' | 'dollycurve';
+  offsetFrame?: number;
+  speed?: number;
+  blendIn?: number;
+  blendOut?: number;
+};
+
 type RenderSettings = {
   envIntensity: number;
   ambient: number;
@@ -108,6 +126,10 @@ type TransferJson = {
     currentFrame?: number;
     dollycurve?: unknown;
   };
+  timeline?: {
+    durationFrames?: number;
+    clips?: TimelineClip[];
+  };
   model?: {
     transform?: Partial<Pick<RenderSettings, 'modelX' | 'modelY' | 'modelZ' | 'modelRotX' | 'modelRotY' | 'modelRotZ' | 'modelScale'>>;
   };
@@ -119,6 +141,34 @@ const DEFAULT_HDR = publicUrl('assets/loading/HDR_IntoTheClouds__38_.HDR');
 
 const defaultAnimations: AnimationItem[] = [
   { id: 'running', name: 'Running.fbx', url: DEFAULT_FBX },
+];
+
+const defaultTimelineClips: TimelineClip[] = [
+  {
+    id: 'avatar-running-intro',
+    track: 'avatar',
+    label: 'Running cycle',
+    sourceAnimationId: 'running',
+    startFrame: 1,
+    durationFrames: 90,
+    offsetFrame: 0,
+    speed: 1,
+    blendIn: 6,
+    blendOut: 6,
+    enabled: true,
+  },
+  {
+    id: 'camera-dolly-intro',
+    track: 'camera',
+    label: 'Dolly reveal',
+    cameraMode: 'dollycurve',
+    cameraPreset: 'dollycurve',
+    startFrame: 1,
+    durationFrames: 120,
+    blendIn: 8,
+    blendOut: 8,
+    enabled: true,
+  },
 ];
 
 const defaultRenderSettings: RenderSettings = {
@@ -173,6 +223,33 @@ function fileToObjectUrl(file: File, revokeBag: MutableRefObject<string[]>) {
   const url = URL.createObjectURL(file);
   revokeBag.current.push(url);
   return url;
+}
+
+function makeTimelineId(prefix: string) {
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+}
+
+function getTimelineDuration(clips: TimelineClip[], fallback = 120) {
+  return Math.max(fallback, ...clips.map((clip) => clip.startFrame + clip.durationFrames));
+}
+
+function findActiveTimelineClip(clips: TimelineClip[], track: TimelineTrack, frame: number) {
+  return [...clips]
+    .filter((clip) => clip.enabled && clip.track === track && frame >= clip.startFrame && frame < clip.startFrame + clip.durationFrames)
+    .sort((a, b) => b.startFrame - a.startFrame)[0] ?? null;
+}
+
+function normalizeTimelineClip(clip: TimelineClip): TimelineClip {
+  return {
+    ...clip,
+    startFrame: Math.max(1, Math.round(clip.startFrame || 1)),
+    durationFrames: Math.max(1, Math.round(clip.durationFrames || 1)),
+    offsetFrame: Math.max(0, Math.round(clip.offsetFrame ?? 0)),
+    speed: Math.max(0.05, Number(clip.speed ?? 1)),
+    blendIn: Math.max(0, Math.round(clip.blendIn ?? 0)),
+    blendOut: Math.max(0, Math.round(clip.blendOut ?? 0)),
+    enabled: clip.enabled !== false,
+  };
 }
 
 function downloadJson(filename: string, payload: unknown) {
@@ -283,6 +360,7 @@ function VrmModel({
   playing,
   timeScale,
   loop,
+  animationTimeSeconds,
   settings,
   restartSignal,
   onVrmLoaded,
@@ -295,6 +373,7 @@ function VrmModel({
   playing: boolean;
   timeScale: number;
   loop: boolean;
+  animationTimeSeconds?: number | null;
   settings: RenderSettings;
   restartSignal: number;
   onVrmLoaded: (vrm: VRM | null) => void;
@@ -383,7 +462,17 @@ function VrmModel({
 
   useFrame((_, delta) => {
     const safeDelta = Math.min(delta, 1 / 24);
-    mixerRef.current?.update(safeDelta * timeScale);
+    const mixer = mixerRef.current;
+    const action = actionRef.current;
+    if (mixer && action && typeof animationTimeSeconds === 'number') {
+      const duration = Math.max(action.getClip().duration, 0.001);
+      action.time = loop
+        ? ((animationTimeSeconds % duration) + duration) % duration
+        : THREE.MathUtils.clamp(animationTimeSeconds, 0, duration);
+      mixer.update(0);
+    } else {
+      mixer?.update(safeDelta * timeScale);
+    }
     vrm.scene.position.set(settings.modelX, settings.modelY, settings.modelZ);
     vrm.scene.rotation.set(settings.modelRotX, settings.modelRotY, settings.modelRotZ);
     vrm.scene.scale.setScalar(settings.modelScale);
@@ -546,6 +635,7 @@ function DressingScene({
   playing,
   timeScale,
   loop,
+  animationTimeSeconds,
   settings,
   cameraAction,
   cameraPreset,
@@ -563,6 +653,7 @@ function DressingScene({
   playing: boolean;
   timeScale: number;
   loop: boolean;
+  animationTimeSeconds?: number | null;
   settings: RenderSettings;
   cameraAction: CameraAction;
   cameraPreset: CameraPreset;
@@ -602,6 +693,7 @@ function DressingScene({
               playing={playing}
               timeScale={timeScale}
               loop={loop}
+              animationTimeSeconds={animationTimeSeconds}
               settings={settings}
               restartSignal={restartSignal}
               onVrmLoaded={onVrmLoaded}
@@ -698,6 +790,154 @@ function DollyCurveEditors({
   );
 }
 
+function TimelineComposer({
+  clips,
+  selectedClipId,
+  currentFrame,
+  durationFrames,
+  animations,
+  onSelectClip,
+  onUpdateClip,
+  onDeleteClip,
+  onDuplicateClip,
+  onAddAvatarClip,
+  onAddCameraClip,
+  onFrameChange,
+  onExport,
+  onImport,
+}: {
+  clips: TimelineClip[];
+  selectedClipId: string | null;
+  currentFrame: number;
+  durationFrames: number;
+  animations: AnimationItem[];
+  onSelectClip: (id: string) => void;
+  onUpdateClip: (id: string, patch: Partial<TimelineClip>) => void;
+  onDeleteClip: (id: string) => void;
+  onDuplicateClip: (id: string) => void;
+  onAddAvatarClip: () => void;
+  onAddCameraClip: () => void;
+  onFrameChange: (frame: number) => void;
+  onExport: () => void;
+  onImport: (event: ChangeEvent<HTMLInputElement>) => void;
+}) {
+  const selectedClip = clips.find((clip) => clip.id === selectedClipId) ?? null;
+  const avatarClips = clips.filter((clip) => clip.track === 'avatar');
+  const cameraClips = clips.filter((clip) => clip.track === 'camera');
+  const framePercent = `${(currentFrame / durationFrames) * 100}%`;
+  const renderTrack = (trackClips: TimelineClip[]) => (
+    <div className="vrm-edit-track">
+      {trackClips.map((clip) => {
+        const left = `${((clip.startFrame - 1) / durationFrames) * 100}%`;
+        const width = `${(clip.durationFrames / durationFrames) * 100}%`;
+        return (
+          <button
+            key={clip.id}
+            className={`vrm-edit-clip vrm-edit-clip--${clip.track}${clip.id === selectedClipId ? ' active' : ''}${clip.enabled ? '' : ' muted'}`}
+            style={{ left, width }}
+            onClick={() => onSelectClip(clip.id)}
+          >
+            <span>{clip.label}</span>
+            <small>
+              F{clip.startFrame}-{clip.startFrame + clip.durationFrames}
+            </small>
+          </button>
+        );
+      })}
+    </div>
+  );
+
+  return (
+    <div className="vrm-composer">
+      <div className="vrm-editor-head">
+        <span>Motion + Camera Timeline</span>
+        <span>Frame {currentFrame.toFixed(1)} / {durationFrames}</span>
+      </div>
+      <div className="vrm-composer-toolbar">
+        <button onClick={onAddAvatarClip}>+ Motion Clip</button>
+        <button onClick={onAddCameraClip}>+ Camera Clip</button>
+        <button onClick={onExport}>Export Cut</button>
+        <label className="vrm-mini-file">
+          <input type="file" accept=".json,application/json" onChange={onImport} />
+          Import Cut
+        </label>
+      </div>
+      <div className="vrm-frame-scrub">
+        <input type="range" min={1} max={durationFrames} step={1} value={currentFrame} onChange={(event) => onFrameChange(Number(event.target.value))} />
+      </div>
+      <div className="vrm-timeline-board">
+        <div className="vrm-playhead" style={{ left: framePercent }} />
+        <div className="vrm-track-label">Avatar</div>
+        {renderTrack(avatarClips)}
+        <div className="vrm-track-label">Camera</div>
+        {renderTrack(cameraClips)}
+      </div>
+      {selectedClip ? (
+        <div className="vrm-clip-inspector">
+          <div className="vrm-editor-head">
+            <span>{selectedClip.track === 'avatar' ? 'Motion Clip' : 'Camera Clip'}</span>
+            <span>{selectedClip.label}</span>
+          </div>
+          <div className="vrm-clip-grid">
+            <label>
+              Label
+              <input value={selectedClip.label} onChange={(event) => onUpdateClip(selectedClip.id, { label: event.target.value })} />
+            </label>
+            {selectedClip.track === 'avatar' ? (
+              <label>
+                Motion
+                <select
+                  value={selectedClip.sourceAnimationId ?? animations[0]?.id ?? ''}
+                  onChange={(event) => onUpdateClip(selectedClip.id, { sourceAnimationId: event.target.value })}
+                >
+                  {animations.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                </select>
+              </label>
+            ) : (
+              <label>
+                Camera
+                <select
+                  value={selectedClip.cameraMode === 'dollycurve' ? 'dollycurve' : selectedClip.cameraPreset ?? 'front'}
+                  onChange={(event) => {
+                    const value = event.target.value as CameraPreset | 'dollycurve';
+                    onUpdateClip(selectedClip.id, {
+                      cameraMode: value === 'dollycurve' ? 'dollycurve' : 'preset',
+                      cameraPreset: value === 'dollycurve' ? 'dollycurve' : value,
+                    });
+                  }}
+                >
+                  <option value="dollycurve">Dollycurve Action</option>
+                  <option value="front">Front</option>
+                  <option value="orbit">Orbit 3/4</option>
+                  <option value="left">Left</option>
+                  <option value="right">Right</option>
+                  <option value="top">Top</option>
+                  <option value="bottom">Bottom</option>
+                </select>
+              </label>
+            )}
+            <NumberField label="Start" value={selectedClip.startFrame} step={1} onChange={(value) => onUpdateClip(selectedClip.id, { startFrame: value })} />
+            <NumberField label="Duration" value={selectedClip.durationFrames} step={1} onChange={(value) => onUpdateClip(selectedClip.id, { durationFrames: value })} />
+            <NumberField label="Offset" value={selectedClip.offsetFrame ?? 0} step={1} onChange={(value) => onUpdateClip(selectedClip.id, { offsetFrame: value })} />
+            <NumberField label="Speed" value={selectedClip.speed ?? 1} step={0.05} onChange={(value) => onUpdateClip(selectedClip.id, { speed: value })} />
+            <NumberField label="Blend In" value={selectedClip.blendIn ?? 0} step={1} onChange={(value) => onUpdateClip(selectedClip.id, { blendIn: value })} />
+            <NumberField label="Blend Out" value={selectedClip.blendOut ?? 0} step={1} onChange={(value) => onUpdateClip(selectedClip.id, { blendOut: value })} />
+          </div>
+          <div className="vrm-button-row">
+            <button className={selectedClip.enabled ? 'active' : ''} onClick={() => onUpdateClip(selectedClip.id, { enabled: !selectedClip.enabled })}>
+              {selectedClip.enabled ? 'Enabled' : 'Muted'}
+            </button>
+            <button onClick={() => onDuplicateClip(selectedClip.id)}>Duplicate</button>
+            <button onClick={() => onDeleteClip(selectedClip.id)}>Delete</button>
+          </div>
+        </div>
+      ) : (
+        <p className="vrm-panel-note">选择一个片段后可以编辑起始帧、长度、动作源、镜头 preset 或 dollycurve。</p>
+      )}
+    </div>
+  );
+}
+
 function ControlRow({
   label,
   value,
@@ -759,8 +999,20 @@ export default function VRMDressingRoom() {
   const [modelInfo, setModelInfo] = useState<VrmModelInfo | null>(null);
   const [loadedVrmName, setLoadedVrmName] = useState('corynorootbone.vrm');
   const [cameraAction, setCameraAction] = useState(() => createDefaultCameraAction());
+  const [timelineClips, setTimelineClips] = useState<TimelineClip[]>(defaultTimelineClips);
+  const [selectedTimelineClipId, setSelectedTimelineClipId] = useState<string | null>(defaultTimelineClips[0].id);
 
-  const activeAnimation = animations.find((item) => item.id === activeAnimationId) ?? animations[0] ?? null;
+  const timelineDuration = getTimelineDuration(timelineClips);
+  const activeAvatarClip = findActiveTimelineClip(timelineClips, 'avatar', currentFrame);
+  const activeCameraClip = findActiveTimelineClip(timelineClips, 'camera', currentFrame);
+  const scheduledAnimationId = activeAvatarClip?.sourceAnimationId ?? activeAnimationId;
+  const activeAnimation = animations.find((item) => item.id === scheduledAnimationId) ?? animations[0] ?? null;
+  const activeTimelineSpeed = (activeAvatarClip?.speed ?? 1) * timeScale;
+  const activeAnimationTimeSeconds = activeAvatarClip
+    ? (((currentFrame - activeAvatarClip.startFrame) + (activeAvatarClip.offsetFrame ?? 0)) / cameraAction.fps) * (activeAvatarClip.speed ?? 1)
+    : null;
+  const effectiveCameraPreset = activeCameraClip?.cameraMode === 'preset' && activeCameraClip.cameraPreset ? activeCameraClip.cameraPreset : cameraPreset;
+  const effectiveDollyEnabled = activeCameraClip ? activeCameraClip.cameraMode === 'dollycurve' : dollyEnabled;
   const dollyTime = currentFrame / cameraAction.fps;
   const cameraJson = exportCameraActionToJson(cameraAction);
   const sixViewPresets: { preset: CameraPreset; label: string }[] = [
@@ -779,7 +1031,7 @@ export default function VRMDressingRoom() {
   }, []);
 
   useEffect(() => {
-    if (!playing || !dollyEnabled) return;
+    if (!playing) return;
     let raf = 0;
     let last = performance.now();
     const tick = (now: number) => {
@@ -787,14 +1039,14 @@ export default function VRMDressingRoom() {
       last = now;
       setCurrentFrame((frame) => {
         const next = frame + delta;
-        if (next > 120) return loop ? 1 : 120;
+        if (next > timelineDuration) return loop ? 1 : timelineDuration;
         return next;
       });
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [cameraAction.fps, dollyEnabled, loop, playing, timeScale]);
+  }, [cameraAction.fps, loop, playing, timeScale, timelineDuration]);
 
   const updateSetting = useCallback(<K extends keyof RenderSettings>(key: K, value: RenderSettings[K]) => {
     setSettings((current) => ({ ...current, [key]: value }));
@@ -839,6 +1091,66 @@ export default function VRMDressingRoom() {
     setAnimationRevision((value) => value + 1);
   };
 
+  const updateTimelineClip = (id: string, patch: Partial<TimelineClip>) => {
+    setTimelineClips((current) => current.map((clip) => (
+      clip.id === id ? normalizeTimelineClip({ ...clip, ...patch }) : clip
+    )));
+  };
+
+  const addAvatarClip = () => {
+    const sourceAnimation = animations.find((item) => item.id === activeAnimationId) ?? animations[0];
+    const clip: TimelineClip = normalizeTimelineClip({
+      id: makeTimelineId('avatar'),
+      track: 'avatar',
+      label: sourceAnimation?.name.replace(/\.[^.]+$/, '') ?? 'Avatar motion',
+      sourceAnimationId: sourceAnimation?.id,
+      startFrame: Math.round(currentFrame),
+      durationFrames: 72,
+      offsetFrame: 0,
+      speed: 1,
+      blendIn: 6,
+      blendOut: 6,
+      enabled: true,
+    });
+    setTimelineClips((current) => [...current, clip]);
+    setSelectedTimelineClipId(clip.id);
+  };
+
+  const addCameraClip = () => {
+    const clip: TimelineClip = normalizeTimelineClip({
+      id: makeTimelineId('camera'),
+      track: 'camera',
+      label: dollyEnabled ? 'Dollycurve move' : `${cameraPreset} camera`,
+      cameraMode: dollyEnabled ? 'dollycurve' : 'preset',
+      cameraPreset: dollyEnabled ? 'dollycurve' : cameraPreset,
+      startFrame: Math.round(currentFrame),
+      durationFrames: 60,
+      blendIn: 8,
+      blendOut: 8,
+      enabled: true,
+    });
+    setTimelineClips((current) => [...current, clip]);
+    setSelectedTimelineClipId(clip.id);
+  };
+
+  const deleteTimelineClip = (id: string) => {
+    setTimelineClips((current) => current.filter((clip) => clip.id !== id));
+    setSelectedTimelineClipId((current) => (current === id ? null : current));
+  };
+
+  const duplicateTimelineClip = (id: string) => {
+    const source = timelineClips.find((clip) => clip.id === id);
+    if (!source) return;
+    const copy = normalizeTimelineClip({
+      ...source,
+      id: makeTimelineId(source.track),
+      label: `${source.label} copy`,
+      startFrame: source.startFrame + source.durationFrames,
+    });
+    setTimelineClips((current) => [...current, copy]);
+    setSelectedTimelineClipId(copy.id);
+  };
+
   const jumpCameraKey = (frame: number) => {
     setCurrentFrame(frame);
     setDollyEnabled(true);
@@ -863,6 +1175,57 @@ export default function VRMDressingRoom() {
 
   const exportCameraJson = () => {
     downloadJson('echuu-dollycurve-camera-action.json', cameraJson);
+  };
+
+  const buildTimelinePayload = () => ({
+    kind: 'echuu-vrm-cinematic-timeline',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    fps: cameraAction.fps,
+    durationFrames: timelineDuration,
+    currentFrame,
+    activeAvatarClipId: activeAvatarClip?.id ?? null,
+    activeCameraClipId: activeCameraClip?.id ?? null,
+    clips: timelineClips.map(normalizeTimelineClip),
+    assets: {
+      vrm: { name: loadedVrmName, url: modelUrl },
+      animations: animations.map((item) => ({ id: item.id, name: item.name, url: item.url })),
+      hdr: { url: DEFAULT_HDR, backgroundRotation: [0, Math.PI / 2, 0] },
+    },
+    camera: {
+      dollycurve: cameraJson,
+      fallbackPreset: cameraPreset,
+    },
+    runtimeContract: {
+      frameUnit: 'integer frame at fps',
+      avatarSelection: 'Use the last enabled avatar clip whose [startFrame, startFrame + durationFrames) contains current frame.',
+      cameraSelection: 'Use dollycurve when cameraMode is dollycurve; otherwise use cameraPreset.',
+      clipLocalTime: '(currentFrame - startFrame + offsetFrame) / fps * speed',
+    },
+  });
+
+  const exportTimelineJson = () => {
+    downloadJson('echuu-vrm-cinematic-timeline.json', buildTimelinePayload());
+  };
+
+  const importTimelineJson = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    try {
+      const raw = JSON.parse(await file.text());
+      const importedClips = Array.isArray(raw?.clips) ? raw.clips.map(normalizeTimelineClip) : [];
+      if (importedClips.length) {
+        setTimelineClips(importedClips);
+        setSelectedTimelineClipId(importedClips[0].id);
+      }
+      if (typeof raw?.currentFrame === 'number') setCurrentFrame(raw.currentFrame);
+      if (raw?.camera?.dollycurve) setCameraAction(importCameraActionFromJson(raw.camera.dollycurve));
+      if (raw?.camera?.fallbackPreset) setCameraPreset(raw.camera.fallbackPreset);
+    } catch (error) {
+      console.error('Failed to import timeline json', error);
+    } finally {
+      event.target.value = '';
+    }
   };
 
   const buildMigrationPayload = () => ({
@@ -896,6 +1259,7 @@ export default function VRMDressingRoom() {
       currentFrame,
       fps: cameraAction.fps,
     },
+    timeline: buildTimelinePayload(),
     renderSettings: settings,
     model: {
       info: modelInfo,
@@ -964,6 +1328,12 @@ export default function VRMDressingRoom() {
       fcurves: extractBlenderFcurves(),
       rawDollycurve: cameraJson,
     },
+    timeline: {
+      durationFrames: timelineDuration,
+      clips: timelineClips.map(normalizeTimelineClip),
+      activeAvatarClipId: activeAvatarClip?.id ?? null,
+      activeCameraClipId: activeCameraClip?.id ?? null,
+    },
     render: {
       exposure: settings.exposure,
       hdr: DEFAULT_HDR,
@@ -998,6 +1368,11 @@ export default function VRMDressingRoom() {
     if (typeof raw.camera?.dollyEnabled === 'boolean') setDollyEnabled(raw.camera.dollyEnabled);
     if (typeof raw.camera?.currentFrame === 'number') setCurrentFrame(raw.camera.currentFrame);
     if (raw.camera?.dollycurve) setCameraAction(importCameraActionFromJson(raw.camera.dollycurve));
+    if (Array.isArray(raw.timeline?.clips)) {
+      const importedClips = raw.timeline.clips.map(normalizeTimelineClip);
+      setTimelineClips(importedClips);
+      setSelectedTimelineClipId(importedClips[0]?.id ?? null);
+    }
   };
 
   const importTransferJson = async (event: ChangeEvent<HTMLInputElement>) => {
@@ -1012,6 +1387,10 @@ export default function VRMDressingRoom() {
             currentFrame: raw.cameraAction?.currentFrame,
             preset: 'dollycurve',
             dollyEnabled: true,
+          },
+          timeline: {
+            durationFrames: raw.timeline?.durationFrames,
+            clips: raw.timeline?.clips,
           },
           renderSettings: {
             avatarEffectMode: raw.render?.visualEffects?.mode,
@@ -1233,14 +1612,15 @@ export default function VRMDressingRoom() {
             modelUrl={modelUrl}
             animation={activeAnimation}
             playing={playing}
-            timeScale={timeScale}
+            timeScale={activeTimelineSpeed}
             loop={loop}
+            animationTimeSeconds={activeAnimationTimeSeconds}
             settings={settings}
             cameraAction={cameraAction}
-            cameraPreset={cameraPreset}
-            dollyEnabled={dollyEnabled}
+            cameraPreset={effectiveCameraPreset}
+            dollyEnabled={effectiveDollyEnabled}
             dollyTime={dollyTime}
-            restartSignal={animationRevision}
+            restartSignal={animationRevision + (activeAvatarClip ? activeAvatarClip.startFrame + activeAvatarClip.durationFrames : 0)}
             bounds={bounds}
             onVrmLoaded={() => undefined}
             onModelInfo={setModelInfo}
@@ -1251,7 +1631,7 @@ export default function VRMDressingRoom() {
         <div className="vrm-stage-overlay">
           <strong>{activeAnimation?.name ?? 'No animation'}</strong>
           <span>
-            {dollyEnabled ? `Dolly frame ${currentFrame.toFixed(1)}` : cameraPreset === 'free' ? 'Free observe' : `Camera ${cameraPreset}`}
+            {effectiveDollyEnabled ? `Dolly frame ${currentFrame.toFixed(1)}` : effectiveCameraPreset === 'free' ? 'Free observe' : `Camera ${effectiveCameraPreset}`}
             {settings.avatarEffectMode !== 'none' ? ` / FX ${settings.avatarEffectMode}` : ''}
           </span>
         </div>
@@ -1331,6 +1711,26 @@ export default function VRMDressingRoom() {
             </dl>
           ) : <p className="vrm-room-copy">等待 VRM 与 FBX 加载。</p>}
         </div>
+
+        <TimelineComposer
+          clips={timelineClips}
+          selectedClipId={selectedTimelineClipId}
+          currentFrame={currentFrame}
+          durationFrames={timelineDuration}
+          animations={animations}
+          onSelectClip={setSelectedTimelineClipId}
+          onUpdateClip={updateTimelineClip}
+          onDeleteClip={deleteTimelineClip}
+          onDuplicateClip={duplicateTimelineClip}
+          onAddAvatarClip={addAvatarClip}
+          onAddCameraClip={addCameraClip}
+          onFrameChange={(frame) => {
+            setCurrentFrame(frame);
+            setPlaying(false);
+          }}
+          onExport={exportTimelineJson}
+          onImport={importTimelineJson}
+        />
 
         <DollyCurveEditors
           action={cameraAction}
