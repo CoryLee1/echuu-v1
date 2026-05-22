@@ -43,6 +43,12 @@ type AnimationItem = {
   url: string;
 };
 
+type CharacterItem = {
+  id: string;
+  name: string;
+  url: string;
+};
+
 type TimelineTrack = 'avatar' | 'camera';
 
 type TimelineClip = {
@@ -52,6 +58,7 @@ type TimelineClip = {
   startFrame: number;
   durationFrames: number;
   enabled: boolean;
+  sourceCharacterId?: string;
   sourceAnimationId?: string;
   cameraPreset?: CameraPreset;
   cameraMode?: 'preset' | 'dollycurve';
@@ -114,6 +121,11 @@ type VrmModelInfo = {
 
 type TransferJson = {
   kind?: string;
+  assets?: {
+    activeCharacterId?: string;
+    characters?: CharacterItem[];
+    animations?: AnimationItem[];
+  };
   renderSettings?: Partial<RenderSettings>;
   playback?: {
     activeAnimationId?: string;
@@ -143,11 +155,16 @@ const defaultAnimations: AnimationItem[] = [
   { id: 'running', name: 'Running.fbx', url: DEFAULT_FBX },
 ];
 
+const defaultCharacters: CharacterItem[] = [
+  { id: 'cory', name: 'corynorootbone.vrm', url: DEFAULT_VRM },
+];
+
 const defaultTimelineClips: TimelineClip[] = [
   {
     id: 'avatar-running-intro',
     track: 'avatar',
     label: 'Running cycle',
+    sourceCharacterId: 'cory',
     sourceAnimationId: 'running',
     startFrame: 1,
     durationFrames: 90,
@@ -244,8 +261,8 @@ function normalizeTimelineClip(clip: TimelineClip): TimelineClip {
     ...clip,
     startFrame: Math.max(1, Math.round(clip.startFrame || 1)),
     durationFrames: Math.max(1, Math.round(clip.durationFrames || 1)),
-    offsetFrame: Math.max(0, Math.round(clip.offsetFrame ?? 0)),
-    speed: Math.max(0.05, Number(clip.speed ?? 1)),
+  offsetFrame: Math.max(0, Math.round(clip.offsetFrame ?? 0)),
+  speed: Math.max(0.05, Number(clip.speed ?? 1)),
     blendIn: Math.max(0, Math.round(clip.blendIn ?? 0)),
     blendOut: Math.max(0, Math.round(clip.blendOut ?? 0)),
     enabled: clip.enabled !== false,
@@ -688,6 +705,7 @@ function DressingScene({
         <Suspense fallback={null}>
           <Select enabled={settings.avatarEffectMode === 'outline'}>
             <VrmModel
+              key={modelUrl}
               modelUrl={modelUrl}
               animation={animation}
               playing={playing}
@@ -795,6 +813,7 @@ function TimelineComposer({
   selectedClipId,
   currentFrame,
   durationFrames,
+  characters,
   animations,
   onSelectClip,
   onUpdateClip,
@@ -810,6 +829,7 @@ function TimelineComposer({
   selectedClipId: string | null;
   currentFrame: number;
   durationFrames: number;
+  characters: CharacterItem[];
   animations: AnimationItem[];
   onSelectClip: (id: string) => void;
   onUpdateClip: (id: string, patch: Partial<TimelineClip>) => void;
@@ -884,15 +904,26 @@ function TimelineComposer({
               <input value={selectedClip.label} onChange={(event) => onUpdateClip(selectedClip.id, { label: event.target.value })} />
             </label>
             {selectedClip.track === 'avatar' ? (
-              <label>
-                Motion
-                <select
-                  value={selectedClip.sourceAnimationId ?? animations[0]?.id ?? ''}
-                  onChange={(event) => onUpdateClip(selectedClip.id, { sourceAnimationId: event.target.value })}
-                >
-                  {animations.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-                </select>
-              </label>
+              <>
+                <label>
+                  Character
+                  <select
+                    value={selectedClip.sourceCharacterId ?? characters[0]?.id ?? ''}
+                    onChange={(event) => onUpdateClip(selectedClip.id, { sourceCharacterId: event.target.value })}
+                  >
+                    {characters.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                  </select>
+                </label>
+                <label>
+                  Motion
+                  <select
+                    value={selectedClip.sourceAnimationId ?? animations[0]?.id ?? ''}
+                    onChange={(event) => onUpdateClip(selectedClip.id, { sourceAnimationId: event.target.value })}
+                  >
+                    {animations.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                  </select>
+                </label>
+              </>
             ) : (
               <label>
                 Camera
@@ -983,7 +1014,8 @@ function NumberField({
 
 export default function VRMDressingRoom() {
   const revokeBag = useRef<string[]>([]);
-  const [modelUrl, setModelUrl] = useState(DEFAULT_VRM);
+  const [characters, setCharacters] = useState<CharacterItem[]>(defaultCharacters);
+  const [activeCharacterId, setActiveCharacterId] = useState(defaultCharacters[0].id);
   const [animations, setAnimations] = useState<AnimationItem[]>(defaultAnimations);
   const [activeAnimationId, setActiveAnimationId] = useState(defaultAnimations[0].id);
   const [playing, setPlaying] = useState(true);
@@ -997,7 +1029,6 @@ export default function VRMDressingRoom() {
   const [report, setReport] = useState<RetargetReport | null>(null);
   const [bounds, setBounds] = useState<VrmBounds | null>(null);
   const [modelInfo, setModelInfo] = useState<VrmModelInfo | null>(null);
-  const [loadedVrmName, setLoadedVrmName] = useState('corynorootbone.vrm');
   const [cameraAction, setCameraAction] = useState(() => createDefaultCameraAction());
   const [timelineClips, setTimelineClips] = useState<TimelineClip[]>(defaultTimelineClips);
   const [selectedTimelineClipId, setSelectedTimelineClipId] = useState<string | null>(defaultTimelineClips[0].id);
@@ -1005,6 +1036,8 @@ export default function VRMDressingRoom() {
   const timelineDuration = getTimelineDuration(timelineClips);
   const activeAvatarClip = findActiveTimelineClip(timelineClips, 'avatar', currentFrame);
   const activeCameraClip = findActiveTimelineClip(timelineClips, 'camera', currentFrame);
+  const scheduledCharacterId = activeAvatarClip?.sourceCharacterId ?? activeCharacterId;
+  const activeCharacter = characters.find((item) => item.id === scheduledCharacterId) ?? characters[0];
   const scheduledAnimationId = activeAvatarClip?.sourceAnimationId ?? activeAnimationId;
   const activeAnimation = animations.find((item) => item.id === scheduledAnimationId) ?? animations[0] ?? null;
   const activeTimelineSpeed = (activeAvatarClip?.speed ?? 1) * timeScale;
@@ -1053,10 +1086,16 @@ export default function VRMDressingRoom() {
   }, []);
 
   const onModelUpload = (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    setLoadedVrmName(file.name);
-    setModelUrl(fileToObjectUrl(file, revokeBag));
+    const files = Array.from(event.target.files ?? []);
+    if (!files.length) return;
+    const next = files.map((file) => ({
+      id: `${file.name}-${file.lastModified}-${Math.random().toString(36).slice(2, 6)}`,
+      name: file.name,
+      url: fileToObjectUrl(file, revokeBag),
+    }));
+    setCharacters((current) => [...current, ...next]);
+    setActiveCharacterId(next[0].id);
+    event.target.value = '';
   };
 
   const onAnimationUpload = (event: ChangeEvent<HTMLInputElement>) => {
@@ -1069,6 +1108,16 @@ export default function VRMDressingRoom() {
     }));
     setAnimations((current) => [...current, ...next]);
     setActiveAnimationId(next[0].id);
+    event.target.value = '';
+  };
+
+  const activeCharacterIndex = Math.max(0, characters.findIndex((item) => item.id === activeCharacterId));
+
+  const stepCharacter = (direction: -1 | 1) => {
+    if (!characters.length) return;
+    const nextIndex = (activeCharacterIndex + direction + characters.length) % characters.length;
+    setActiveCharacterId(characters[nextIndex].id);
+    setAnimationRevision((value) => value + 1);
   };
 
   const activeAnimationIndex = Math.max(0, animations.findIndex((item) => item.id === activeAnimationId));
@@ -1099,10 +1148,12 @@ export default function VRMDressingRoom() {
 
   const addAvatarClip = () => {
     const sourceAnimation = animations.find((item) => item.id === activeAnimationId) ?? animations[0];
+    const sourceCharacter = characters.find((item) => item.id === activeCharacterId) ?? characters[0];
     const clip: TimelineClip = normalizeTimelineClip({
       id: makeTimelineId('avatar'),
       track: 'avatar',
-      label: sourceAnimation?.name.replace(/\.[^.]+$/, '') ?? 'Avatar motion',
+      label: `${sourceCharacter?.name.replace(/\.[^.]+$/, '') ?? 'Character'} / ${sourceAnimation?.name.replace(/\.[^.]+$/, '') ?? 'Motion'}`,
+      sourceCharacterId: sourceCharacter?.id,
       sourceAnimationId: sourceAnimation?.id,
       startFrame: Math.round(currentFrame),
       durationFrames: 72,
@@ -1188,7 +1239,8 @@ export default function VRMDressingRoom() {
     activeCameraClipId: activeCameraClip?.id ?? null,
     clips: timelineClips.map(normalizeTimelineClip),
     assets: {
-      vrm: { name: loadedVrmName, url: modelUrl },
+      activeCharacterId,
+      characters: characters.map((item) => ({ id: item.id, name: item.name, url: item.url })),
       animations: animations.map((item) => ({ id: item.id, name: item.name, url: item.url })),
       hdr: { url: DEFAULT_HDR, backgroundRotation: [0, Math.PI / 2, 0] },
     },
@@ -1214,6 +1266,14 @@ export default function VRMDressingRoom() {
     try {
       const raw = JSON.parse(await file.text());
       const importedClips = Array.isArray(raw?.clips) ? raw.clips.map(normalizeTimelineClip) : [];
+      if (Array.isArray(raw?.assets?.characters)) {
+        setCharacters(raw.assets.characters);
+        if (raw.assets.activeCharacterId) setActiveCharacterId(raw.assets.activeCharacterId);
+      }
+      if (Array.isArray(raw?.assets?.animations)) {
+        setAnimations(raw.assets.animations);
+        if (raw.assets.animations[0]?.id) setActiveAnimationId(raw.assets.animations[0].id);
+      }
       if (importedClips.length) {
         setTimelineClips(importedClips);
         setSelectedTimelineClipId(importedClips[0].id);
@@ -1242,7 +1302,8 @@ export default function VRMDressingRoom() {
       ],
     },
     assets: {
-      vrm: { name: loadedVrmName, url: modelUrl, defaultUrl: DEFAULT_VRM },
+      activeCharacterId,
+      characters: characters.map((item) => ({ id: item.id, name: item.name, url: item.url, isActive: item.id === activeCharacterId })),
       hdr: { url: DEFAULT_HDR, backgroundRotation: [0, Math.PI / 2, 0] },
       animations: animations.map((item, index) => ({
         index,
@@ -1264,6 +1325,7 @@ export default function VRMDressingRoom() {
     model: {
       info: modelInfo,
       bounds,
+      activeCharacter: activeCharacter ? { id: activeCharacter.id, name: activeCharacter.name, url: activeCharacter.url } : null,
       transform: {
         position: [settings.modelX, settings.modelY, settings.modelZ],
         rotationEuler: [settings.modelRotX, settings.modelRotY, settings.modelRotZ],
@@ -1306,7 +1368,9 @@ export default function VRMDressingRoom() {
       note: 'Blender import scripts should map Three camera/location axes according to the target scene convention.',
     },
     model: {
-      vrmName: loadedVrmName,
+      vrmName: activeCharacter?.name ?? 'unknown',
+      activeCharacterId: activeCharacter?.id ?? null,
+      characters: characters.map((item) => ({ id: item.id, name: item.name, url: item.url })),
       transform: {
         location: [settings.modelX, settings.modelY, settings.modelZ],
         rotationEuler: [settings.modelRotX, settings.modelRotY, settings.modelRotZ],
@@ -1318,6 +1382,7 @@ export default function VRMDressingRoom() {
     },
     animationQueue: animations.map((item, index) => ({
       index,
+      id: item.id,
       name: item.name,
       url: item.url,
       active: item.id === activeAnimationId,
@@ -1368,6 +1433,14 @@ export default function VRMDressingRoom() {
     if (typeof raw.camera?.dollyEnabled === 'boolean') setDollyEnabled(raw.camera.dollyEnabled);
     if (typeof raw.camera?.currentFrame === 'number') setCurrentFrame(raw.camera.currentFrame);
     if (raw.camera?.dollycurve) setCameraAction(importCameraActionFromJson(raw.camera.dollycurve));
+    if (Array.isArray(raw.assets?.characters)) {
+      setCharacters(raw.assets.characters);
+      if (raw.assets.activeCharacterId) setActiveCharacterId(raw.assets.activeCharacterId);
+    }
+    if (Array.isArray(raw.assets?.animations)) {
+      setAnimations(raw.assets.animations);
+      if (raw.playback?.activeAnimationId) setActiveAnimationId(raw.playback.activeAnimationId);
+    }
     if (Array.isArray(raw.timeline?.clips)) {
       const importedClips = raw.timeline.clips.map(normalizeTimelineClip);
       setTimelineClips(importedClips);
@@ -1387,6 +1460,15 @@ export default function VRMDressingRoom() {
             currentFrame: raw.cameraAction?.currentFrame,
             preset: 'dollycurve',
             dollyEnabled: true,
+          },
+          assets: {
+            characters: raw.model?.characters,
+            activeCharacterId: raw.model?.activeCharacterId,
+            animations: raw.animationQueue?.map((item: any) => ({
+              id: item.id ?? item.name,
+              name: item.name,
+              url: item.url,
+            })),
           },
           timeline: {
             durationFrames: raw.timeline?.durationFrames,
@@ -1440,13 +1522,21 @@ export default function VRMDressingRoom() {
         <div className="vrm-panel-block">
           <h2>Assets</h2>
           <label className="vrm-file-button">
-            <input type="file" accept=".vrm,.glb,.gltf" onChange={onModelUpload} />
-            Upload VRM / GLB
+            <input type="file" accept=".vrm,.glb,.gltf" multiple onChange={onModelUpload} />
+            Import characters
           </label>
-          <small>{loadedVrmName}</small>
+          <select value={activeCharacterId} onChange={(event) => setActiveCharacterId(event.target.value)}>
+            {characters.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+          </select>
+          <div className="vrm-button-row vrm-button-row--sequence">
+            <button onClick={() => stepCharacter(-1)}>Prev Role</button>
+            <button onClick={() => stepCharacter(1)}>Next Role</button>
+            <button onClick={() => addAvatarClip()}>Clip Role</button>
+          </div>
+          <small>{characters.length} character assets / active: {activeCharacter?.name ?? 'none'}</small>
           <label className="vrm-file-button">
             <input type="file" accept=".fbx" multiple onChange={onAnimationUpload} />
-            Add FBX animations
+            Import FBX animations
           </label>
           <select value={activeAnimationId} onChange={(event) => setActiveAnimationId(event.target.value)}>
             {animations.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
@@ -1609,7 +1699,7 @@ export default function VRMDressingRoom() {
           }}
         >
           <DressingScene
-            modelUrl={modelUrl}
+            modelUrl={activeCharacter?.url ?? DEFAULT_VRM}
             animation={activeAnimation}
             playing={playing}
             timeScale={activeTimelineSpeed}
@@ -1717,6 +1807,7 @@ export default function VRMDressingRoom() {
           selectedClipId={selectedTimelineClipId}
           currentFrame={currentFrame}
           durationFrames={timelineDuration}
+          characters={characters}
           animations={animations}
           onSelectClip={setSelectedTimelineClipId}
           onUpdateClip={updateTimelineClip}
