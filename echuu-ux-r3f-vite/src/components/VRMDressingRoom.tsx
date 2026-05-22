@@ -95,6 +95,8 @@ type RenderSettings = {
 type AvatarEffectMode = 'none' | 'outline' | 'poster' | 'bitmap' | 'ascii' | 'sprint';
 type CameraPreset = 'free' | 'orbit' | 'front' | 'back' | 'left' | 'right' | 'top' | 'bottom' | 'dollycurve';
 type DrivenCameraPreset = Exclude<CameraPreset, 'free' | 'dollycurve'>;
+type InspectorTab = 'camera' | 'model' | 'render' | 'fx' | 'export' | 'retarget';
+type TimelineTab = 'timeline' | 'curves';
 
 type RetargetReport = {
   rawTracks: number;
@@ -1053,6 +1055,8 @@ export default function VRMDressingRoom() {
   const [recording, setRecording] = useState(false);
   const [recordingMode, setRecordingMode] = useState<'manual' | 'timeline' | null>(null);
   const [recordingStatus, setRecordingStatus] = useState('Ready');
+  const [inspectorTab, setInspectorTab] = useState<InspectorTab>('camera');
+  const [timelineTab, setTimelineTab] = useState<TimelineTab>('timeline');
 
   const timelineDuration = getTimelineDuration(timelineClips);
   const activeAvatarClip = findActiveTimelineClip(timelineClips, 'avatar', currentFrame);
@@ -1069,6 +1073,19 @@ export default function VRMDressingRoom() {
   const effectiveDollyEnabled = activeCameraClip ? activeCameraClip.cameraMode === 'dollycurve' : dollyEnabled;
   const dollyTime = currentFrame / cameraAction.fps;
   const cameraJson = exportCameraActionToJson(cameraAction);
+  const activeClipLabel = activeAvatarClip?.label ?? 'No active motion clip';
+  const inspectorTabs: { id: InspectorTab; label: string }[] = [
+    { id: 'camera', label: 'Camera' },
+    { id: 'model', label: 'Model' },
+    { id: 'render', label: 'Render' },
+    { id: 'fx', label: 'FX' },
+    { id: 'export', label: 'Export' },
+    { id: 'retarget', label: 'Rig' },
+  ];
+  const timelineTabs: { id: TimelineTab; label: string }[] = [
+    { id: 'timeline', label: 'Timeline' },
+    { id: 'curves', label: 'Camera Curves' },
+  ];
   const sixViewPresets: { preset: CameraPreset; label: string }[] = [
     { preset: 'front', label: '正面 Front' },
     { preset: 'back', label: '背面 Back' },
@@ -1607,15 +1624,46 @@ export default function VRMDressingRoom() {
 
   return (
     <main className="vrm-room">
-      <section className="vrm-room-panel vrm-room-panel--left">
-        <div>
+      <header className="vrm-topbar">
+        <div className="vrm-brand-lockup">
           <p className="vrm-room-kicker">ECHUU LAB</p>
           <h1>VRM Dressing Room</h1>
-          <p className="vrm-room-copy">独立调试镜头、人物动作、FBX 顺序、渲染效果和 FBX→VRM 映射。</p>
         </div>
+        <div className="vrm-status-strip" aria-label="Current editor status">
+          <span>{activeCharacter?.name ?? 'No character'}</span>
+          <span>{activeClipLabel}</span>
+          <span>F{currentFrame.toFixed(0)} / {timelineDuration}</span>
+          <span>{recording ? `Recording ${recordingMode}` : recordingStatus}</span>
+        </div>
+        <div className="vrm-transport">
+          <button onClick={() => setPlaying((value) => !value)}>{playing ? 'Pause' : 'Play'}</button>
+          <button onClick={() => setAnimationRevision((value) => value + 1)}>Restart</button>
+          <button className={loop ? 'active' : ''} onClick={() => setLoop((value) => !value)}>Loop</button>
+          <label className="vrm-top-slider">
+            <span>Speed</span>
+            <input type="range" min={0.05} max={2.5} step={0.05} value={timeScale} onChange={(event) => setTimeScale(Number(event.target.value))} />
+            <b>{timeScale.toFixed(2)}</b>
+          </label>
+        </div>
+        <div className="vrm-top-actions">
+          <button className={recording ? 'active' : ''} onClick={toggleManualRecording}>
+            {recording ? 'Stop' : 'Record'}
+          </button>
+          <button onClick={recordTimeline} disabled={recording}>Timeline</button>
+          <button onClick={exportMigrationJson}>Export</button>
+        </div>
+      </header>
 
+      <aside className="vrm-asset-rail">
+        <div className="vrm-sidebar-title">
+          <span>Library</span>
+          <small>角色与动作源</small>
+        </div>
         <div className="vrm-panel-block">
-          <h2>Assets</h2>
+          <div className="vrm-section-title">
+            <h2>Characters</h2>
+            <span>{characters.length}</span>
+          </div>
           <label className="vrm-file-button">
             <input type="file" accept=".vrm,.glb,.gltf" multiple onChange={onModelUpload} />
             Import characters
@@ -1624,11 +1672,29 @@ export default function VRMDressingRoom() {
             {characters.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select>
           <div className="vrm-button-row vrm-button-row--sequence">
-            <button onClick={() => stepCharacter(-1)}>Prev Role</button>
-            <button onClick={() => stepCharacter(1)}>Next Role</button>
-            <button onClick={() => addAvatarClip()}>Clip Role</button>
+            <button onClick={() => stepCharacter(-1)}>Prev</button>
+            <button onClick={() => stepCharacter(1)}>Next</button>
+            <button onClick={() => addAvatarClip()}>Clip</button>
           </div>
-          <small>{characters.length} character assets / active: {activeCharacter?.name ?? 'none'}</small>
+          <div className="vrm-asset-list">
+            {characters.map((item, index) => (
+              <button
+                key={item.id}
+                className={item.id === activeCharacterId ? 'active' : ''}
+                onClick={() => setActiveCharacterId(item.id)}
+              >
+                <span>{String(index + 1).padStart(2, '0')}</span>
+                <b>{item.name}</b>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="vrm-panel-block">
+          <div className="vrm-section-title">
+            <h2>Motions</h2>
+            <span>{animations.length}</span>
+          </div>
           <label className="vrm-file-button">
             <input type="file" accept=".fbx" multiple onChange={onAnimationUpload} />
             Import FBX animations
@@ -1636,15 +1702,6 @@ export default function VRMDressingRoom() {
           <select value={activeAnimationId} onChange={(event) => setActiveAnimationId(event.target.value)}>
             {animations.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select>
-        </div>
-
-        <div className="vrm-panel-block">
-          <h2>Playback</h2>
-          <div className="vrm-button-row">
-            <button onClick={() => setPlaying((value) => !value)}>{playing ? 'Pause' : 'Play'}</button>
-            <button onClick={() => setAnimationRevision((value) => value + 1)}>Restart</button>
-            <button className={loop ? 'active' : ''} onClick={() => setLoop((value) => !value)}>Loop</button>
-          </div>
           <div className="vrm-button-row vrm-button-row--sequence">
             <button onClick={() => stepAnimation(-1)}>Prev</button>
             <button onClick={() => stepAnimation(1)}>Next</button>
@@ -1665,121 +1722,8 @@ export default function VRMDressingRoom() {
               </button>
             ))}
           </div>
-          <ControlRow label="Time scale" value={timeScale} min={0.05} max={2.5} step={0.05} onChange={setTimeScale} />
         </div>
-
-        <div className="vrm-panel-block">
-          <h2>Render</h2>
-          <ControlRow label="Exposure" value={settings.exposure} min={0.4} max={1.8} step={0.05} onChange={(value) => updateSetting('exposure', value)} />
-          <ControlRow label="HDR light" value={settings.envIntensity} min={0} max={3} step={0.05} onChange={(value) => updateSetting('envIntensity', value)} />
-          <ControlRow label="Ambient" value={settings.ambient} min={0} max={2} step={0.05} onChange={(value) => updateSetting('ambient', value)} />
-          <ControlRow label="Key light" value={settings.key} min={0} max={4} step={0.05} onChange={(value) => updateSetting('key', value)} />
-          <ControlRow label="Rim light" value={settings.rim} min={0} max={3} step={0.05} onChange={(value) => updateSetting('rim', value)} />
-        </div>
-
-        <div className="vrm-panel-block">
-          <h2>Visual FX</h2>
-          <select
-            value={settings.avatarEffectMode}
-            onChange={(event) => updateSetting('avatarEffectMode', event.target.value as AvatarEffectMode)}
-          >
-            <option value="none">Original render</option>
-            <option value="outline">Outer outline</option>
-            <option value="poster">Purple poster silhouette</option>
-            <option value="bitmap">Blue bitmap blocks</option>
-            <option value="ascii">ASCII monitor</option>
-            <option value="sprint">Sprint halftone</option>
-          </select>
-          <div className="vrm-color-field">
-            <span>Color</span>
-            <input
-              type="color"
-              value={settings.avatarEffectColor}
-              onChange={(event) => updateSetting('avatarEffectColor', event.target.value)}
-            />
-            <b>{settings.avatarEffectColor}</b>
-          </div>
-          <ControlRow
-            label="Strength"
-            value={settings.avatarEffectStrength}
-            min={0}
-            max={1}
-            step={0.01}
-            onChange={(value) => updateSetting('avatarEffectStrength', value)}
-          />
-          <ControlRow
-            label="Granular"
-            value={settings.avatarEffectGranularity}
-            min={6}
-            max={36}
-            step={1}
-            onChange={(value) => updateSetting('avatarEffectGranularity', value)}
-          />
-          <div className="vrm-effect-presets">
-            <button
-              className={settings.avatarEffectMode === 'outline' ? 'active' : ''}
-              onClick={() => setSettings((current) => ({
-                ...current,
-                avatarEffectMode: 'outline',
-                avatarEffectColor: '#8bffea',
-                avatarEffectStrength: 0.72,
-                avatarEffectGranularity: 14,
-              }))}
-            >
-              Neon Edge
-            </button>
-            <button
-              className={settings.avatarEffectMode === 'sprint' ? 'active' : ''}
-              onClick={() => setSettings((current) => ({
-                ...current,
-                avatarEffectMode: 'sprint',
-                avatarEffectColor: '#3d0bc4',
-                avatarEffectStrength: 0.82,
-                avatarEffectGranularity: 24,
-              }))}
-            >
-              Sprint
-            </button>
-            <button
-              className={settings.avatarEffectMode === 'bitmap' ? 'active' : ''}
-              onClick={() => setSettings((current) => ({
-                ...current,
-                avatarEffectMode: 'bitmap',
-                avatarEffectColor: '#1599f5',
-                avatarEffectStrength: 0.68,
-                avatarEffectGranularity: 20,
-              }))}
-            >
-              Bitmap
-            </button>
-          </div>
-        </div>
-
-        <div className="vrm-panel-block">
-          <h2>Model</h2>
-          <ControlRow label="Scale" value={settings.modelScale} min={0.45} max={1.8} step={0.01} onChange={(value) => updateSetting('modelScale', value)} />
-          <ControlRow label="Y offset" value={settings.modelY} min={-2} max={2} step={0.01} onChange={(value) => updateSetting('modelY', value)} />
-          <ControlRow label="Rotate Y" value={settings.modelRotY} min={-Math.PI} max={Math.PI} step={0.01} onChange={(value) => updateSetting('modelRotY', value)} />
-          <div className="vrm-coordinate-grid">
-            <NumberField label="X" value={settings.modelX} onChange={(value) => updateSetting('modelX', value)} />
-            <NumberField label="Y" value={settings.modelY} onChange={(value) => updateSetting('modelY', value)} />
-            <NumberField label="Z" value={settings.modelZ} onChange={(value) => updateSetting('modelZ', value)} />
-            <NumberField label="Rot X" value={settings.modelRotX} onChange={(value) => updateSetting('modelRotX', value)} />
-            <NumberField label="Rot Y" value={settings.modelRotY} onChange={(value) => updateSetting('modelRotY', value)} />
-            <NumberField label="Rot Z" value={settings.modelRotZ} onChange={(value) => updateSetting('modelRotZ', value)} />
-            <NumberField label="Scale" value={settings.modelScale} onChange={(value) => updateSetting('modelScale', value)} />
-          </div>
-          <div className="vrm-model-meta">
-            <span>VRM {modelInfo?.version ?? 'loading'}</span>
-            <span>Facing normalized to {modelInfo?.normalizedFacing ?? '+Z'}</span>
-          </div>
-          <div className="vrm-button-row">
-            <button className={settings.showGrid ? 'active' : ''} onClick={() => updateSetting('showGrid', !settings.showGrid)}>Grid</button>
-            <button className={settings.showStats ? 'active' : ''} onClick={() => updateSetting('showStats', !settings.showStats)}>Stats</button>
-            <button className={settings.transparentBackground ? 'active' : ''} onClick={() => updateSetting('transparentBackground', !settings.transparentBackground)}>Alpha BG</button>
-          </div>
-        </div>
-      </section>
+      </aside>
 
       <section className={`vrm-stage-wrap${settings.transparentBackground ? ' vrm-stage-wrap--transparent' : ''}`}>
         <Canvas
@@ -1823,113 +1767,247 @@ export default function VRMDressingRoom() {
         </div>
       </section>
 
-      <section className="vrm-room-panel vrm-room-panel--right">
-        <div className="vrm-panel-block">
-          <h2>Camera</h2>
-          <p className="vrm-panel-note">6 view keeps the avatar centered from current model transform.</p>
-          <div className="vrm-camera-grid vrm-camera-grid--six">
-            {sixViewPresets.map(({ preset, label }) => (
-              <button
-                key={preset}
-                className={!dollyEnabled && cameraPreset === preset ? 'active' : ''}
-                onClick={() => {
-                  setDollyEnabled(false);
-                  setCameraPreset(preset);
-                }}
+      <aside className="vrm-inspector">
+        <div className="vrm-tabs" role="tablist" aria-label="Inspector tabs">
+          {inspectorTabs.map((tab) => (
+            <button
+              key={tab.id}
+              className={inspectorTab === tab.id ? 'active' : ''}
+              onClick={() => setInspectorTab(tab.id)}
+              role="tab"
+              aria-selected={inspectorTab === tab.id}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="vrm-inspector-body">
+          {inspectorTab === 'camera' ? (
+            <div className="vrm-panel-block">
+              <h2>Camera</h2>
+              <p className="vrm-panel-note">6 view keeps the avatar centered from current model transform.</p>
+              <div className="vrm-camera-grid vrm-camera-grid--six">
+                {sixViewPresets.map(({ preset, label }) => (
+                  <button
+                    key={preset}
+                    className={!dollyEnabled && cameraPreset === preset ? 'active' : ''}
+                    onClick={() => {
+                      setDollyEnabled(false);
+                      setCameraPreset(preset);
+                    }}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <div className="vrm-camera-grid vrm-camera-grid--utility">
+                {(['free', 'orbit'] as CameraPreset[]).map((preset) => (
+                  <button
+                    key={preset}
+                    className={!dollyEnabled && cameraPreset === preset ? 'active' : ''}
+                    onClick={() => {
+                      setDollyEnabled(false);
+                      setCameraPreset(preset);
+                    }}
+                  >
+                    {preset === 'free' ? 'Free Observe' : 'Orbit 3/4'}
+                  </button>
+                ))}
+              </div>
+              <ControlRow label="View Y" value={settings.viewAnchorY} min={-0.65} max={0.18} step={0.01} onChange={(value) => updateSetting('viewAnchorY', value)} />
+              <ControlRow label="View dist" value={settings.viewDistance} min={1.8} max={4.4} step={0.05} onChange={(value) => updateSetting('viewDistance', value)} />
+              <div className="vrm-button-row">
+                <button className={dollyEnabled ? 'active' : ''} onClick={() => { setDollyEnabled((value) => !value); setCameraPreset('dollycurve'); }}>
+                  Dollycurve
+                </button>
+                <button onClick={exportCameraJson}>Export JSON</button>
+                <label className="vrm-mini-file">
+                  <input type="file" accept=".json,application/json" onChange={importCameraJson} />
+                  Import
+                </label>
+              </div>
+              <div className="vrm-key-row">
+                {[1, 55, 110].map((frame) => <button key={frame} onClick={() => jumpCameraKey(frame)}>F{frame}</button>)}
+              </div>
+            </div>
+          ) : null}
+
+          {inspectorTab === 'model' ? (
+            <div className="vrm-panel-block">
+              <h2>Model</h2>
+              <ControlRow label="Scale" value={settings.modelScale} min={0.45} max={1.8} step={0.01} onChange={(value) => updateSetting('modelScale', value)} />
+              <ControlRow label="Y offset" value={settings.modelY} min={-2} max={2} step={0.01} onChange={(value) => updateSetting('modelY', value)} />
+              <ControlRow label="Rotate Y" value={settings.modelRotY} min={-Math.PI} max={Math.PI} step={0.01} onChange={(value) => updateSetting('modelRotY', value)} />
+              <div className="vrm-coordinate-grid">
+                <NumberField label="X" value={settings.modelX} onChange={(value) => updateSetting('modelX', value)} />
+                <NumberField label="Y" value={settings.modelY} onChange={(value) => updateSetting('modelY', value)} />
+                <NumberField label="Z" value={settings.modelZ} onChange={(value) => updateSetting('modelZ', value)} />
+                <NumberField label="Rot X" value={settings.modelRotX} onChange={(value) => updateSetting('modelRotX', value)} />
+                <NumberField label="Rot Y" value={settings.modelRotY} onChange={(value) => updateSetting('modelRotY', value)} />
+                <NumberField label="Rot Z" value={settings.modelRotZ} onChange={(value) => updateSetting('modelRotZ', value)} />
+                <NumberField label="Scale" value={settings.modelScale} onChange={(value) => updateSetting('modelScale', value)} />
+              </div>
+              <div className="vrm-model-meta">
+                <span>VRM {modelInfo?.version ?? 'loading'}</span>
+                <span>Facing normalized to {modelInfo?.normalizedFacing ?? '+Z'}</span>
+              </div>
+              <div className="vrm-button-row">
+                <button className={settings.showGrid ? 'active' : ''} onClick={() => updateSetting('showGrid', !settings.showGrid)}>Grid</button>
+                <button className={settings.showStats ? 'active' : ''} onClick={() => updateSetting('showStats', !settings.showStats)}>Stats</button>
+                <button className={settings.transparentBackground ? 'active' : ''} onClick={() => updateSetting('transparentBackground', !settings.transparentBackground)}>Alpha BG</button>
+              </div>
+            </div>
+          ) : null}
+
+          {inspectorTab === 'render' ? (
+            <div className="vrm-panel-block">
+              <h2>Render</h2>
+              <ControlRow label="Exposure" value={settings.exposure} min={0.4} max={1.8} step={0.05} onChange={(value) => updateSetting('exposure', value)} />
+              <ControlRow label="HDR light" value={settings.envIntensity} min={0} max={3} step={0.05} onChange={(value) => updateSetting('envIntensity', value)} />
+              <ControlRow label="Ambient" value={settings.ambient} min={0} max={2} step={0.05} onChange={(value) => updateSetting('ambient', value)} />
+              <ControlRow label="Key light" value={settings.key} min={0} max={4} step={0.05} onChange={(value) => updateSetting('key', value)} />
+              <ControlRow label="Rim light" value={settings.rim} min={0} max={3} step={0.05} onChange={(value) => updateSetting('rim', value)} />
+            </div>
+          ) : null}
+
+          {inspectorTab === 'fx' ? (
+            <div className="vrm-panel-block">
+              <h2>Visual FX</h2>
+              <select
+                value={settings.avatarEffectMode}
+                onChange={(event) => updateSetting('avatarEffectMode', event.target.value as AvatarEffectMode)}
               >
-                {label}
+                <option value="none">Original render</option>
+                <option value="outline">Outer outline</option>
+                <option value="poster">Purple poster silhouette</option>
+                <option value="bitmap">Blue bitmap blocks</option>
+                <option value="ascii">ASCII monitor</option>
+                <option value="sprint">Sprint halftone</option>
+              </select>
+              <div className="vrm-color-field">
+                <span>Color</span>
+                <input
+                  type="color"
+                  value={settings.avatarEffectColor}
+                  onChange={(event) => updateSetting('avatarEffectColor', event.target.value)}
+                />
+                <b>{settings.avatarEffectColor}</b>
+              </div>
+              <ControlRow label="Strength" value={settings.avatarEffectStrength} min={0} max={1} step={0.01} onChange={(value) => updateSetting('avatarEffectStrength', value)} />
+              <ControlRow label="Granular" value={settings.avatarEffectGranularity} min={6} max={36} step={1} onChange={(value) => updateSetting('avatarEffectGranularity', value)} />
+              <div className="vrm-effect-presets">
+                <button
+                  className={settings.avatarEffectMode === 'outline' ? 'active' : ''}
+                  onClick={() => setSettings((current) => ({ ...current, avatarEffectMode: 'outline', avatarEffectColor: '#8bffea', avatarEffectStrength: 0.72, avatarEffectGranularity: 14 }))}
+                >
+                  Neon Edge
+                </button>
+                <button
+                  className={settings.avatarEffectMode === 'sprint' ? 'active' : ''}
+                  onClick={() => setSettings((current) => ({ ...current, avatarEffectMode: 'sprint', avatarEffectColor: '#3d0bc4', avatarEffectStrength: 0.82, avatarEffectGranularity: 24 }))}
+                >
+                  Sprint
+                </button>
+                <button
+                  className={settings.avatarEffectMode === 'bitmap' ? 'active' : ''}
+                  onClick={() => setSettings((current) => ({ ...current, avatarEffectMode: 'bitmap', avatarEffectColor: '#1599f5', avatarEffectStrength: 0.68, avatarEffectGranularity: 20 }))}
+                >
+                  Bitmap
+                </button>
+              </div>
+            </div>
+          ) : null}
+
+          {inspectorTab === 'export' ? (
+            <div className="vrm-panel-block">
+              <h2>Export / Transfer</h2>
+              <div className="vrm-transfer-grid">
+                <button className={recording ? 'active' : ''} onClick={toggleManualRecording}>
+                  {recording ? 'Stop Recording' : 'Record Preview'}
+                </button>
+                <button onClick={recordTimeline} disabled={recording}>Record Timeline</button>
+                <button onClick={exportMigrationJson}>Export Vite Config</button>
+                <button onClick={exportBlenderJson}>Export Blender JSON</button>
+                <label className="vrm-mini-file">
+                  <input type="file" accept=".json,application/json" onChange={importTransferJson} />
+                  Import Transfer
+                </label>
+              </div>
+              <p className="vrm-room-copy">导出包含模型坐标、镜头曲线、动画队列、HDR/光照和 retarget 结果。视频拍摄会保存当前 canvas 为 WebM。</p>
+              <p className="vrm-recording-status">{recordingStatus}</p>
+            </div>
+          ) : null}
+
+          {inspectorTab === 'retarget' ? (
+            <div className="vrm-panel-block">
+              <h2>Retarget</h2>
+              {report ? (
+                <dl className="vrm-report">
+                  <div><dt>Clip</dt><dd>{report.clipName}</dd></div>
+                  <div><dt>Raw tracks</dt><dd>{report.rawTracks}</dd></div>
+                  <div><dt>Mapped</dt><dd>{report.mappedTracks}</dd></div>
+                  <div><dt>Duration</dt><dd>{report.duration.toFixed(2)}s</dd></div>
+                  {report.error ? <p>{report.error}</p> : null}
+                </dl>
+              ) : <p className="vrm-room-copy">等待 VRM 与 FBX 加载。</p>}
+            </div>
+          ) : null}
+        </div>
+      </aside>
+
+      <section className="vrm-bottom-dock">
+        <div className="vrm-bottom-head">
+          <div className="vrm-tabs vrm-tabs--compact" role="tablist" aria-label="Timeline editors">
+            {timelineTabs.map((tab) => (
+              <button
+                key={tab.id}
+                className={timelineTab === tab.id ? 'active' : ''}
+                onClick={() => setTimelineTab(tab.id)}
+                role="tab"
+                aria-selected={timelineTab === tab.id}
+              >
+                {tab.label}
               </button>
             ))}
           </div>
-          <div className="vrm-camera-grid vrm-camera-grid--utility">
-            {(['free', 'orbit'] as CameraPreset[]).map((preset) => (
-              <button
-                key={preset}
-                className={!dollyEnabled && cameraPreset === preset ? 'active' : ''}
-                onClick={() => {
-                  setDollyEnabled(false);
-                  setCameraPreset(preset);
-                }}
-              >
-                {preset === 'free' ? 'Free Observe' : 'Orbit 3/4'}
-              </button>
-            ))}
-          </div>
-          <ControlRow label="View Y" value={settings.viewAnchorY} min={-0.65} max={0.18} step={0.01} onChange={(value) => updateSetting('viewAnchorY', value)} />
-          <ControlRow label="View dist" value={settings.viewDistance} min={1.8} max={4.4} step={0.05} onChange={(value) => updateSetting('viewDistance', value)} />
-          <div className="vrm-button-row">
-            <button className={dollyEnabled ? 'active' : ''} onClick={() => { setDollyEnabled((value) => !value); setCameraPreset('dollycurve'); }}>
-              Dollycurve
-            </button>
-            <button onClick={exportCameraJson}>Export JSON</button>
-            <label className="vrm-mini-file">
-              <input type="file" accept=".json,application/json" onChange={importCameraJson} />
-              Import
-            </label>
-          </div>
-          <div className="vrm-key-row">
-            {[1, 55, 110].map((frame) => <button key={frame} onClick={() => jumpCameraKey(frame)}>F{frame}</button>)}
+          <div className="vrm-bottom-meta">
+            <span>FPS {cameraAction.fps}</span>
+            <span>{timelineClips.length} clips</span>
+            <span>{effectiveDollyEnabled ? 'Dolly active' : `View ${effectiveCameraPreset}`}</span>
           </div>
         </div>
-
-        <div className="vrm-panel-block">
-          <h2>Export / Transfer</h2>
-          <div className="vrm-transfer-grid">
-            <button className={recording ? 'active' : ''} onClick={toggleManualRecording}>
-              {recording ? 'Stop Recording' : 'Record Preview'}
-            </button>
-            <button onClick={recordTimeline} disabled={recording}>Record Timeline</button>
-            <button onClick={exportMigrationJson}>Export Vite Config</button>
-            <button onClick={exportBlenderJson}>Export Blender JSON</button>
-            <label className="vrm-mini-file">
-              <input type="file" accept=".json,application/json" onChange={importTransferJson} />
-              Import Transfer
-            </label>
-          </div>
-          <p className="vrm-room-copy">导出包含模型坐标、镜头曲线、动画队列、HDR/光照和 retarget 结果。视频拍摄会保存当前 canvas 为 WebM。</p>
-          <p className="vrm-recording-status">{recordingStatus}</p>
+        <div className="vrm-bottom-content">
+          {timelineTab === 'timeline' ? (
+            <TimelineComposer
+              clips={timelineClips}
+              selectedClipId={selectedTimelineClipId}
+              currentFrame={currentFrame}
+              durationFrames={timelineDuration}
+              characters={characters}
+              animations={animations}
+              onSelectClip={setSelectedTimelineClipId}
+              onUpdateClip={updateTimelineClip}
+              onDeleteClip={deleteTimelineClip}
+              onDuplicateClip={duplicateTimelineClip}
+              onAddAvatarClip={addAvatarClip}
+              onAddCameraClip={addCameraClip}
+              onFrameChange={(frame) => {
+                setCurrentFrame(frame);
+                setPlaying(false);
+              }}
+              onExport={exportTimelineJson}
+              onImport={importTimelineJson}
+            />
+          ) : (
+            <DollyCurveEditors
+              action={cameraAction}
+              currentFrame={currentFrame}
+              setCurrentFrame={setCurrentFrame}
+              onChanged={() => undefined}
+            />
+          )}
         </div>
-
-        <div className="vrm-panel-block">
-          <h2>Retarget</h2>
-          {report ? (
-            <dl className="vrm-report">
-              <div><dt>Clip</dt><dd>{report.clipName}</dd></div>
-              <div><dt>Raw tracks</dt><dd>{report.rawTracks}</dd></div>
-              <div><dt>Mapped</dt><dd>{report.mappedTracks}</dd></div>
-              <div><dt>Duration</dt><dd>{report.duration.toFixed(2)}s</dd></div>
-              {report.error ? <p>{report.error}</p> : null}
-            </dl>
-          ) : <p className="vrm-room-copy">等待 VRM 与 FBX 加载。</p>}
-        </div>
-
-        <TimelineComposer
-          clips={timelineClips}
-          selectedClipId={selectedTimelineClipId}
-          currentFrame={currentFrame}
-          durationFrames={timelineDuration}
-          characters={characters}
-          animations={animations}
-          onSelectClip={setSelectedTimelineClipId}
-          onUpdateClip={updateTimelineClip}
-          onDeleteClip={deleteTimelineClip}
-          onDuplicateClip={duplicateTimelineClip}
-          onAddAvatarClip={addAvatarClip}
-          onAddCameraClip={addCameraClip}
-          onFrameChange={(frame) => {
-            setCurrentFrame(frame);
-            setPlaying(false);
-          }}
-          onExport={exportTimelineJson}
-          onImport={importTimelineJson}
-        />
-
-        <DollyCurveEditors
-          action={cameraAction}
-          currentFrame={currentFrame}
-          setCurrentFrame={setCurrentFrame}
-          onChanged={() => undefined}
-        />
       </section>
     </main>
   );
