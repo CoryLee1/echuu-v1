@@ -261,8 +261,8 @@ function normalizeTimelineClip(clip: TimelineClip): TimelineClip {
     ...clip,
     startFrame: Math.max(1, Math.round(clip.startFrame || 1)),
     durationFrames: Math.max(1, Math.round(clip.durationFrames || 1)),
-  offsetFrame: Math.max(0, Math.round(clip.offsetFrame ?? 0)),
-  speed: Math.max(0.05, Number(clip.speed ?? 1)),
+    offsetFrame: Math.max(0, Math.round(clip.offsetFrame ?? 0)),
+    speed: Math.max(0.05, Number(clip.speed ?? 1)),
     blendIn: Math.max(0, Math.round(clip.blendIn ?? 0)),
     blendOut: Math.max(0, Math.round(clip.blendOut ?? 0)),
     enabled: clip.enabled !== false,
@@ -277,6 +277,20 @@ function downloadJson(filename: string, payload: unknown) {
   anchor.download = filename;
   anchor.click();
   URL.revokeObjectURL(url);
+}
+
+function downloadBlob(filename: string, blob: Blob) {
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = filename;
+  anchor.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function getSupportedVideoMimeType() {
+  const candidates = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+  return candidates.find((type) => typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(type)) ?? '';
 }
 
 function initVrm(vrm: VRM) {
@@ -1014,6 +1028,10 @@ function NumberField({
 
 export default function VRMDressingRoom() {
   const revokeBag = useRef<string[]>([]);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const recordedChunksRef = useRef<BlobPart[]>([]);
+  const timelineRecordingRef = useRef(false);
   const [characters, setCharacters] = useState<CharacterItem[]>(defaultCharacters);
   const [activeCharacterId, setActiveCharacterId] = useState(defaultCharacters[0].id);
   const [animations, setAnimations] = useState<AnimationItem[]>(defaultAnimations);
@@ -1032,6 +1050,9 @@ export default function VRMDressingRoom() {
   const [cameraAction, setCameraAction] = useState(() => createDefaultCameraAction());
   const [timelineClips, setTimelineClips] = useState<TimelineClip[]>(defaultTimelineClips);
   const [selectedTimelineClipId, setSelectedTimelineClipId] = useState<string | null>(defaultTimelineClips[0].id);
+  const [recording, setRecording] = useState(false);
+  const [recordingMode, setRecordingMode] = useState<'manual' | 'timeline' | null>(null);
+  const [recordingStatus, setRecordingStatus] = useState('Ready');
 
   const timelineDuration = getTimelineDuration(timelineClips);
   const activeAvatarClip = findActiveTimelineClip(timelineClips, 'avatar', currentFrame);
@@ -1060,8 +1081,74 @@ export default function VRMDressingRoom() {
   useEffect(() => {
     return () => {
       for (const url of revokeBag.current) URL.revokeObjectURL(url);
+      recorderRef.current?.stop();
     };
   }, []);
+
+  const finishRecording = useCallback((mode: 'manual' | 'timeline') => {
+    const mimeType = getSupportedVideoMimeType() || 'video/webm';
+    const blob = new Blob(recordedChunksRef.current, { type: mimeType });
+    recordedChunksRef.current = [];
+    if (blob.size > 0) {
+      const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+      downloadBlob(`echuu-${mode}-capture-${stamp}.webm`, blob);
+      setRecordingStatus(`Saved ${Math.round(blob.size / 1024)} KB`);
+    } else {
+      setRecordingStatus('No video data captured');
+    }
+    setRecording(false);
+    setRecordingMode(null);
+    timelineRecordingRef.current = false;
+  }, []);
+
+  const stopRecording = useCallback(() => {
+    const recorder = recorderRef.current;
+    if (!recorder || recorder.state === 'inactive') return;
+    recorder.stop();
+  }, []);
+
+  const startRecording = useCallback((mode: 'manual' | 'timeline') => {
+    const canvas = canvasRef.current;
+    if (!canvas || typeof MediaRecorder === 'undefined') {
+      setRecordingStatus('MediaRecorder is unavailable');
+      return false;
+    }
+    const stream = canvas.captureStream(cameraAction.fps);
+    recordedChunksRef.current = [];
+    const mimeType = getSupportedVideoMimeType();
+    const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+    recorderRef.current = recorder;
+    recorder.ondataavailable = (event) => {
+      if (event.data.size > 0) recordedChunksRef.current.push(event.data);
+    };
+    recorder.onstop = () => {
+      stream.getTracks().forEach((track) => track.stop());
+      finishRecording(mode);
+    };
+    recorder.start(250);
+    setRecording(true);
+    setRecordingMode(mode);
+    setRecordingStatus(mode === 'timeline' ? 'Recording timeline...' : 'Recording preview...');
+    return true;
+  }, [cameraAction.fps, finishRecording]);
+
+  const toggleManualRecording = () => {
+    if (recording) {
+      stopRecording();
+      return;
+    }
+    timelineRecordingRef.current = false;
+    startRecording('manual');
+  };
+
+  const recordTimeline = () => {
+    if (recording) return;
+    setLoop(false);
+    setCurrentFrame(1);
+    setPlaying(true);
+    timelineRecordingRef.current = true;
+    window.setTimeout(() => startRecording('timeline'), 120);
+  };
 
   useEffect(() => {
     if (!playing) return;
@@ -1080,6 +1167,14 @@ export default function VRMDressingRoom() {
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [cameraAction.fps, loop, playing, timeScale, timelineDuration]);
+
+  useEffect(() => {
+    if (!timelineRecordingRef.current || !recording || recordingMode !== 'timeline') return;
+    if (currentFrame >= timelineDuration - 0.5) {
+      setPlaying(false);
+      stopRecording();
+    }
+  }, [currentFrame, recording, recordingMode, stopRecording, timelineDuration]);
 
   const updateSetting = useCallback(<K extends keyof RenderSettings>(key: K, value: RenderSettings[K]) => {
     setSettings((current) => ({ ...current, [key]: value }));
@@ -1693,6 +1788,7 @@ export default function VRMDressingRoom() {
           dpr={[1, 2]}
           gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
           onCreated={({ gl }) => {
+            canvasRef.current = gl.domElement;
             gl.toneMapping = THREE.ACESFilmicToneMapping;
             gl.toneMappingExposure = settings.exposure;
             gl.setClearAlpha(settings.transparentBackground ? 0 : 1);
@@ -1779,6 +1875,10 @@ export default function VRMDressingRoom() {
         <div className="vrm-panel-block">
           <h2>Export / Transfer</h2>
           <div className="vrm-transfer-grid">
+            <button className={recording ? 'active' : ''} onClick={toggleManualRecording}>
+              {recording ? 'Stop Recording' : 'Record Preview'}
+            </button>
+            <button onClick={recordTimeline} disabled={recording}>Record Timeline</button>
             <button onClick={exportMigrationJson}>Export Vite Config</button>
             <button onClick={exportBlenderJson}>Export Blender JSON</button>
             <label className="vrm-mini-file">
@@ -1786,7 +1886,8 @@ export default function VRMDressingRoom() {
               Import Transfer
             </label>
           </div>
-          <p className="vrm-room-copy">导出包含模型坐标、镜头曲线、动画队列、HDR/光照和 retarget 结果，方便迁移到主 Vite 或 Blender 脚本。</p>
+          <p className="vrm-room-copy">导出包含模型坐标、镜头曲线、动画队列、HDR/光照和 retarget 结果。视频拍摄会保存当前 canvas 为 WebM。</p>
+          <p className="vrm-recording-status">{recordingStatus}</p>
         </div>
 
         <div className="vrm-panel-block">
