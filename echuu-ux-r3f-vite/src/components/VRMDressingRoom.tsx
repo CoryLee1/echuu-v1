@@ -895,14 +895,19 @@ function TimelineComposer({
     event.stopPropagation();
     event.preventDefault();
     const target = event.currentTarget;
-    target.setPointerCapture(event.pointerId);
-    const trackElement = (target.closest('.vrm-edit-track') as HTMLElement | null);
+    try {
+      target.setPointerCapture(event.pointerId);
+    } catch {
+      // ignore
+    }
+    const trackElement = target.closest('.vrm-edit-track') as HTMLElement | null;
     if (!trackElement) return;
     const trackRect = trackElement.getBoundingClientRect();
     const pxPerFrame = trackRect.width / Math.max(1, durationFrames);
     const startX = event.clientX;
     const startFrame = clip.startFrame;
     const startDuration = clip.durationFrames;
+    let moved = false;
     onSelectClip(clip.id);
 
     const otherEdges: number[] = [currentFrame];
@@ -925,7 +930,9 @@ function TimelineComposer({
     };
 
     const move = (ev: PointerEvent) => {
-      const deltaFrames = Math.round((ev.clientX - startX) / Math.max(0.1, pxPerFrame));
+      const deltaPx = ev.clientX - startX;
+      if (Math.abs(deltaPx) > 2) moved = true;
+      const deltaFrames = Math.round(deltaPx / Math.max(0.1, pxPerFrame));
       const disableSnap = ev.metaKey || ev.ctrlKey;
       if (mode === 'move') {
         const next = Math.max(1, snapTo(startFrame + deltaFrames, 3, disableSnap));
@@ -950,6 +957,7 @@ function TimelineComposer({
     const up = () => {
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
+      if (!moved) onSelectClip(clip.id);
     };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
@@ -963,12 +971,12 @@ function TimelineComposer({
         return (
           <div
             key={clip.id}
+            data-clip-id={clip.id}
             className={`vrm-edit-clip vrm-edit-clip--${clip.track}${clip.id === selectedClipId ? ' active' : ''}${clip.enabled ? '' : ' muted'}`}
             style={{ left, width }}
-            role="button"
             tabIndex={0}
+            title="拖动平移 · 左右边缘缩短/延长 · 按住 Cmd 关闭吸附"
             onPointerDown={(event) => beginDrag(event, clip, 'move')}
-            onClick={() => onSelectClip(clip.id)}
             onKeyDown={(event) => {
               if (event.key === 'Enter' || event.key === ' ') onSelectClip(clip.id);
             }}

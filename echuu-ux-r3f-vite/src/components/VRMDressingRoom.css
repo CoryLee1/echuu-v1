@@ -777,7 +777,8 @@
   font-weight: 600;
 }
 
-.vrm-edit-clip {
+.vrm-edit-track .vrm-edit-clip,
+.vrm-edit-clip[role="button"] {
   position: absolute;
   top: 4px;
   bottom: 4px;
@@ -795,23 +796,25 @@
   user-select: none;
 }
 
-.vrm-edit-clip:active {
+.vrm-edit-track .vrm-edit-clip:active {
   cursor: grabbing;
 }
 
 .vrm-edit-clip__handle {
   position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 6px;
-  background: rgba(0, 0, 0, 0.18);
+  top: 2px;
+  bottom: 2px;
+  width: 5px;
+  background: rgba(0, 0, 0, 0.28);
   z-index: 2;
-  opacity: 0;
-  transition: opacity 120ms;
+  opacity: 0.55;
+  transition: opacity 120ms, background-color 120ms;
 }
 
-.vrm-edit-clip:hover .vrm-edit-clip__handle {
+.vrm-edit-clip:hover .vrm-edit-clip__handle,
+.vrm-edit-clip.active .vrm-edit-clip__handle {
   opacity: 1;
+  background: rgba(0, 0, 0, 0.45);
 }
 
 .vrm-edit-clip__handle--left {
