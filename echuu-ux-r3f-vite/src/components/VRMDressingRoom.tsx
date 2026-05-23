@@ -35,6 +35,7 @@ import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { remapAnimationToVrm } from '../lib/vrmRetarget';
 import { publicUrl } from '../lib/publicUrl';
+import { LabShell } from './lab/shell/LabShell';
 import './VRMDressingRoom.css';
 
 type AnimationItem = {
@@ -1623,8 +1624,10 @@ export default function VRMDressingRoom() {
   };
 
   return (
-    <main className="vrm-room">
-      <header className="vrm-topbar">
+    <LabShell
+      className="vrm-room"
+      topbar={(
+      <div className="vrm-topbar">
         <div className="vrm-brand-lockup">
           <p className="vrm-room-kicker">ECHUU LAB</p>
           <h1>VRM Dressing Room</h1>
@@ -1652,9 +1655,11 @@ export default function VRMDressingRoom() {
           <button onClick={recordTimeline} disabled={recording}>Timeline</button>
           <button onClick={exportMigrationJson}>Export</button>
         </div>
-      </header>
+      </div>
+      )}
 
-      <aside className="vrm-asset-rail">
+      library={(
+      <div className="vrm-asset-rail">
         <div className="vrm-sidebar-title">
           <span>Library</span>
           <small>角色与动作源</small>
@@ -1723,9 +1728,11 @@ export default function VRMDressingRoom() {
             ))}
           </div>
         </div>
-      </aside>
+      </div>
+      )}
 
-      <section className={`vrm-stage-wrap${settings.transparentBackground ? ' vrm-stage-wrap--transparent' : ''}`}>
+      viewport={(
+      <div className={`vrm-stage-wrap${settings.transparentBackground ? ' vrm-stage-wrap--transparent' : ''}`}>
         <Canvas
           className="vrm-room-canvas"
           camera={{ position: [0, 1.5, 3.2], fov: 28, near: 0.01, far: 100 }}
@@ -1765,9 +1772,11 @@ export default function VRMDressingRoom() {
             {settings.avatarEffectMode !== 'none' ? ` / FX ${settings.avatarEffectMode}` : ''}
           </span>
         </div>
-      </section>
+      </div>
+      )}
 
-      <aside className="vrm-inspector">
+      inspector={(
+      <div className="vrm-inspector">
         <div className="vrm-tabs" role="tablist" aria-label="Inspector tabs">
           {inspectorTabs.map((tab) => (
             <button
@@ -1954,9 +1963,11 @@ export default function VRMDressingRoom() {
             </div>
           ) : null}
         </div>
-      </aside>
+      </div>
+      )}
 
-      <section className="vrm-bottom-dock">
+      timeline={(
+      <div className="vrm-bottom-dock">
         <div className="vrm-bottom-head">
           <div className="vrm-tabs vrm-tabs--compact" role="tablist" aria-label="Timeline editors">
             {timelineTabs.map((tab) => (
@@ -2008,7 +2019,8 @@ export default function VRMDressingRoom() {
             />
           )}
         </div>
-      </section>
-    </main>
+      </div>
+      )}
+    />
   );
 }
