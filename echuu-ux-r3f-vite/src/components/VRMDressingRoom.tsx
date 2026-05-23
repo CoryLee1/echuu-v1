@@ -36,6 +36,11 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { remapAnimationToVrm } from '../lib/vrmRetarget';
 import { publicUrl } from '../lib/publicUrl';
 import { LabShell } from './lab/shell/LabShell';
+import { DollyCameraRig } from './lab/viewport/DollyCameraRig';
+import { SceneEffects } from './lab/viewport/SceneEffects';
+import { SceneLighting } from './lab/viewport/SceneLighting';
+import { ViewportGrid } from './lab/viewport/ViewportGrid';
+import { VrmActor } from './lab/viewport/VrmActor';
 import './VRMDressingRoom.css';
 
 type AnimationItem = {
@@ -711,17 +716,13 @@ function DressingScene({
 
   return (
     <>
-      {!settings.transparentBackground ? <color attach="background" args={['#071016']} /> : null}
-      <Environment files={DEFAULT_HDR} background={!settings.transparentBackground} backgroundRotation={[0, Math.PI / 2, 0]} environmentIntensity={settings.envIntensity} />
-      <ambientLight intensity={settings.ambient} />
-      <directionalLight position={[2.4, 3.4, 3.2]} intensity={settings.key} />
-      <directionalLight position={[-3.4, 2.2, -2.4]} intensity={settings.rim} color="#8bffea" />
-      {settings.showGrid ? <Grid args={[8, 8]} cellColor="#345a62" sectionColor="#8bffea" fadeDistance={8} position={[0, 0, 0]} /> : null}
-      <DollyCamera action={cameraAction} enabled={dollyEnabled} preset={cameraPreset} timeSeconds={dollyTime} bounds={bounds} settings={settings} />
+      <SceneLighting hdrUrl={DEFAULT_HDR} settings={settings} />
+      <ViewportGrid visible={settings.showGrid} />
+      <DollyCameraRig action={cameraAction} enabled={dollyEnabled} preset={cameraPreset} timeSeconds={dollyTime} bounds={bounds} settings={settings} />
       <Selection enabled={settings.avatarEffectMode === 'outline'}>
         <Suspense fallback={null}>
           <Select enabled={settings.avatarEffectMode === 'outline'}>
-            <VrmModel
+            <VrmActor
               key={modelUrl}
               modelUrl={modelUrl}
               animation={animation}
@@ -738,7 +739,7 @@ function DressingScene({
             />
           </Select>
         </Suspense>
-        <AvatarPostEffects settings={settings} />
+        <SceneEffects settings={settings} />
       </Selection>
       {!dollyEnabled ? <OrbitControls target={orbitTarget} enableDamping dampingFactor={0.08} /> : null}
       {settings.showStats ? <Stats /> : null}
