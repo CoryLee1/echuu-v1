@@ -779,17 +779,66 @@
 
 .vrm-edit-clip {
   position: absolute;
-  top: 6px;
-  bottom: 6px;
+  top: 4px;
+  bottom: 4px;
   display: grid;
   align-content: center;
   min-width: 48px;
   min-height: 0;
-  padding: 0 8px;
+  padding: 0 10px;
   border: 1px solid rgba(238, 253, 248, 0.2);
-  border-radius: 7px;
+  border-radius: 5px;
   text-align: left;
   overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.vrm-edit-clip:active {
+  cursor: grabbing;
+}
+
+.vrm-edit-clip__handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  background: rgba(0, 0, 0, 0.18);
+  z-index: 2;
+  opacity: 0;
+  transition: opacity 120ms;
+}
+
+.vrm-edit-clip:hover .vrm-edit-clip__handle {
+  opacity: 1;
+}
+
+.vrm-edit-clip__handle--left {
+  left: 0;
+  cursor: ew-resize;
+  border-top-left-radius: 5px;
+  border-bottom-left-radius: 5px;
+}
+
+.vrm-edit-clip__handle--right {
+  right: 0;
+  cursor: ew-resize;
+  border-top-right-radius: 5px;
+  border-bottom-right-radius: 5px;
+}
+
+.vrm-edit-clip__label {
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.1;
+  pointer-events: none;
+}
+
+.vrm-edit-clip__sub {
+  font-size: 9px;
+  opacity: 0.65;
+  pointer-events: none;
 }
 
 .vrm-edit-clip--avatar {

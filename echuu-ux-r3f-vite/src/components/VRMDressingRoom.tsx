@@ -886,23 +886,108 @@ function TimelineComposer({
   const cameraClips = clips.filter((clip) => clip.track === 'camera');
   const audioClips = clips.filter((clip) => clip.track === 'audio');
   const framePercent = `${(currentFrame / durationFrames) * 100}%`;
+
+  const beginDrag = (
+    event: React.PointerEvent<HTMLElement>,
+    clip: TimelineClip,
+    mode: 'move' | 'trim-start' | 'trim-end',
+  ) => {
+    event.stopPropagation();
+    event.preventDefault();
+    const target = event.currentTarget;
+    target.setPointerCapture(event.pointerId);
+    const trackElement = (target.closest('.vrm-edit-track') as HTMLElement | null);
+    if (!trackElement) return;
+    const trackRect = trackElement.getBoundingClientRect();
+    const pxPerFrame = trackRect.width / Math.max(1, durationFrames);
+    const startX = event.clientX;
+    const startFrame = clip.startFrame;
+    const startDuration = clip.durationFrames;
+    onSelectClip(clip.id);
+
+    const otherEdges: number[] = [currentFrame];
+    for (const other of clips) {
+      if (other.id === clip.id) continue;
+      otherEdges.push(other.startFrame, other.startFrame + other.durationFrames);
+    }
+    const snapTo = (frame: number, tolerance = 3, disabled = false) => {
+      if (disabled) return frame;
+      let best = frame;
+      let bestDist = tolerance + 1;
+      for (const edge of otherEdges) {
+        const dist = Math.abs(frame - edge);
+        if (dist < bestDist) {
+          best = edge;
+          bestDist = dist;
+        }
+      }
+      return best;
+    };
+
+    const move = (ev: PointerEvent) => {
+      const deltaFrames = Math.round((ev.clientX - startX) / Math.max(0.1, pxPerFrame));
+      const disableSnap = ev.metaKey || ev.ctrlKey;
+      if (mode === 'move') {
+        const next = Math.max(1, snapTo(startFrame + deltaFrames, 3, disableSnap));
+        onUpdateClip(clip.id, { startFrame: next });
+      } else if (mode === 'trim-start') {
+        const maxStart = startFrame + startDuration - 1;
+        const raw = Math.max(1, Math.min(maxStart, startFrame + deltaFrames));
+        const next = Math.min(maxStart, snapTo(raw, 3, disableSnap));
+        const endFrame = startFrame + startDuration;
+        onUpdateClip(clip.id, {
+          startFrame: next,
+          durationFrames: Math.max(1, endFrame - next),
+          offsetFrame: (clip.offsetFrame ?? 0) + Math.max(0, next - startFrame),
+        });
+      } else {
+        const minEnd = startFrame + 1;
+        const raw = Math.max(minEnd, startFrame + startDuration + deltaFrames);
+        const snapped = Math.max(minEnd, snapTo(raw, 3, disableSnap));
+        onUpdateClip(clip.id, { durationFrames: Math.max(1, snapped - startFrame) });
+      }
+    };
+    const up = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  };
+
   const renderTrack = (trackClips: TimelineClip[]) => (
     <div className="vrm-edit-track">
       {trackClips.map((clip) => {
         const left = `${((clip.startFrame - 1) / durationFrames) * 100}%`;
         const width = `${(clip.durationFrames / durationFrames) * 100}%`;
         return (
-          <button
+          <div
             key={clip.id}
             className={`vrm-edit-clip vrm-edit-clip--${clip.track}${clip.id === selectedClipId ? ' active' : ''}${clip.enabled ? '' : ' muted'}`}
             style={{ left, width }}
+            role="button"
+            tabIndex={0}
+            onPointerDown={(event) => beginDrag(event, clip, 'move')}
             onClick={() => onSelectClip(clip.id)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' || event.key === ' ') onSelectClip(clip.id);
+            }}
           >
-            <span>{clip.label}</span>
-            <small>
+            <span
+              className="vrm-edit-clip__handle vrm-edit-clip__handle--left"
+              onPointerDown={(event) => beginDrag(event, clip, 'trim-start')}
+              aria-hidden
+            />
+            <span className="vrm-edit-clip__label">{clip.label}</span>
+            <small className="vrm-edit-clip__sub">
               F{clip.startFrame}-{clip.startFrame + clip.durationFrames}
             </small>
-          </button>
+            <span
+              className="vrm-edit-clip__handle vrm-edit-clip__handle--right"
+              onPointerDown={(event) => beginDrag(event, clip, 'trim-end')}
+              aria-hidden
+            />
+          </div>
         );
       })}
     </div>

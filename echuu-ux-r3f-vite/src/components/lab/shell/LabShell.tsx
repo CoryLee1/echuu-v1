@@ -92,31 +92,25 @@ export function LabShell({ topbar, library, viewport, inspector, timeline, class
       </section>
       <button
         type="button"
-        className="group absolute bottom-0 top-11 z-20 w-1.5 -translate-x-1/2 cursor-col-resize bg-transparent transition-colors hover:bg-[var(--lab-cyan)]/30 active:bg-[var(--lab-cyan)]/60"
+        className="absolute bottom-0 top-11 z-20 w-3 -translate-x-1/2 cursor-col-resize bg-transparent focus:outline-none"
         style={{ left: leftWidth }}
         aria-label="Resize library panel"
         onPointerDown={() => startResize('left')}
-      >
-        <span className="pointer-events-none absolute left-1/2 top-1/2 h-8 w-px -translate-x-1/2 -translate-y-1/2 rounded bg-[var(--lab-border-strong)] opacity-0 group-hover:opacity-100" aria-hidden />
-      </button>
+      />
       <button
         type="button"
-        className="group absolute bottom-0 top-11 z-20 w-1.5 translate-x-1/2 cursor-col-resize bg-transparent transition-colors hover:bg-[var(--lab-cyan)]/30 active:bg-[var(--lab-cyan)]/60"
+        className="absolute bottom-0 top-11 z-20 w-3 translate-x-1/2 cursor-col-resize bg-transparent focus:outline-none"
         style={{ right: rightWidth }}
         aria-label="Resize inspector panel"
         onPointerDown={() => startResize('right')}
-      >
-        <span className="pointer-events-none absolute left-1/2 top-1/2 h-8 w-px -translate-x-1/2 -translate-y-1/2 rounded bg-[var(--lab-border-strong)] opacity-0 group-hover:opacity-100" aria-hidden />
-      </button>
+      />
       <button
         type="button"
-        className="group absolute left-0 right-0 z-20 h-1.5 translate-y-1/2 cursor-row-resize bg-transparent transition-colors hover:bg-[var(--lab-cyan)]/30 active:bg-[var(--lab-cyan)]/60"
+        className="absolute left-0 right-0 z-20 h-3 translate-y-1/2 cursor-row-resize bg-transparent focus:outline-none"
         style={{ bottom: timelineHeight }}
         aria-label="Resize timeline panel"
         onPointerDown={() => startResize('timeline')}
-      >
-        <span className="pointer-events-none absolute left-1/2 top-1/2 h-px w-12 -translate-x-1/2 -translate-y-1/2 rounded bg-[var(--lab-border-strong)] opacity-0 group-hover:opacity-100" aria-hidden />
-      </button>
+      />
     </main>
   );
 }
