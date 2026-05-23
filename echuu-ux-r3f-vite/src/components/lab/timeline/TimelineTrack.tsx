@@ -14,6 +14,7 @@ export function TimelineTrack({ track }: { track: TimelineTrackType }) {
     <div className="grid h-11 grid-cols-[112px_minmax(0,1fr)] border-b border-[var(--lab-border)]">
       <TrackHeader track={track} />
       <div
+        data-timeline-track-body="true"
         className="relative min-w-0 bg-[rgba(255,255,255,0.015)]"
         onDragOver={(event) => event.preventDefault()}
         onDrop={(event) => {

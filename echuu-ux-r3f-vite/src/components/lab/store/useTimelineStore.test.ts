@@ -53,4 +53,20 @@ describe('useTimelineStore', () => {
     useTimelineStore.getState().setCurrentFrame(-3);
     expect(useTimelineStore.getState().currentFrame).toBe(1);
   });
+
+  it('splitClip divides a clip at a frame', () => {
+    const id = useTimelineStore.getState().addClip({
+      trackKind: 'avatar',
+      trackId: 'avatar-cory',
+      label: 'L',
+      startFrame: 10,
+      durationFrames: 30,
+      enabled: true,
+    });
+    const nextId = useTimelineStore.getState().splitClip(id, 20);
+    const clips = useTimelineStore.getState().clips;
+    expect(nextId).not.toBeNull();
+    expect(clips.find((clip) => clip.id === id)?.durationFrames).toBe(10);
+    expect(clips.find((clip) => clip.id === nextId)?.startFrame).toBe(20);
+  });
 });

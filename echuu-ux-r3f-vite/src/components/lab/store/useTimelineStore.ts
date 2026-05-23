@@ -26,6 +26,7 @@ type TimelineActions = {
   updateClip: (id: string, patch: Partial<TimelineClip>) => void;
   removeClip: (id: string) => void;
   duplicateClip: (id: string) => string | null;
+  splitClip: (id: string, frame: number) => string | null;
   setCurrentFrame: (frame: number) => void;
   setPlaying: (playing: boolean) => void;
   setLoop: (loop: boolean) => void;
@@ -84,6 +85,34 @@ export const useTimelineStore = create<TimelineState & TimelineActions>((set, ge
       label: `${source.label} copy`,
     });
     set((state) => ({ clips: [...state.clips, copy] }));
+    return nextId;
+  },
+  splitClip: (id, frame) => {
+    const source = get().clips.find((clip) => clip.id === id);
+    if (!source) return null;
+    const splitFrame = Math.round(frame);
+    const endFrame = source.startFrame + source.durationFrames;
+    if (splitFrame <= source.startFrame || splitFrame >= endFrame) return null;
+
+    const nextId = makeTimelineId(source.trackKind);
+    const left = normalizeTimelineClip({
+      ...source,
+      durationFrames: splitFrame - source.startFrame,
+      blendOut: Math.min(source.blendOut ?? 0, Math.max(0, splitFrame - source.startFrame)),
+    });
+    const right = normalizeTimelineClip({
+      ...source,
+      id: nextId,
+      label: `${source.label} split`,
+      startFrame: splitFrame,
+      durationFrames: endFrame - splitFrame,
+      offsetFrame: (source.offsetFrame ?? 0) + splitFrame - source.startFrame,
+      blendIn: Math.min(source.blendIn ?? 0, Math.max(0, endFrame - splitFrame)),
+    });
+
+    set((state) => ({
+      clips: state.clips.flatMap((clip) => (clip.id === id ? [left, right] : [clip])),
+    }));
     return nextId;
   },
   setCurrentFrame: (frame) => set({ currentFrame: Math.max(1, Math.round(frame)) }),

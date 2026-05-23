@@ -1,3 +1,13 @@
+import { useRef, type PointerEvent } from 'react';
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuTrigger,
+} from '../ui/context-menu';
+import { frameToX, xToFrame } from '../domain/frame';
+import { getClipEdgeAnchors, snapFrame } from '../domain/snap';
 import { getTimelineDuration } from '../domain/timelineUtils';
 import type { TimelineClip as TimelineClipType } from '../domain/types';
 import { useSelectionStore } from '../store/useSelectionStore';
@@ -11,26 +21,137 @@ export function TimelineClip({ clip }: { clip: TimelineClipType }) {
   const selected = selection.kind === 'clip' && selection.clipId === clip.id;
   const left = `${(clip.startFrame / totalFrames) * 100}%`;
   const width = `${(clip.durationFrames / totalFrames) * 100}%`;
+  const dragRef = useRef<{
+    mode: 'move' | 'trim-start' | 'trim-end';
+    pointerX: number;
+    startFrame: number;
+    durationFrames: number;
+    trackWidth: number;
+  } | null>(null);
+
+  const updateFromPointer = (event: PointerEvent<HTMLElement>) => {
+    const drag = dragRef.current;
+    if (!drag) return;
+    const deltaFrame = xToFrame(event.clientX - drag.pointerX, drag.trackWidth, totalFrames);
+    const anchors = getClipEdgeAnchors(useTimelineStore.getState().clips, clip.id);
+    const disableSnap = event.metaKey || event.ctrlKey;
+
+    if (drag.mode === 'move') {
+      const rawStart = Math.max(1, drag.startFrame + deltaFrame);
+      const snapped = disableSnap ? rawStart : snapFrame(rawStart, anchors, 3).frame;
+      useTimelineStore.getState().updateClip(clip.id, { startFrame: snapped });
+      return;
+    }
+
+    if (drag.mode === 'trim-start') {
+      const maxStart = drag.startFrame + drag.durationFrames - 1;
+      const rawStart = Math.max(1, Math.min(maxStart, drag.startFrame + deltaFrame));
+      const snapped = disableSnap ? rawStart : Math.min(maxStart, snapFrame(rawStart, anchors, 3).frame);
+      const endFrame = drag.startFrame + drag.durationFrames;
+      useTimelineStore.getState().updateClip(clip.id, {
+        startFrame: snapped,
+        durationFrames: Math.max(1, endFrame - snapped),
+        offsetFrame: (clip.offsetFrame ?? 0) + Math.max(0, snapped - drag.startFrame),
+      });
+      return;
+    }
+
+    const minEnd = drag.startFrame + 1;
+    const rawEnd = Math.max(minEnd, drag.startFrame + drag.durationFrames + deltaFrame);
+    const snapped = disableSnap ? rawEnd : Math.max(minEnd, snapFrame(rawEnd, anchors, 3).frame);
+    useTimelineStore.getState().updateClip(clip.id, { durationFrames: Math.max(1, snapped - drag.startFrame) });
+  };
+
+  const startDrag = (event: PointerEvent<HTMLElement>, mode: 'move' | 'trim-start' | 'trim-end') => {
+    const track = event.currentTarget.closest('[data-timeline-track-body="true"]') as HTMLElement | null;
+    if (!track) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    dragRef.current = {
+      mode,
+      pointerX: event.clientX,
+      startFrame: clip.startFrame,
+      durationFrames: clip.durationFrames,
+      trackWidth: track.clientWidth || frameToX(totalFrames, 1000, totalFrames),
+    };
+    useSelectionStore.getState().selectClip(clip.id);
+  };
+
+  const duplicateClip = () => {
+    const nextId = useTimelineStore.getState().duplicateClip(clip.id);
+    if (nextId) useSelectionStore.getState().selectClip(nextId);
+  };
+
+  const splitClip = () => {
+    const frame = useTimelineStore.getState().currentFrame;
+    const nextId = useTimelineStore.getState().splitClip(clip.id, frame);
+    if (nextId) useSelectionStore.getState().selectClip(nextId);
+  };
 
   return (
-    <button
-      type="button"
-      className={cn(
-        'absolute top-1 h-8 min-w-8 overflow-hidden rounded-clip border px-2 text-left text-xs font-medium shadow-sm',
-        clip.trackKind === 'camera'
-          ? 'border-[rgba(180,142,173,0.55)] bg-[rgba(180,142,173,0.28)] text-[var(--lab-text)]'
-          : 'border-[rgba(139,255,234,0.55)] bg-[rgba(139,255,234,0.18)] text-[var(--lab-text)]',
-        !clip.enabled && 'opacity-45',
-        selected && 'ring-2 ring-[var(--lab-cyan)]',
-      )}
-      style={{ left, width }}
-      onClick={() => useSelectionStore.getState().selectClip(clip.id)}
-      title={`${clip.label} (${clip.startFrame}-${clip.startFrame + clip.durationFrames})`}
-    >
-      <span className="block truncate">{clip.label}</span>
-      <span className="block truncate text-[10px] text-[var(--lab-text-mute)]">
-        F{clip.startFrame} - F{clip.startFrame + clip.durationFrames}
-      </span>
-    </button>
+    <ContextMenu>
+      <ContextMenuTrigger asChild>
+        <div
+          role="button"
+          tabIndex={0}
+          className={cn(
+            'absolute top-1 h-8 min-w-8 cursor-grab overflow-hidden rounded-clip border px-2 text-left text-xs font-medium shadow-sm',
+            clip.trackKind === 'camera'
+              ? 'border-[rgba(180,142,173,0.55)] bg-[rgba(180,142,173,0.28)] text-[var(--lab-text)]'
+              : 'border-[rgba(139,255,234,0.55)] bg-[rgba(139,255,234,0.18)] text-[var(--lab-text)]',
+            !clip.enabled && 'opacity-45',
+            selected && 'ring-2 ring-[var(--lab-cyan)]',
+          )}
+          style={{ left, width }}
+          onClick={() => useSelectionStore.getState().selectClip(clip.id)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' || event.key === ' ') useSelectionStore.getState().selectClip(clip.id);
+          }}
+          onPointerDown={(event) => startDrag(event, 'move')}
+          onPointerMove={updateFromPointer}
+          onPointerUp={(event) => {
+            dragRef.current = null;
+            if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+              event.currentTarget.releasePointerCapture(event.pointerId);
+            }
+          }}
+          title={`${clip.label} (${clip.startFrame}-${clip.startFrame + clip.durationFrames})`}
+        >
+          <span
+            className="absolute bottom-0 left-0 top-0 w-2 cursor-ew-resize bg-white/10"
+            onPointerDown={(event) => {
+              event.stopPropagation();
+              startDrag(event, 'trim-start');
+            }}
+          />
+          <span className="block truncate">{clip.label}</span>
+          <span className="block truncate text-[10px] text-[var(--lab-text-mute)]">
+            F{clip.startFrame} - F{clip.startFrame + clip.durationFrames}
+          </span>
+          <span
+            className="absolute bottom-0 right-0 top-0 w-2 cursor-ew-resize bg-white/10"
+            onPointerDown={(event) => {
+              event.stopPropagation();
+              startDrag(event, 'trim-end');
+            }}
+          />
+        </div>
+      </ContextMenuTrigger>
+      <ContextMenuContent>
+        <ContextMenuItem onClick={duplicateClip}>Duplicate</ContextMenuItem>
+        <ContextMenuItem onClick={splitClip}>Split at playhead</ContextMenuItem>
+        <ContextMenuItem onClick={() => useTimelineStore.getState().updateClip(clip.id, { enabled: !clip.enabled })}>
+          {clip.enabled ? 'Mute' : 'Unmute'}
+        </ContextMenuItem>
+        <ContextMenuSeparator />
+        <ContextMenuItem
+          onClick={() => {
+            useTimelineStore.getState().removeClip(clip.id);
+            useSelectionStore.getState().clear();
+          }}
+        >
+          Delete
+        </ContextMenuItem>
+      </ContextMenuContent>
+    </ContextMenu>
   );
 }
