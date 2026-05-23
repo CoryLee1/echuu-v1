@@ -42,6 +42,7 @@ import { LibraryRail } from './lab/library/LibraryRail';
 import { InspectorPanel2, type InspectorTabId } from './lab/inspector/InspectorPanel2';
 import { useLibraryStore } from './lab/store/useLibraryStore';
 import { PlayerFrame } from './lab/viewport/PlayerFrame';
+import { GizmoToolbar } from './lab/viewport/GizmoToolbar';
 import { AudioEngine } from './lab/viewport/AudioEngine';
 import { DollyCameraRig } from './lab/viewport/DollyCameraRig';
 import { SceneEffects } from './lab/viewport/SceneEffects';
@@ -913,18 +914,16 @@ function TimelineComposer({
         <span>Motion + Camera Timeline</span>
         <span>Frame {currentFrame.toFixed(1)} / {durationFrames}</span>
       </div>
-      <div className="vrm-composer-toolbar">
-        <button onClick={onAddAvatarClip}>+ Motion Clip</button>
-        <button onClick={onAddCameraClip}>+ Camera Clip</button>
-        <button onClick={onAddAudioClip}>+ Audio Clip</button>
-        <button onClick={onExport}>Export Cut</button>
-        <label className="vrm-mini-file">
+      <div className="vrm-composer-toolbar vrm-composer-toolbar--compact">
+        <button onClick={onAddAvatarClip} title="Add motion clip at playhead">+ 动作</button>
+        <button onClick={onAddCameraClip} title="Add camera clip at playhead">+ 镜头</button>
+        <button onClick={onAddAudioClip} title="Add audio clip at playhead">+ 音频</button>
+        <span className="vrm-composer-toolbar__sep" aria-hidden />
+        <button onClick={onExport} title="Export timeline JSON">Export</button>
+        <label className="vrm-mini-file" title="Import timeline JSON">
           <input type="file" accept=".json,application/json" onChange={onImport} />
-          Import Cut
+          Import
         </label>
-      </div>
-      <div className="vrm-frame-scrub">
-        <input type="range" min={1} max={durationFrames} step={1} value={currentFrame} onChange={(event) => onFrameChange(Number(event.target.value))} />
       </div>
       <div className="vrm-timeline-board">
         <div className="vrm-playhead" style={{ left: framePercent }} />
@@ -1099,6 +1098,7 @@ export default function VRMDressingRoom() {
   const [recordingStatus, setRecordingStatus] = useState('Ready');
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>('camera');
   const [timelineZoom, setTimelineZoom] = useState(1);
+  const [gizmoMode, setGizmoMode] = useState<'translate' | 'rotate' | 'scale' | null>(null);
   const [timelineTab, setTimelineTab] = useState<TimelineTab>('timeline');
 
   const timelineDuration = getTimelineDuration(timelineClips);
@@ -1731,6 +1731,11 @@ export default function VRMDressingRoom() {
           fps={cameraAction.fps}
           badgeTitle={activeAnimation?.name ?? 'No animation'}
           badgeSubtitle={`${effectiveDollyEnabled ? `Dolly frame ${currentFrame.toFixed(1)}` : effectiveCameraPreset === 'free' ? 'Free observe' : `Camera ${effectiveCameraPreset}`}${settings.avatarEffectMode !== 'none' ? ` / FX ${settings.avatarEffectMode}` : ''}`}
+          onSeek={(frame) => {
+            setCurrentFrame(frame);
+            setPlaying(false);
+          }}
+          overlays={<GizmoToolbar mode={gizmoMode} onChange={setGizmoMode} />}
         >
           <ViewportCanvas
             canvasRef={canvasRef}
@@ -1750,10 +1755,15 @@ export default function VRMDressingRoom() {
             hdrUrl={DEFAULT_HDR}
             overlayTitle=""
             overlaySubtitle=""
+            gizmoMode={gizmoMode}
             onVrmLoaded={() => undefined}
             onModelInfo={setModelInfo}
             onBounds={setBounds}
             onReport={setReport}
+            onSelectActor={() => setGizmoMode((mode) => mode ?? 'translate')}
+            onTransformChange={(patch) => {
+              setSettings((current) => ({ ...current, ...patch }));
+            }}
           />
         </PlayerFrame>
         </>

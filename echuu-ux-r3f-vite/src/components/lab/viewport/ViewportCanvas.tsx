@@ -8,7 +8,7 @@ import { DollyCameraRig, getTransformedModelCenter } from './DollyCameraRig';
 import { SceneEffects } from './SceneEffects';
 import { SceneLighting } from './SceneLighting';
 import { ViewportGrid } from './ViewportGrid';
-import { VrmActor } from './VrmActor';
+import { VrmActor, type GizmoMode, type TransformChange } from './VrmActor';
 import { LoadingSkeleton } from '../ui/loading-skeleton';
 import type {
   AnimationItem,
@@ -35,10 +35,14 @@ function ViewportScene({
   restartSignal,
   bounds,
   hdrUrl,
+  gizmoMode,
   onVrmLoaded,
   onModelInfo,
   onBounds,
   onReport,
+  onSelectActor,
+  onTransformChange,
+  onTransformEnd,
 }: {
   modelUrl: string;
   animation: AnimationItem | null;
@@ -54,10 +58,14 @@ function ViewportScene({
   restartSignal: number;
   bounds: VrmBounds | null;
   hdrUrl: string;
+  gizmoMode?: GizmoMode;
   onVrmLoaded: (vrm: VRM | null) => void;
   onModelInfo: (info: VrmModelInfo | null) => void;
   onBounds: (bounds: VrmBounds | null) => void;
   onReport: (report: RetargetReport) => void;
+  onSelectActor?: () => void;
+  onTransformChange?: (patch: TransformChange) => void;
+  onTransformEnd?: () => void;
 }) {
   const { gl } = useThree();
   const orbitTarget = getTransformedModelCenter(bounds, settings);
@@ -93,10 +101,14 @@ function ViewportScene({
               animationTimeSeconds={animationTimeSeconds}
               settings={settings}
               restartSignal={restartSignal}
+              gizmoMode={gizmoMode}
               onVrmLoaded={onVrmLoaded}
               onModelInfo={onModelInfo}
               onBounds={onBounds}
               onReport={onReport}
+              onSelect={onSelectActor}
+              onTransformChange={onTransformChange}
+              onTransformEnd={onTransformEnd}
             />
           </Select>
         </Suspense>
@@ -126,10 +138,14 @@ export function ViewportCanvas({
   hdrUrl,
   overlayTitle,
   overlaySubtitle,
+  gizmoMode,
   onVrmLoaded,
   onModelInfo,
   onBounds,
   onReport,
+  onSelectActor,
+  onTransformChange,
+  onTransformEnd,
 }: {
   canvasRef: MutableRefObject<HTMLCanvasElement | null>;
   modelUrl: string;
@@ -148,10 +164,14 @@ export function ViewportCanvas({
   hdrUrl: string;
   overlayTitle: string;
   overlaySubtitle: string;
+  gizmoMode?: GizmoMode;
   onVrmLoaded: (vrm: VRM | null) => void;
   onModelInfo: (info: VrmModelInfo | null) => void;
   onBounds: (bounds: VrmBounds | null) => void;
   onReport: (report: RetargetReport) => void;
+  onSelectActor?: () => void;
+  onTransformChange?: (patch: TransformChange) => void;
+  onTransformEnd?: () => void;
 }) {
   const [firstReady, setFirstReady] = useState(false);
 
@@ -184,6 +204,7 @@ export function ViewportCanvas({
           restartSignal={restartSignal}
           bounds={bounds}
           hdrUrl={hdrUrl}
+          gizmoMode={gizmoMode}
           onVrmLoaded={onVrmLoaded}
           onModelInfo={(info) => {
             if (info) setFirstReady(true);
@@ -191,6 +212,9 @@ export function ViewportCanvas({
           }}
           onBounds={onBounds}
           onReport={onReport}
+          onSelectActor={onSelectActor}
+          onTransformChange={onTransformChange}
+          onTransformEnd={onTransformEnd}
         />
       </Canvas>
       {!firstReady ? (

@@ -1,6 +1,7 @@
 import { type ReactNode } from 'react';
 import { Expand, Maximize2, Ratio } from 'lucide-react';
 import { Button } from '../ui/button';
+import { VideoScrubber } from './VideoScrubber';
 
 type Props = {
   children: ReactNode;
@@ -10,6 +11,8 @@ type Props = {
   badgeTitle?: string;
   badgeSubtitle?: string;
   onFullscreen?: () => void;
+  onSeek?: (frame: number) => void;
+  overlays?: ReactNode;
 };
 
 function formatTime(frame: number, fps: number) {
@@ -28,6 +31,8 @@ export function PlayerFrame({
   badgeTitle,
   badgeSubtitle,
   onFullscreen,
+  onSeek,
+  overlays,
 }: Props) {
   return (
     <div className="flex h-full min-h-0 w-full flex-col bg-[#04080c]">
@@ -57,6 +62,7 @@ export function PlayerFrame({
       <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden p-3">
         <div className="relative h-full w-full overflow-hidden rounded-md border border-[var(--lab-border)] shadow-[inset_0_0_24px_rgba(0,0,0,0.45)]">
           {children}
+          {overlays}
           {(badgeTitle || badgeSubtitle) ? (
             <div className="pointer-events-none absolute bottom-3 left-3 flex max-w-[60%] items-center gap-2 rounded-md border border-[var(--lab-border)] bg-[rgba(8,12,18,0.72)] px-2.5 py-1 backdrop-blur">
               <div className="flex min-w-0 flex-col">
@@ -72,12 +78,17 @@ export function PlayerFrame({
         </div>
       </div>
 
-      <footer className="flex shrink-0 items-center justify-between border-t border-[var(--lab-border)] bg-[var(--lab-panel)]/60 px-3 py-1.5">
-        <div className="flex items-baseline gap-1 font-mono text-[11px] tabular-nums">
-          <span className="text-[var(--lab-cyan)]">{formatTime(currentFrame, fps)}</span>
-          <span className="text-[var(--lab-text-dim)]">/ {formatTime(totalFrames, fps)}</span>
+      <footer className="flex shrink-0 flex-col gap-1 border-t border-[var(--lab-border)] bg-[var(--lab-panel)]/60 px-3 py-1.5">
+        {onSeek ? (
+          <VideoScrubber currentFrame={currentFrame} totalFrames={totalFrames} onChange={onSeek} />
+        ) : null}
+        <div className="flex items-center justify-between">
+          <div className="flex items-baseline gap-1 font-mono text-[11px] tabular-nums">
+            <span className="text-[var(--lab-cyan)]">{formatTime(currentFrame, fps)}</span>
+            <span className="text-[var(--lab-text-dim)]">/ {formatTime(totalFrames, fps)}</span>
+          </div>
+          <div className="text-[10px] text-[var(--lab-text-dim)]">FPS {fps}</div>
         </div>
-        <div className="text-[10px] text-[var(--lab-text-dim)]">FPS {fps}</div>
       </footer>
     </div>
   );

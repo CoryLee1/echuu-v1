@@ -140,6 +140,50 @@
   accent-color: var(--vrm-accent);
 }
 
+.vrm-control-row input[type="range"],
+.vrm-top-slider input[type="range"] {
+  height: 18px;
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+}
+
+.vrm-control-row input[type="range"]::-webkit-slider-runnable-track,
+.vrm-top-slider input[type="range"]::-webkit-slider-runnable-track {
+  height: 3px;
+  background: var(--vrm-border);
+  border-radius: 999px;
+}
+
+.vrm-control-row input[type="range"]::-webkit-slider-thumb,
+.vrm-top-slider input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  margin-top: -4.5px;
+  border-radius: 50%;
+  background: var(--lab-cyan, #8bffea);
+  border: none;
+  box-shadow: 0 0 0 1px rgba(8, 18, 24, 0.6);
+}
+
+.vrm-control-row input[type="range"]::-moz-range-track,
+.vrm-top-slider input[type="range"]::-moz-range-track {
+  height: 3px;
+  background: var(--vrm-border);
+  border-radius: 999px;
+}
+
+.vrm-control-row input[type="range"]::-moz-range-thumb,
+.vrm-top-slider input[type="range"]::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--lab-cyan, #8bffea);
+  border: none;
+}
+
 .vrm-asset-rail,
 .vrm-inspector {
   z-index: 4;
@@ -580,6 +624,17 @@
   border-bottom: 1px solid rgba(139, 255, 234, 0.1);
 }
 
+.vrm-bottom-head--compact {
+  min-height: 28px;
+  padding: 4px 14px;
+  font-size: 11px;
+}
+
+.vrm-bottom-head--compact .vrm-tabs--compact button {
+  padding: 2px 10px;
+  font-size: 11px;
+}
+
 .vrm-timeline-actions {
   display: flex;
   align-items: center;
@@ -589,9 +644,12 @@
 }
 
 .vrm-bottom-content {
+  flex: 1;
   min-height: 0;
-  overflow: auto;
-  padding: 12px 14px 14px;
+  overflow: hidden;
+  padding: 10px 14px 12px;
+  display: flex;
+  flex-direction: column;
 }
 
 .vrm-report {
@@ -643,13 +701,15 @@
 .vrm-composer {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 320px;
+  grid-template-rows: auto auto minmax(0, 1fr);
   grid-template-areas:
-    "head head"
+    "head inspector"
     "toolbar inspector"
-    "scrub inspector"
     "tracks inspector";
-  gap: 10px 12px;
+  gap: 6px 12px;
   min-width: 0;
+  min-height: 0;
+  height: 100%;
 }
 
 .vrm-composer > .vrm-editor-head {
@@ -659,17 +719,26 @@
 
 .vrm-composer-toolbar {
   grid-area: toolbar;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
 }
 
-.vrm-frame-scrub {
-  grid-area: scrub;
+.vrm-composer-toolbar--compact button,
+.vrm-composer-toolbar--compact .vrm-mini-file {
+  height: 26px;
+  padding: 0 10px;
+  font-size: 11px;
+  border-radius: 4px;
 }
 
-.vrm-frame-scrub input {
-  width: 100%;
+.vrm-composer-toolbar__sep {
+  display: inline-block;
+  width: 1px;
+  height: 16px;
+  background: var(--vrm-border);
+  margin: 0 2px;
 }
 
 .vrm-timeline-board {
@@ -677,9 +746,11 @@
   grid-area: tracks;
   display: grid;
   grid-template-columns: 64px minmax(0, 1fr);
-  gap: 8px;
-  min-height: 112px;
-  padding: 10px;
+  gap: 6px;
+  min-height: 0;
+  height: 100%;
+  padding: 8px;
+  overflow: auto;
   border: 1px solid var(--vrm-border);
   border-radius: 8px;
   background:

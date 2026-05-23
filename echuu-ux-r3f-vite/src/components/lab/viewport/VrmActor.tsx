@@ -1,4 +1,5 @@
 import { useFrame, useLoader } from '@react-three/fiber';
+import { TransformControls } from '@react-three/drei';
 import { VRMLoaderPlugin, VRMUtils, type VRM } from '@pixiv/three-vrm';
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
@@ -7,6 +8,18 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { publicUrl } from '@/lib/publicUrl';
 import { remapAnimationToVrm } from '@/lib/vrmRetarget';
 import type { AnimationItem, AvatarEffectMode, RenderSettings, RetargetReport, VrmBounds, VrmModelInfo } from '../domain/types';
+
+export type GizmoMode = 'translate' | 'rotate' | 'scale' | null;
+
+export type TransformChange = Partial<{
+  modelX: number;
+  modelY: number;
+  modelZ: number;
+  modelRotX: number;
+  modelRotY: number;
+  modelRotZ: number;
+  modelScale: number;
+}>;
 
 const DEFAULT_FBX = publicUrl('assets/loading/Running.fbx');
 
@@ -91,10 +104,14 @@ export function VrmActor({
   animationTimeSeconds,
   settings,
   restartSignal,
+  gizmoMode,
   onVrmLoaded,
   onModelInfo,
   onBounds,
   onReport,
+  onSelect,
+  onTransformChange,
+  onTransformEnd,
 }: {
   modelUrl: string;
   animation: AnimationItem | null;
@@ -104,10 +121,14 @@ export function VrmActor({
   animationTimeSeconds?: number | null;
   settings: RenderSettings;
   restartSignal: number;
+  gizmoMode?: GizmoMode;
   onVrmLoaded: (vrm: VRM | null) => void;
   onModelInfo: (info: VrmModelInfo | null) => void;
   onBounds: (bounds: VrmBounds | null) => void;
   onReport: (report: RetargetReport) => void;
+  onSelect?: () => void;
+  onTransformChange?: (patch: TransformChange) => void;
+  onTransformEnd?: () => void;
 }) {
   const gltf = useLoader(GLTFLoader, modelUrl, (loader) => {
     loader.register((parser) => new VRMLoaderPlugin(parser));
@@ -188,6 +209,8 @@ export function VrmActor({
     };
   }, [settings.avatarEffectColor, settings.avatarEffectMode, vrm]);
 
+  const draggingRef = useRef(false);
+
   useFrame((_, delta) => {
     const safeDelta = Math.min(delta, 1 / 24);
     const mixer = mixerRef.current;
@@ -201,11 +224,50 @@ export function VrmActor({
     } else {
       mixer?.update(safeDelta * timeScale);
     }
-    vrm.scene.position.set(settings.modelX, settings.modelY, settings.modelZ);
-    vrm.scene.rotation.set(settings.modelRotX, settings.modelRotY, settings.modelRotZ);
-    vrm.scene.scale.setScalar(settings.modelScale);
+    // Don't override transform while the user is dragging the gizmo
+    if (!draggingRef.current) {
+      vrm.scene.position.set(settings.modelX, settings.modelY, settings.modelZ);
+      vrm.scene.rotation.set(settings.modelRotX, settings.modelRotY, settings.modelRotZ);
+      vrm.scene.scale.setScalar(settings.modelScale);
+    }
     vrm.update(safeDelta);
   });
 
-  return <primitive object={vrm.scene} />;
+  return (
+    <>
+      <primitive
+        object={vrm.scene}
+        onPointerDown={(event: { stopPropagation: () => void }) => {
+          event.stopPropagation();
+          onSelect?.();
+        }}
+      />
+      {gizmoMode ? (
+        <TransformControls
+          object={vrm.scene}
+          mode={gizmoMode}
+          size={0.8}
+          onMouseDown={() => {
+            draggingRef.current = true;
+          }}
+          onMouseUp={() => {
+            draggingRef.current = false;
+            onTransformEnd?.();
+          }}
+          onObjectChange={() => {
+            if (!onTransformChange) return;
+            onTransformChange({
+              modelX: vrm.scene.position.x,
+              modelY: vrm.scene.position.y,
+              modelZ: vrm.scene.position.z,
+              modelRotX: vrm.scene.rotation.x,
+              modelRotY: vrm.scene.rotation.y,
+              modelRotZ: vrm.scene.rotation.z,
+              modelScale: vrm.scene.scale.x,
+            });
+          }}
+        />
+      ) : null}
+    </>
+  );
 }
