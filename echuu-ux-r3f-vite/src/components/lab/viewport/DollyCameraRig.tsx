@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import type { CameraPreset, DrivenCameraPreset, RenderSettings, VrmBounds } from '../domain/types';
 
-function getTransformedModelCenter(bounds: VrmBounds | null, settings: RenderSettings): [number, number, number] {
+export function getTransformedModelCenter(bounds: VrmBounds | null, settings: RenderSettings): [number, number, number] {
   if (!bounds) return [settings.modelX, settings.modelY + 1.25, settings.modelZ];
   return [
     bounds.center[0] * settings.modelScale + settings.modelX,

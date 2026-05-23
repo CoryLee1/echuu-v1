@@ -1,0 +1,196 @@
+import { Canvas, useThree } from '@react-three/fiber';
+import { OrbitControls, Stats } from '@react-three/drei';
+import { Select, Selection } from '@react-three/postprocessing';
+import { type CameraAction } from 'dollycurve';
+import { type MutableRefObject, Suspense, useEffect } from 'react';
+import * as THREE from 'three';
+import { DollyCameraRig, getTransformedModelCenter } from './DollyCameraRig';
+import { SceneEffects } from './SceneEffects';
+import { SceneLighting } from './SceneLighting';
+import { ViewportGrid } from './ViewportGrid';
+import { VrmActor } from './VrmActor';
+import type {
+  AnimationItem,
+  CameraPreset,
+  RenderSettings,
+  RetargetReport,
+  VrmBounds,
+  VrmModelInfo,
+} from '../domain/types';
+import type { VRM } from '@pixiv/three-vrm';
+
+function ViewportScene({
+  modelUrl,
+  animation,
+  playing,
+  timeScale,
+  loop,
+  animationTimeSeconds,
+  settings,
+  cameraAction,
+  cameraPreset,
+  dollyEnabled,
+  dollyTime,
+  restartSignal,
+  bounds,
+  hdrUrl,
+  onVrmLoaded,
+  onModelInfo,
+  onBounds,
+  onReport,
+}: {
+  modelUrl: string;
+  animation: AnimationItem | null;
+  playing: boolean;
+  timeScale: number;
+  loop: boolean;
+  animationTimeSeconds?: number | null;
+  settings: RenderSettings;
+  cameraAction: CameraAction;
+  cameraPreset: CameraPreset;
+  dollyEnabled: boolean;
+  dollyTime: number;
+  restartSignal: number;
+  bounds: VrmBounds | null;
+  hdrUrl: string;
+  onVrmLoaded: (vrm: VRM | null) => void;
+  onModelInfo: (info: VrmModelInfo | null) => void;
+  onBounds: (bounds: VrmBounds | null) => void;
+  onReport: (report: RetargetReport) => void;
+}) {
+  const { gl } = useThree();
+  const orbitTarget = getTransformedModelCenter(bounds, settings);
+
+  useEffect(() => {
+    gl.toneMapping = THREE.ACESFilmicToneMapping;
+    gl.toneMappingExposure = settings.exposure;
+    gl.setClearAlpha(settings.transparentBackground ? 0 : 1);
+  }, [gl, settings.exposure, settings.transparentBackground]);
+
+  return (
+    <>
+      <SceneLighting hdrUrl={hdrUrl} settings={settings} />
+      <ViewportGrid visible={settings.showGrid} />
+      <DollyCameraRig
+        action={cameraAction}
+        enabled={dollyEnabled}
+        preset={cameraPreset}
+        timeSeconds={dollyTime}
+        bounds={bounds}
+        settings={settings}
+      />
+      <Selection enabled={settings.avatarEffectMode === 'outline'}>
+        <Suspense fallback={null}>
+          <Select enabled={settings.avatarEffectMode === 'outline'}>
+            <VrmActor
+              key={modelUrl}
+              modelUrl={modelUrl}
+              animation={animation}
+              playing={playing}
+              timeScale={timeScale}
+              loop={loop}
+              animationTimeSeconds={animationTimeSeconds}
+              settings={settings}
+              restartSignal={restartSignal}
+              onVrmLoaded={onVrmLoaded}
+              onModelInfo={onModelInfo}
+              onBounds={onBounds}
+              onReport={onReport}
+            />
+          </Select>
+        </Suspense>
+        <SceneEffects settings={settings} />
+      </Selection>
+      {!dollyEnabled ? <OrbitControls target={orbitTarget} enableDamping dampingFactor={0.08} /> : null}
+      {settings.showStats ? <Stats /> : null}
+    </>
+  );
+}
+
+export function ViewportCanvas({
+  canvasRef,
+  modelUrl,
+  animation,
+  playing,
+  timeScale,
+  loop,
+  animationTimeSeconds,
+  settings,
+  cameraAction,
+  cameraPreset,
+  dollyEnabled,
+  dollyTime,
+  restartSignal,
+  bounds,
+  hdrUrl,
+  overlayTitle,
+  overlaySubtitle,
+  onVrmLoaded,
+  onModelInfo,
+  onBounds,
+  onReport,
+}: {
+  canvasRef: MutableRefObject<HTMLCanvasElement | null>;
+  modelUrl: string;
+  animation: AnimationItem | null;
+  playing: boolean;
+  timeScale: number;
+  loop: boolean;
+  animationTimeSeconds?: number | null;
+  settings: RenderSettings;
+  cameraAction: CameraAction;
+  cameraPreset: CameraPreset;
+  dollyEnabled: boolean;
+  dollyTime: number;
+  restartSignal: number;
+  bounds: VrmBounds | null;
+  hdrUrl: string;
+  overlayTitle: string;
+  overlaySubtitle: string;
+  onVrmLoaded: (vrm: VRM | null) => void;
+  onModelInfo: (info: VrmModelInfo | null) => void;
+  onBounds: (bounds: VrmBounds | null) => void;
+  onReport: (report: RetargetReport) => void;
+}) {
+  return (
+    <div className={`vrm-stage-wrap${settings.transparentBackground ? ' vrm-stage-wrap--transparent' : ''}`}>
+      <Canvas
+        className="vrm-room-canvas"
+        camera={{ position: [0, 1.5, 3.2], fov: 28, near: 0.01, far: 100 }}
+        dpr={[1, 2]}
+        gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
+        onCreated={({ gl }) => {
+          canvasRef.current = gl.domElement;
+          gl.toneMapping = THREE.ACESFilmicToneMapping;
+          gl.toneMappingExposure = settings.exposure;
+          gl.setClearAlpha(settings.transparentBackground ? 0 : 1);
+        }}
+      >
+        <ViewportScene
+          modelUrl={modelUrl}
+          animation={animation}
+          playing={playing}
+          timeScale={timeScale}
+          loop={loop}
+          animationTimeSeconds={animationTimeSeconds}
+          settings={settings}
+          cameraAction={cameraAction}
+          cameraPreset={cameraPreset}
+          dollyEnabled={dollyEnabled}
+          dollyTime={dollyTime}
+          restartSignal={restartSignal}
+          bounds={bounds}
+          hdrUrl={hdrUrl}
+          onVrmLoaded={onVrmLoaded}
+          onModelInfo={onModelInfo}
+          onBounds={onBounds}
+          onReport={onReport}
+        />
+      </Canvas>
+      <div className="vrm-stage-overlay">
+        <strong>{overlayTitle}</strong>
+        <span>{overlaySubtitle}</span>
+      </div>
+    </div>
+  );
+}

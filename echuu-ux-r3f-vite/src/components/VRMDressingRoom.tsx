@@ -40,6 +40,7 @@ import { DollyCameraRig } from './lab/viewport/DollyCameraRig';
 import { SceneEffects } from './lab/viewport/SceneEffects';
 import { SceneLighting } from './lab/viewport/SceneLighting';
 import { ViewportGrid } from './lab/viewport/ViewportGrid';
+import { ViewportCanvas } from './lab/viewport/ViewportCanvas';
 import { VrmActor } from './lab/viewport/VrmActor';
 import './VRMDressingRoom.css';
 
@@ -1733,47 +1734,29 @@ export default function VRMDressingRoom() {
       )}
 
       viewport={(
-      <div className={`vrm-stage-wrap${settings.transparentBackground ? ' vrm-stage-wrap--transparent' : ''}`}>
-        <Canvas
-          className="vrm-room-canvas"
-          camera={{ position: [0, 1.5, 3.2], fov: 28, near: 0.01, far: 100 }}
-          dpr={[1, 2]}
-          gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
-          onCreated={({ gl }) => {
-            canvasRef.current = gl.domElement;
-            gl.toneMapping = THREE.ACESFilmicToneMapping;
-            gl.toneMappingExposure = settings.exposure;
-            gl.setClearAlpha(settings.transparentBackground ? 0 : 1);
-          }}
-        >
-          <DressingScene
-            modelUrl={activeCharacter?.url ?? DEFAULT_VRM}
-            animation={activeAnimation}
-            playing={playing}
-            timeScale={activeTimelineSpeed}
-            loop={loop}
-            animationTimeSeconds={activeAnimationTimeSeconds}
-            settings={settings}
-            cameraAction={cameraAction}
-            cameraPreset={effectiveCameraPreset}
-            dollyEnabled={effectiveDollyEnabled}
-            dollyTime={dollyTime}
-            restartSignal={animationRevision + (activeAvatarClip ? activeAvatarClip.startFrame + activeAvatarClip.durationFrames : 0)}
-            bounds={bounds}
-            onVrmLoaded={() => undefined}
-            onModelInfo={setModelInfo}
-            onBounds={setBounds}
-            onReport={setReport}
-          />
-        </Canvas>
-        <div className="vrm-stage-overlay">
-          <strong>{activeAnimation?.name ?? 'No animation'}</strong>
-          <span>
-            {effectiveDollyEnabled ? `Dolly frame ${currentFrame.toFixed(1)}` : effectiveCameraPreset === 'free' ? 'Free observe' : `Camera ${effectiveCameraPreset}`}
-            {settings.avatarEffectMode !== 'none' ? ` / FX ${settings.avatarEffectMode}` : ''}
-          </span>
-        </div>
-      </div>
+      <ViewportCanvas
+        canvasRef={canvasRef}
+        modelUrl={activeCharacter?.url ?? DEFAULT_VRM}
+        animation={activeAnimation}
+        playing={playing}
+        timeScale={activeTimelineSpeed}
+        loop={loop}
+        animationTimeSeconds={activeAnimationTimeSeconds}
+        settings={settings}
+        cameraAction={cameraAction}
+        cameraPreset={effectiveCameraPreset}
+        dollyEnabled={effectiveDollyEnabled}
+        dollyTime={dollyTime}
+        restartSignal={animationRevision + (activeAvatarClip ? activeAvatarClip.startFrame + activeAvatarClip.durationFrames : 0)}
+        bounds={bounds}
+        hdrUrl={DEFAULT_HDR}
+        overlayTitle={activeAnimation?.name ?? 'No animation'}
+        overlaySubtitle={`${effectiveDollyEnabled ? `Dolly frame ${currentFrame.toFixed(1)}` : effectiveCameraPreset === 'free' ? 'Free observe' : `Camera ${effectiveCameraPreset}`}${settings.avatarEffectMode !== 'none' ? ` / FX ${settings.avatarEffectMode}` : ''}`}
+        onVrmLoaded={() => undefined}
+        onModelInfo={setModelInfo}
+        onBounds={setBounds}
+        onReport={setReport}
+      />
       )}
 
       inspector={(
