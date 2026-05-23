@@ -15,6 +15,7 @@ import {
   isEchuuAssetDrag,
   readAssetPayload,
   sniffTrackKind,
+  targetTrackKindFor,
 } from './dnd/payloadDrop';
 import {
   autoScrollTimelineOnDrag,
@@ -90,16 +91,18 @@ export function Timeline() {
     const insertIndex = resolveNewTrackInsertIndex(event.clientY, scope);
     const addToSameTrack = event.shiftKey;
     if (addToSameTrack) {
-      const tracks = useTimelineStore.getState().tracks;
-      const kind = payload.kind === 'character' ? 'avatar' : payload.kind === 'camera-preset' ? 'camera' : payload.kind === 'audio' ? 'audio' : null;
-      const target = kind ? tracks.find((track) => track.kind === kind) : undefined;
-      if (target) {
-        if (kind === 'avatar' && payload.kind === 'character') {
-          useTimelineStore.getState().updateTrack(target.id, { characterId: payload.id, label: payload.id });
+      const kind = targetTrackKindFor(payload);
+      if (kind) {
+        const tracks = useTimelineStore.getState().tracks;
+        const target = tracks.find((track) => track.kind === kind);
+        if (target) {
+          if (kind === 'avatar' && payload.kind === 'character') {
+            useTimelineStore.getState().updateTrack(target.id, { characterId: payload.id, label: payload.id });
+            return;
+          }
+          addClipForPayload(payload, target.id, kind, frame, target.characterId);
           return;
         }
-        addClipForPayload(payload, target.id, kind, frame, target.characterId);
-        return;
       }
     }
     createTrackAndClipFromPayload(payload, frame, insertIndex);
