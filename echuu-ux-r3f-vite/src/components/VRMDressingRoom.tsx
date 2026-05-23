@@ -36,9 +36,11 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { remapAnimationToVrm } from '../lib/vrmRetarget';
 import { publicUrl } from '../lib/publicUrl';
 import { LabShell } from './lab/shell/LabShell';
-import { ExportMenu } from './lab/topbar/ExportMenu';
-import { RecordControls } from './lab/topbar/RecordControls';
-import { TransportControls } from './lab/topbar/TransportControls';
+import { ChromeTopbar } from './lab/topbar/ChromeTopbar';
+import { TimelineToolbar } from './lab/topbar/TimelineToolbar';
+import { LibraryRail } from './lab/library/LibraryRail';
+import { InspectorPanel2, type InspectorTabId } from './lab/inspector/InspectorPanel2';
+import { PlayerFrame } from './lab/viewport/PlayerFrame';
 import { DollyCameraRig } from './lab/viewport/DollyCameraRig';
 import { SceneEffects } from './lab/viewport/SceneEffects';
 import { SceneLighting } from './lab/viewport/SceneLighting';
@@ -1062,6 +1064,7 @@ export default function VRMDressingRoom() {
   const [recordingMode, setRecordingMode] = useState<'manual' | 'timeline' | null>(null);
   const [recordingStatus, setRecordingStatus] = useState('Ready');
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>('camera');
+  const [timelineZoom, setTimelineZoom] = useState(1);
   const [timelineTab, setTimelineTab] = useState<TimelineTab>('timeline');
 
   const timelineDuration = getTimelineDuration(timelineClips);
@@ -1632,162 +1635,56 @@ export default function VRMDressingRoom() {
     <LabShell
       className="vrm-room"
       topbar={(
-      <div className="flex w-full items-center gap-4 px-4">
-        <div className="min-w-44">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[var(--lab-text-dim)]">ECHUU LAB</p>
-          <h1 className="text-sm font-semibold text-[var(--lab-text)]">VRM Dressing Room</h1>
-        </div>
-        <div className="flex min-w-0 flex-1 items-center gap-2 truncate text-xs text-[var(--lab-text-mute)]" aria-label="Current editor status">
-          <span className="truncate">{activeCharacter?.name ?? 'No character'}</span>
-          <span>/</span>
-          <span className="truncate">{activeClipLabel}</span>
-          <span>/</span>
-          <span className="shrink-0">F{currentFrame.toFixed(0)} / {timelineDuration}</span>
-        </div>
-        <TransportControls
-          playing={playing}
-          loop={loop}
-          timeScale={timeScale}
-          onPlayToggle={() => setPlaying((value) => !value)}
-          onRestart={() => setAnimationRevision((value) => value + 1)}
-          onLoopToggle={() => setLoop((value) => !value)}
-          onTimeScaleChange={setTimeScale}
+        <ChromeTopbar
+          characterName={activeCharacter?.name ?? 'No character'}
+          clipLabel={activeClipLabel}
+          currentFrame={currentFrame}
+          totalFrames={timelineDuration}
+          onExportQuick={exportTimelineJson}
         />
-        <RecordControls
-          recording={recording}
-          status={recording ? `Recording ${recordingMode}` : recordingStatus}
-          onManualRecord={toggleManualRecording}
-          onTimelineRecord={recordTimeline}
-        />
-        <ExportMenu
-          onExportTimeline={exportTimelineJson}
-          onExportCamera={exportCameraJson}
-          onExportBlender={exportBlenderJson}
-          onExportMigration={exportMigrationJson}
-          onImportTransfer={importTransferJson}
-          onImportTimeline={importTimelineJson}
-          onImportCamera={importCameraJson}
-        />
-      </div>
       )}
 
-      library={(
-      <div className="vrm-asset-rail">
-        <div className="vrm-sidebar-title">
-          <span>Library</span>
-          <small>角色与动作源</small>
-        </div>
-        <div className="vrm-panel-block">
-          <div className="vrm-section-title">
-            <h2>Characters</h2>
-            <span>{characters.length}</span>
-          </div>
-          <label className="vrm-file-button">
-            <input type="file" accept=".vrm,.glb,.gltf" multiple onChange={onModelUpload} />
-            Import characters
-          </label>
-          <select value={activeCharacterId} onChange={(event) => setActiveCharacterId(event.target.value)}>
-            {characters.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-          </select>
-          <div className="vrm-button-row vrm-button-row--sequence">
-            <button onClick={() => stepCharacter(-1)}>Prev</button>
-            <button onClick={() => stepCharacter(1)}>Next</button>
-            <button onClick={() => addAvatarClip()}>Clip</button>
-          </div>
-          <div className="vrm-asset-list">
-            {characters.map((item, index) => (
-              <button
-                key={item.id}
-                className={item.id === activeCharacterId ? 'active' : ''}
-                onClick={() => setActiveCharacterId(item.id)}
-              >
-                <span>{String(index + 1).padStart(2, '0')}</span>
-                <b>{item.name}</b>
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="vrm-panel-block">
-          <div className="vrm-section-title">
-            <h2>Motions</h2>
-            <span>{animations.length}</span>
-          </div>
-          <label className="vrm-file-button">
-            <input type="file" accept=".fbx" multiple onChange={onAnimationUpload} />
-            Import FBX animations
-          </label>
-          <select value={activeAnimationId} onChange={(event) => setActiveAnimationId(event.target.value)}>
-            {animations.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-          </select>
-          <div className="vrm-button-row vrm-button-row--sequence">
-            <button onClick={() => stepAnimation(-1)}>Prev</button>
-            <button onClick={() => stepAnimation(1)}>Next</button>
-            <button onClick={() => moveAnimation(-1)}>Move Up</button>
-          </div>
-          <div className="vrm-sequence-list">
-            {animations.map((item, index) => (
-              <button
-                key={item.id}
-                className={item.id === activeAnimationId ? 'active' : ''}
-                onClick={() => {
-                  setActiveAnimationId(item.id);
-                  setAnimationRevision((value) => value + 1);
-                }}
-              >
-                <span>{String(index + 1).padStart(2, '0')}</span>
-                {item.name}
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-      )}
+      library={<LibraryRail />}
 
       viewport={(
-      <ViewportCanvas
-        canvasRef={canvasRef}
-        modelUrl={activeCharacter?.url ?? DEFAULT_VRM}
-        animation={activeAnimation}
-        playing={playing}
-        timeScale={activeTimelineSpeed}
-        loop={loop}
-        animationTimeSeconds={activeAnimationTimeSeconds}
-        settings={settings}
-        cameraAction={cameraAction}
-        cameraPreset={effectiveCameraPreset}
-        dollyEnabled={effectiveDollyEnabled}
-        dollyTime={dollyTime}
-        restartSignal={animationRevision + (activeAvatarClip ? activeAvatarClip.startFrame + activeAvatarClip.durationFrames : 0)}
-        bounds={bounds}
-        hdrUrl={DEFAULT_HDR}
-        overlayTitle={activeAnimation?.name ?? 'No animation'}
-        overlaySubtitle={`${effectiveDollyEnabled ? `Dolly frame ${currentFrame.toFixed(1)}` : effectiveCameraPreset === 'free' ? 'Free observe' : `Camera ${effectiveCameraPreset}`}${settings.avatarEffectMode !== 'none' ? ` / FX ${settings.avatarEffectMode}` : ''}`}
-        onVrmLoaded={() => undefined}
-        onModelInfo={setModelInfo}
-        onBounds={setBounds}
-        onReport={setReport}
-      />
+        <PlayerFrame
+          currentFrame={currentFrame}
+          totalFrames={timelineDuration}
+          fps={cameraAction.fps}
+          badgeTitle={activeAnimation?.name ?? 'No animation'}
+          badgeSubtitle={`${effectiveDollyEnabled ? `Dolly frame ${currentFrame.toFixed(1)}` : effectiveCameraPreset === 'free' ? 'Free observe' : `Camera ${effectiveCameraPreset}`}${settings.avatarEffectMode !== 'none' ? ` / FX ${settings.avatarEffectMode}` : ''}`}
+        >
+          <ViewportCanvas
+            canvasRef={canvasRef}
+            modelUrl={activeCharacter?.url ?? DEFAULT_VRM}
+            animation={activeAnimation}
+            playing={playing}
+            timeScale={activeTimelineSpeed}
+            loop={loop}
+            animationTimeSeconds={activeAnimationTimeSeconds}
+            settings={settings}
+            cameraAction={cameraAction}
+            cameraPreset={effectiveCameraPreset}
+            dollyEnabled={effectiveDollyEnabled}
+            dollyTime={dollyTime}
+            restartSignal={animationRevision + (activeAvatarClip ? activeAvatarClip.startFrame + activeAvatarClip.durationFrames : 0)}
+            bounds={bounds}
+            hdrUrl={DEFAULT_HDR}
+            overlayTitle=""
+            overlaySubtitle=""
+            onVrmLoaded={() => undefined}
+            onModelInfo={setModelInfo}
+            onBounds={setBounds}
+            onReport={setReport}
+          />
+        </PlayerFrame>
       )}
 
       inspector={(
-      <div className="vrm-inspector">
-        <div className="vrm-tabs" role="tablist" aria-label="Inspector tabs">
-          {inspectorTabs.map((tab) => (
-            <button
-              key={tab.id}
-              className={inspectorTab === tab.id ? 'active' : ''}
-              onClick={() => setInspectorTab(tab.id)}
-              role="tab"
-              aria-selected={inspectorTab === tab.id}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-
-        <div className="vrm-inspector-body">
-          {inspectorTab === 'camera' ? (
+      <InspectorPanel2
+        active={inspectorTab as InspectorTabId}
+        onChange={(next) => setInspectorTab(next as InspectorTab)}
+        camera={(
             <div className="vrm-panel-block">
               <h2>Camera</h2>
               <p className="vrm-panel-note">6 view keeps the avatar centered from current model transform.</p>
@@ -1835,9 +1732,8 @@ export default function VRMDressingRoom() {
                 {[1, 55, 110].map((frame) => <button key={frame} onClick={() => jumpCameraKey(frame)}>F{frame}</button>)}
               </div>
             </div>
-          ) : null}
-
-          {inspectorTab === 'model' ? (
+        )}
+        model={(
             <div className="vrm-panel-block">
               <h2>Model</h2>
               <ControlRow label="Scale" value={settings.modelScale} min={0.45} max={1.8} step={0.01} onChange={(value) => updateSetting('modelScale', value)} />
@@ -1862,9 +1758,8 @@ export default function VRMDressingRoom() {
                 <button className={settings.transparentBackground ? 'active' : ''} onClick={() => updateSetting('transparentBackground', !settings.transparentBackground)}>Alpha BG</button>
               </div>
             </div>
-          ) : null}
-
-          {inspectorTab === 'render' ? (
+        )}
+        render={(
             <div className="vrm-panel-block">
               <h2>Render</h2>
               <ControlRow label="Exposure" value={settings.exposure} min={0.4} max={1.8} step={0.05} onChange={(value) => updateSetting('exposure', value)} />
@@ -1873,9 +1768,8 @@ export default function VRMDressingRoom() {
               <ControlRow label="Key light" value={settings.key} min={0} max={4} step={0.05} onChange={(value) => updateSetting('key', value)} />
               <ControlRow label="Rim light" value={settings.rim} min={0} max={3} step={0.05} onChange={(value) => updateSetting('rim', value)} />
             </div>
-          ) : null}
-
-          {inspectorTab === 'fx' ? (
+        )}
+        fx={(
             <div className="vrm-panel-block">
               <h2>Visual FX</h2>
               <select
@@ -1921,9 +1815,8 @@ export default function VRMDressingRoom() {
                 </button>
               </div>
             </div>
-          ) : null}
-
-          {inspectorTab === 'export' ? (
+        )}
+        exportPanel={(
             <div className="vrm-panel-block">
               <h2>Export / Transfer</h2>
               <div className="vrm-transfer-grid">
@@ -1941,9 +1834,8 @@ export default function VRMDressingRoom() {
               <p className="vrm-room-copy">导出包含模型坐标、镜头曲线、动画队列、HDR/光照和 retarget 结果。视频拍摄会保存当前 canvas 为 WebM。</p>
               <p className="vrm-recording-status">{recordingStatus}</p>
             </div>
-          ) : null}
-
-          {inspectorTab === 'retarget' ? (
+        )}
+        retarget={(
             <div className="vrm-panel-block">
               <h2>Retarget</h2>
               {report ? (
@@ -1956,14 +1848,39 @@ export default function VRMDressingRoom() {
                 </dl>
               ) : <p className="vrm-room-copy">等待 VRM 与 FBX 加载。</p>}
             </div>
-          ) : null}
-        </div>
-      </div>
+        )}
+      />
       )}
 
       timeline={(
       <div className="vrm-bottom-dock">
-        <div className="vrm-bottom-head">
+        <TimelineToolbar
+          playing={playing}
+          loop={loop}
+          timeScale={timeScale}
+          currentFrame={currentFrame}
+          totalFrames={timelineDuration}
+          fps={cameraAction.fps}
+          recording={recording}
+          recordingStatus={recording ? `Recording ${recordingMode}` : recordingStatus}
+          onPlayToggle={() => setPlaying((value) => !value)}
+          onRestart={() => setAnimationRevision((value) => value + 1)}
+          onLoopToggle={() => setLoop((value) => !value)}
+          onTimeScaleChange={setTimeScale}
+          onStepFrame={(delta) => setCurrentFrame((frame) => Math.max(1, Math.min(timelineDuration, frame + delta)))}
+          onManualRecord={toggleManualRecording}
+          onTimelineRecord={recordTimeline}
+          onExportTimeline={exportTimelineJson}
+          onExportCamera={exportCameraJson}
+          onExportBlender={exportBlenderJson}
+          onExportMigration={exportMigrationJson}
+          onImportTransfer={importTransferJson}
+          onImportTimeline={importTimelineJson}
+          onImportCamera={importCameraJson}
+          zoom={timelineZoom}
+          onZoomChange={setTimelineZoom}
+        />
+        <div className="vrm-bottom-head vrm-bottom-head--compact">
           <div className="vrm-tabs vrm-tabs--compact" role="tablist" aria-label="Timeline editors">
             {timelineTabs.map((tab) => (
               <button
@@ -1978,7 +1895,6 @@ export default function VRMDressingRoom() {
             ))}
           </div>
           <div className="vrm-bottom-meta">
-            <span>FPS {cameraAction.fps}</span>
             <span>{timelineClips.length} clips</span>
             <span>{effectiveDollyEnabled ? 'Dolly active' : `View ${effectiveCameraPreset}`}</span>
           </div>
