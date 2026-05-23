@@ -1,0 +1,10 @@
+{
+  "latestVersion": "0.1.0",
+  "minimumVersion": "0.1.0",
+  "downloadUrl": "https://echuu.app/download",
+  "releaseNotes": [
+    "Initial Echuu Lab desktop preview.",
+    "VRM Dressing Room with .echuu project export.",
+    "Timeline, camera, color grading, and blendshape controls."
+  ]
+}

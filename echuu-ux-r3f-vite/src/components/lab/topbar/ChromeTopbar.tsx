@@ -22,6 +22,9 @@ type Props = {
   onOpenProject: (event: ChangeEvent<HTMLInputElement>) => void;
   onPreferences: () => void;
   onAbout: () => void;
+  onPrivacy: () => void;
+  onAgreement: () => void;
+  onDonate: () => void;
   onReplayGuide: () => void;
 };
 
@@ -35,6 +38,9 @@ export function ChromeTopbar({
   onOpenProject,
   onPreferences,
   onAbout,
+  onPrivacy,
+  onAgreement,
+  onDonate,
   onReplayGuide,
 }: Props) {
   const now = new Date();
@@ -79,7 +85,11 @@ export function ChromeTopbar({
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={onPreferences}>{t('menu_preferences')}</DropdownMenuItem>
+            <DropdownMenuItem onClick={onDonate}>Donate / 支持 Echuu</DropdownMenuItem>
             <DropdownMenuItem onClick={onReplayGuide}>4-step quick start</DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={onPrivacy}>Privacy Policy</DropdownMenuItem>
+            <DropdownMenuItem onClick={onAgreement}>User Agreement</DropdownMenuItem>
             <DropdownMenuItem onClick={onAbout}>{t('menu_about')}</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

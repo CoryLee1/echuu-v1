@@ -44,6 +44,7 @@ import { LabShell } from './lab/shell/LabShell';
 import { ChromeTopbar } from './lab/topbar/ChromeTopbar';
 import { LabProductDialogs } from './lab/topbar/LabProductDialogs';
 import { TimelineToolbar } from './lab/topbar/TimelineToolbar';
+import { UpdateReminder } from './lab/topbar/UpdateReminder';
 import { LibraryRail } from './lab/library/LibraryRail';
 import { InspectorPanel2, type InspectorTabId } from './lab/inspector/InspectorPanel2';
 import { useLibraryStore } from './lab/store/useLibraryStore';
@@ -2621,6 +2622,9 @@ export default function VRMDressingRoom() {
   const [splitToolActive, setSplitToolActive] = useState(false);
   const [preferencesDialogOpen, setPreferencesDialogOpen] = useState(false);
   const [aboutDialogOpen, setAboutDialogOpen] = useState(false);
+  const [privacyDialogOpen, setPrivacyDialogOpen] = useState(false);
+  const [agreementDialogOpen, setAgreementDialogOpen] = useState(false);
+  const [donateDialogOpen, setDonateDialogOpen] = useState(false);
   const [isIntroActive, setIsIntroActive] = useState(true);
   const [introFadeOut, setIntroFadeOut] = useState(false);
   const [previewMode, setPreviewMode] = useState<'realtime' | 'remotion'>('realtime');
@@ -4066,14 +4070,21 @@ export default function VRMDressingRoom() {
       <LabProductDialogs
         preferencesOpen={preferencesDialogOpen}
         aboutOpen={aboutDialogOpen}
+        privacyOpen={privacyDialogOpen}
+        agreementOpen={agreementDialogOpen}
+        donateOpen={donateDialogOpen}
         onPreferencesOpenChange={setPreferencesDialogOpen}
         onAboutOpenChange={setAboutDialogOpen}
+        onPrivacyOpenChange={setPrivacyDialogOpen}
+        onAgreementOpenChange={setAgreementDialogOpen}
+        onDonateOpenChange={setDonateDialogOpen}
         onOpenModel={() => setInspectorTab('model')}
         onOpenRender={() => setInspectorTab('render')}
         onOpenFx={() => setInspectorTab('fx')}
         onOpenExport={() => setInspectorTab('export')}
         onReplayGuide={() => startQuickGuide(true)}
       />
+      <UpdateReminder />
 
       <LabShell
         className="vrm-room"
@@ -4088,6 +4099,9 @@ export default function VRMDressingRoom() {
           onOpenProject={importTransferJson}
           onPreferences={() => setPreferencesDialogOpen(true)}
           onAbout={() => setAboutDialogOpen(true)}
+          onPrivacy={() => setPrivacyDialogOpen(true)}
+          onAgreement={() => setAgreementDialogOpen(true)}
+          onDonate={() => setDonateDialogOpen(true)}
           onReplayGuide={() => startQuickGuide(true)}
         />
       )}
