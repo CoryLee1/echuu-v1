@@ -1,30 +1,101 @@
-:root {
-  /* surfaces */
-  --lab-bg:            #0a0e14;
-  --lab-panel:         #11171f;
-  --lab-panel-2:       #161d27;
-  --lab-border:        #1f2a36;
-  --lab-border-strong: #2c3a4a;
+/*
+ * Lab design tokens.
+ *
+ * Aligned with `VRMDressingRoom.css` Liquid Glass Light palette so that the
+ * lab components (LabShell, PlayerFrame, LibraryRail, etc.) read the same
+ * surface / text / accent values as the legacy VRM room CSS variables.
+ *
+ * Day = Liquid Glass Light (default — matches VRMDressingRoom.css)
+ * Night = Aurora dark fallback
+ */
 
-  /* text */
-  --lab-text:          #e7eef5;
-  --lab-text-mute:     #7c8a9b;
-  --lab-text-dim:      #4d5a6b;
+:root,
+[data-lab-theme="day"] {
+  /* surfaces — translucent white over teal aurora */
+  --lab-bg:            #f3f8f7;
+  --lab-panel:         rgba(255, 255, 255, 0.45);
+  --lab-panel-2:       rgba(18, 36, 33, 0.03);
+  --lab-panel-solid:   #ffffff;
+  --lab-border:        rgba(18, 36, 33, 0.08);
+  --lab-border-strong: rgba(18, 36, 33, 0.16);
+  --lab-glass-blur:    32px;
+  --lab-glass-tint:    rgba(255, 255, 255, 0.45);
 
-  /* accents (sourced from existing VRM lab CSS) */
-  --lab-cyan:          #8bffea;
-  --lab-purple:        #3d0bc4;
-  --lab-amber:         #f6c177;
-  --lab-violet:        #b48ead;
-  --lab-red:           #ff6b6b;
+  /* text — slate green on light */
+  --lab-text:          #122421;
+  --lab-text-mute:     #425651;
+  --lab-text-dim:      #7a8e89;
+
+  /* accents — match --vrm-accent / vrm-accent-2 / vrm-danger */
+  --lab-cyan:          #0b4d3e;   /* deep teal — used as "primary" */
+  --lab-cyan-soft:     #248b6c;   /* lighter teal for highlight */
+  --lab-purple:        #6366f1;
+  --lab-amber:         #b8862b;
+  --lab-violet:        #a855f7;
+  --lab-red:           #d94e34;
+
+  /* shadows */
+  --lab-shadow-1:      0 2px 8px rgba(18, 36, 33, 0.06);
+  --lab-shadow-glass:  0 12px 40px rgba(18, 36, 33, 0.06),
+                       inset 1px 1px 0 rgba(255, 255, 255, 0.45);
+  --lab-aurora:        radial-gradient(120% 80% at 0% 0%, rgba(11, 77, 62, 0.06) 0%, transparent 55%),
+                       radial-gradient(80% 60% at 100% 100%, rgba(36, 139, 108, 0.08) 0%, transparent 60%);
 
   /* track */
   --track-h-character: 44px;
   --track-h-camera:    32px;
   --track-h-audio:     32px;
-  --clip-radius:       4px;
+  --clip-radius:       5px;
 
   /* timing */
   --motion-fast:       120ms;
   --motion-base:       200ms;
+}
+
+/* Night fallback — Aurora dark */
+[data-lab-theme="night"] {
+  --lab-bg:            #0a0e14;
+  --lab-panel:         rgba(17, 23, 31, 0.78);
+  --lab-panel-2:       rgba(22, 29, 39, 0.65);
+  --lab-panel-solid:   #11171f;
+  --lab-border:        rgba(255, 255, 255, 0.06);
+  --lab-border-strong: rgba(255, 255, 255, 0.12);
+  --lab-glass-blur:    22px;
+  --lab-glass-tint:    rgba(15, 22, 30, 0.55);
+
+  --lab-text:          #e7eef5;
+  --lab-text-mute:     #7c8a9b;
+  --lab-text-dim:      #4d5a6b;
+
+  --lab-cyan:          #8bffea;
+  --lab-cyan-soft:     #6fd0ba;
+  --lab-purple:        #3d0bc4;
+  --lab-amber:         #f6c177;
+  --lab-violet:        #b48ead;
+  --lab-red:           #ff6b6b;
+
+  --lab-shadow-1:      0 2px 8px rgba(0, 0, 0, 0.4);
+  --lab-shadow-glass:  0 8px 32px rgba(0, 0, 0, 0.45),
+                       inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  --lab-aurora:        radial-gradient(120% 80% at 0% 0%, rgba(139, 255, 234, 0.08) 0%, transparent 50%),
+                       radial-gradient(80% 60% at 100% 100%, rgba(61, 11, 196, 0.18) 0%, transparent 60%);
+}
+
+html,
+body {
+  background: var(--lab-bg);
+  color-scheme: light;
+}
+
+[data-lab-theme="night"] body,
+[data-lab-theme="night"] html {
+  color-scheme: dark;
+}
+
+/* Liquid-glass surface — frosted backdrop + soft border + inner highlight */
+.lab-glass {
+  background: var(--lab-panel);
+  backdrop-filter: blur(var(--lab-glass-blur)) saturate(130%);
+  -webkit-backdrop-filter: blur(var(--lab-glass-blur)) saturate(130%);
+  box-shadow: var(--lab-shadow-glass);
 }

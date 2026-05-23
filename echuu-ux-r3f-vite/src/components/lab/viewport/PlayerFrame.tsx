@@ -35,8 +35,8 @@ export function PlayerFrame({
   overlays,
 }: Props) {
   return (
-    <div className="flex h-full min-h-0 w-full flex-col bg-[#04080c]">
-      <header className="flex shrink-0 items-center justify-between border-b border-[var(--lab-border)] bg-[var(--lab-panel)]/60 px-3 py-1.5">
+    <div className="flex h-full min-h-0 w-full flex-col bg-transparent">
+      <header className="flex shrink-0 items-center justify-between border-b border-[var(--lab-border)] bg-[var(--lab-panel)] px-3 py-1.5">
         <div className="flex items-center gap-2 text-[11px] text-[var(--lab-text-mute)]">
           <span className="font-medium text-[var(--lab-text)]">播放器</span>
         </div>
@@ -78,7 +78,7 @@ export function PlayerFrame({
         </div>
       </div>
 
-      <footer className="flex shrink-0 flex-col gap-1 border-t border-[var(--lab-border)] bg-[var(--lab-panel)]/60 px-3 py-1.5">
+      <footer className="flex shrink-0 flex-col gap-1 border-t border-[var(--lab-border)] bg-[var(--lab-panel)] px-3 py-1.5">
         {onSeek ? (
           <VideoScrubber currentFrame={currentFrame} totalFrames={totalFrames} onChange={onSeek} />
         ) : null}

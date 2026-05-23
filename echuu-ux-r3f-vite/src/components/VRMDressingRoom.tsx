@@ -41,6 +41,7 @@ import { TimelineToolbar } from './lab/topbar/TimelineToolbar';
 import { LibraryRail } from './lab/library/LibraryRail';
 import { InspectorPanel2, type InspectorTabId } from './lab/inspector/InspectorPanel2';
 import { useLibraryStore } from './lab/store/useLibraryStore';
+import { useApplyLabTheme } from './lab/store/useThemeStore';
 import { PlayerFrame } from './lab/viewport/PlayerFrame';
 import { GizmoToolbar } from './lab/viewport/GizmoToolbar';
 import { AudioEngine } from './lab/viewport/AudioEngine';
@@ -1161,12 +1162,25 @@ function NumberField({
   );
 }
 
+function generateLissajousPath() {
+  let path = '';
+  for (let i = 0; i <= 200; i++) {
+    const t = (i / 200) * Math.PI * 2;
+    const x = Math.sin(3 * t + 0.5) * 36 + 50;
+    const y = Math.sin(4 * t) * 36 + 50;
+    if (i === 0) path += `M ${x} ${y}`;
+    else path += ` L ${x} ${y}`;
+  }
+  return path;
+}
+
 export default function VRMDressingRoom() {
   const revokeBag = useRef<string[]>([]);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const recordedChunksRef = useRef<BlobPart[]>([]);
   const timelineRecordingRef = useRef(false);
+  useApplyLabTheme();
   const audios = useLibraryStore((state) => state.audios);
   const [characters, setCharacters] = useState<CharacterItem[]>(defaultCharacters);
   const [activeCharacterId, setActiveCharacterId] = useState(defaultCharacters[0].id);
@@ -1193,6 +1207,8 @@ export default function VRMDressingRoom() {
   const [timelineZoom, setTimelineZoom] = useState(1);
   const [gizmoMode, setGizmoMode] = useState<'translate' | 'rotate' | 'scale' | null>(null);
   const [timelineTab, setTimelineTab] = useState<TimelineTab>('timeline');
+  const [isIntroActive, setIsIntroActive] = useState(true);
+  const [introFadeOut, setIntroFadeOut] = useState(false);
 
   const timelineDuration = getTimelineDuration(timelineClips);
   const activeAvatarClip = findActiveTimelineClip(timelineClips, 'avatar', currentFrame);
@@ -1230,6 +1246,17 @@ export default function VRMDressingRoom() {
     { preset: 'top', label: '俯视 Top' },
     { preset: 'bottom', label: '仰视 Bottom' },
   ];
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setIntroFadeOut(true);
+      const removeTimer = setTimeout(() => {
+        setIsIntroActive(false);
+      }, 800);
+      return () => clearTimeout(removeTimer);
+    }, 3800);
+    return () => clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -1781,8 +1808,51 @@ export default function VRMDressingRoom() {
   };
 
   return (
-    <LabShell
-      className="vrm-room"
+    <>
+      {isIntroActive && (
+        <div className={`vrm-splash-gate ${introFadeOut ? 'fade-out' : ''}`} onPointerDown={(e) => e.stopPropagation()}>
+          <div className="vrm-splash-gate__left" />
+          <div className="vrm-splash-gate__right" />
+          <div className="vrm-splash-content">
+            <div className="vrm-splash-logo-wrap">
+              <div className="vrm-splash-lissajous">
+                <svg viewBox="0 0 100 100" className="vrm-splash-svg">
+                  <path d={generateLissajousPath()} fill="none" stroke="#8bffea" strokeWidth="1.2" className="vrm-splash-path" />
+                </svg>
+              </div>
+              <div className="vrm-splash-star font-puntino">✦</div>
+            </div>
+            
+            <h2 className="vrm-splash-title font-futura">ECHUU // DRESSING_ROOM</h2>
+            <span className="vrm-splash-version font-mondwest">SYSTEM BOOT v2.04 // BONE_MATRIX_ACTIVE</span>
+            
+            <div className="vrm-splash-progress-bar">
+               <div className="vrm-splash-progress-fill" />
+            </div>
+            
+            <div className="vrm-splash-logs font-mondwest">
+              <span className="animate-pulse">LOADING CORE VRM RESOURCES... SUCCESS</span>
+              <span>MAPPING SKELETON WITH MIXAMO RETARGETING... SUCCESS</span>
+              <span>SYNCHRONIZING AUDIO CHANNELS WITH MOSS FREQUENCY... OK</span>
+              <span className="text-[#8bffea] font-semibold">SYSTEM SECURE // CLICK TO ENTER DRESSING STUDIO</span>
+            </div>
+
+            <button
+              type="button"
+              className="vrm-splash-enter-btn font-futura"
+              onClick={() => {
+                setIntroFadeOut(true);
+                setTimeout(() => setIsIntroActive(false), 800);
+              }}
+            >
+              ENTER STUDIO →
+            </button>
+          </div>
+        </div>
+      )}
+
+      <LabShell
+        className="vrm-room"
       topbar={(
         <ChromeTopbar
           characterName={activeCharacter?.name ?? 'No character'}
@@ -2117,5 +2187,6 @@ export default function VRMDressingRoom() {
       </div>
       )}
     />
+    </>
   );
 }

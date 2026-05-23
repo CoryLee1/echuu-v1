@@ -1,4 +1,4 @@
-import { Check, ChevronDown } from 'lucide-react';
+import { Check, ChevronDown, Moon, Sun } from 'lucide-react';
 import { Button } from '../ui/button';
 import {
   DropdownMenu,
@@ -8,6 +8,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '../ui/dropdown-menu';
+import { useThemeStore } from '../store/useThemeStore';
 
 type Props = {
   characterName: string;
@@ -21,6 +22,8 @@ export function ChromeTopbar({ characterName, clipLabel, currentFrame, totalFram
   const now = new Date();
   const mm = (now.getMonth() + 1).toString().padStart(2, '0');
   const dd = now.getDate().toString().padStart(2, '0');
+  const theme = useThemeStore((s) => s.theme);
+  const toggleTheme = useThemeStore((s) => s.toggle);
 
   return (
     <div className="flex h-full w-full items-center gap-4 px-3 text-xs">
@@ -62,6 +65,16 @@ export function ChromeTopbar({ characterName, clipLabel, currentFrame, totalFram
 
       <div className="flex items-center gap-2 text-[10px] text-[var(--lab-text-dim)]">
         <span>{mm}月{dd}日</span>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="h-7 w-7"
+          onClick={toggleTheme}
+          title={theme === 'night' ? '切换到日间 Liquid Glass' : '切换到夜间'}
+          aria-label="Toggle theme"
+        >
+          {theme === 'night' ? <Sun size={14} /> : <Moon size={14} />}
+        </Button>
         <Button variant="default" size="sm" className="h-7 px-3 text-xs" onClick={onExportQuick}>
           导出
         </Button>

@@ -77,17 +77,17 @@ export function LabShell({ topbar, library, viewport, inspector, timeline, class
         gridTemplateRows: `44px minmax(0, 1fr) ${timelineHeight}px`,
       }}
     >
-      <header className="[grid-area:topbar] border-b border-[var(--lab-border)] bg-[var(--lab-panel)]">
+      <header className="lab-glass [grid-area:topbar] border-b border-[var(--lab-border)]">
         {topbar}
       </header>
-      <aside className="[grid-area:library] overflow-hidden border-r border-[var(--lab-border)] bg-[var(--lab-panel)]">
+      <aside className="lab-glass [grid-area:library] overflow-hidden border-r border-[var(--lab-border)]">
         {library}
       </aside>
-      <section className="relative min-h-0 overflow-hidden bg-[var(--lab-bg)] [grid-area:viewport]">{viewport}</section>
-      <aside className="[grid-area:inspector] overflow-hidden border-l border-[var(--lab-border)] bg-[var(--lab-panel)]">
+      <section className="relative min-h-0 overflow-hidden bg-transparent [grid-area:viewport]">{viewport}</section>
+      <aside className="lab-glass [grid-area:inspector] overflow-hidden border-l border-[var(--lab-border)]">
         {inspector}
       </aside>
-      <section className="min-h-0 overflow-hidden border-t border-[var(--lab-border)] bg-[var(--lab-panel-2)] [grid-area:timeline]">
+      <section className="lab-glass min-h-0 overflow-hidden border-t border-[var(--lab-border)] [grid-area:timeline]">
         {timeline}
       </section>
       <button
