@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { useCallback, useEffect, useState } from 'react';
+import { LabGlass } from '../ui/LabGlass';
 import { cn } from '../ui/utils';
 
 type LabShellProps = {
@@ -77,15 +78,15 @@ export function LabShell({ topbar, library, viewport, inspector, timeline, class
         gridTemplateRows: `44px minmax(0, 1fr) 8px ${timelineHeight}px`,
       }}
     >
-      <header data-tour="topbar" className="lab-glass [grid-area:topbar] border-b border-[var(--lab-border)]">
-        {topbar}
+      <header data-tour="topbar" className="[grid-area:topbar] overflow-hidden border-b border-[var(--lab-border)]">
+        <LabGlass variant="panel" className="h-full w-full">{topbar}</LabGlass>
       </header>
-      <aside data-tour="library" className="lab-glass [grid-area:library] overflow-hidden border-r border-[var(--lab-border)]">
-        {library}
+      <aside data-tour="library" className="[grid-area:library] overflow-hidden border-r border-[var(--lab-border)]">
+        <LabGlass variant="panel" className="h-full w-full">{library}</LabGlass>
       </aside>
       <section data-tour="viewport" className="relative min-h-0 overflow-hidden bg-transparent [grid-area:viewport]">{viewport}</section>
-      <aside data-tour="inspector" className="lab-glass [grid-area:inspector] overflow-hidden border-l border-[var(--lab-border)]">
-        {inspector}
+      <aside data-tour="inspector" className="[grid-area:inspector] overflow-hidden border-l border-[var(--lab-border)]">
+        <LabGlass variant="panel" className="h-full w-full">{inspector}</LabGlass>
       </aside>
       <div
         role="separator"
@@ -114,8 +115,8 @@ export function LabShell({ topbar, library, viewport, inspector, timeline, class
       >
         <div className="h-full w-full bg-[var(--lab-border)] opacity-45 transition group-hover:opacity-90" />
       </div>
-      <section data-tour="timeline" className="lab-glass min-h-0 overflow-hidden border-t border-[var(--lab-border)] [grid-area:timeline]">
-        {timeline}
+      <section data-tour="timeline" className="min-h-0 overflow-hidden border-t border-[var(--lab-border)] [grid-area:timeline]">
+        <LabGlass variant="panel" className="h-full w-full">{timeline}</LabGlass>
       </section>
     </main>
   );

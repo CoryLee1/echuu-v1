@@ -1,14 +1,8 @@
 import { type ChangeEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  ArrowRight,
-  ChevronLeft,
-  ChevronRight,
-  Edit3,
-  Mic2,
-  Play,
-  RotateCcw,
-} from 'lucide-react';
+import { ArrowRight, Camera, Mic2, Play, RotateCcw, SendHorizontal, Wifi } from 'lucide-react';
 import LoadingWorld, { LoadingSky } from './components/LoadingWorld';
+import { OnboardingStage } from './components/onboarding/OnboardingStage';
+import { StreamMonitor } from './components/streamroom/StreamMonitor';
 import { PlaygroundSky } from './components/PlaygroundSky';
 import { MockAvatar } from './components/MockAvatar';
 import { ReferenceStrip } from './components/ReferenceStrip';
@@ -26,11 +20,39 @@ import {
 } from './data/playgroundStreams';
 import { LANDING_HERO_FIGMA_1146 } from './data/landingHeroAssets';
 import { stageOrder, stages, type StageId } from './data/uxFlow';
-import { SITE_CHROME_HEADER, SITE_CHROME_STAR_LOGO_SRC } from './data/siteChrome';
+import { SITE_CHROME_HEADER } from './data/siteChrome';
 import { publicUrl } from './lib/publicUrl';
 
 const voices = ['Cory soft JP', 'Angel bright EN', 'Night radio ZH'];
-const tools = ['Persona', 'Live', 'Sound', 'Scene', 'Memory'];
+const streamRoomAsset = (file: string) => publicUrl(`figma/stream-room/${file}`);
+const streamerTools = [
+  { id: 'character', label: 'Character Setting', icon: streamRoomAsset('tool-character.png') },
+  { id: 'live', label: 'Live Setting', icon: streamRoomAsset('tool-tv.png') },
+  { id: 'sound', label: 'Sound Setting', icon: streamRoomAsset('tool-headphones.png') },
+  { id: 'scene', label: 'Scene', icon: streamRoomAsset('tool-scene.png') },
+  { id: 'calendar', label: 'Calendar Memory', icon: streamRoomAsset('tool-calendar.png') },
+  { id: 'webcam', label: 'Webcam Mocap', icon: streamRoomAsset('tool-webcam.png') },
+] as const;
+
+const streamerChatLines = [
+  '彼岸の木：（桌子hp-1）',
+  '永远的时光：再见',
+  '彼岸の木：你试试跳起来呢',
+  '彼岸の木：嗨着玩',
+  '猫尾巴：有点破了',
+  '寻找失踪已久的 JIU：嘿嘿',
+  '彼岸の木：“嘿嘿”',
+  '彼岸の木：他可以斜着',
+  '一只白色狮子：突然发现自己是 bt',
+  '猫尾巴：梅开二度',
+  '一只白色狮子：当洛恩宇正腔圆的骂人时有种兴奋的感觉',
+  '上善若水的袋鼠星官：去玩最 BT 的版本',
+  '上善若水的袋鼠星官：经典玩的时候写着，玩完了觉得好玩',
+  '主播：洛恩 Ron: I wanna avoid being trolled',
+  '猫尾巴：avoid being trolled',
+  '那我再跳会儿舞吧：就喜欢看紫莹玩 🐱',
+  '流星雨·余生：嘿嘿耳朵',
+];
 
 type CreatorStreamPreset = {
   model: string;
@@ -266,6 +288,9 @@ function LandingStage({
             <button type="button" className="hero-nav-button hero-playground-button" onClick={onPlayground}>
               Playground
             </button>
+            <button type="button" className="hero-nav-button hero-brandbook-button" onClick={() => window.open('#brandbook', '_blank')}>
+              Brandbook
+            </button>
           </div>
           {mode === 'about' ? (
             <div className="landing-copy">
@@ -392,6 +417,7 @@ function PlaygroundStage({
                 <button onClick={() => openDashboard('channel')}>CHANNEL</button>
                 <button onClick={() => openDashboard('character')}>CHARACTER</button>
                 <button onClick={() => openDashboard('history')}>HISTORY</button>
+                <button onClick={() => { setProfileOpen(false); window.open('#brandbook', '_blank'); }}>BRANDBOOK</button>
                 <button
                   onClick={() => {
                     onSignOut();
@@ -405,6 +431,7 @@ function PlaygroundStage({
               <>
                 <button onClick={onSignUp}>SIGN UP</button>
                 <button onClick={onRequireLogin}>LOG IN</button>
+                <button onClick={() => { setProfileOpen(false); window.open('#brandbook', '_blank'); }}>BRANDBOOK</button>
               </>
             )}
           </div>
@@ -535,208 +562,152 @@ function PlaygroundStage({
   );
 }
 
-/** 角色假数据（后续替换为 S3 真实缩略图与 VRM） */
-const ONBOARDING_CHARACTERS = [
-  { id: 0, name: 'Cathy', thumb: publicUrl('figma/dashboard-ux/char-thumb-1.png') },
-  { id: 1, name: 'Kira', thumb: publicUrl('figma/dashboard-ux/char-thumb-2.png') },
-  { id: 2, name: 'Hana', thumb: publicUrl('figma/dashboard-ux/char-thumb-1.png') },
-  { id: 3, name: 'Miku', thumb: publicUrl('figma/dashboard-ux/char-thumb-2.png') },
-  { id: 4, name: 'Sora', thumb: publicUrl('figma/dashboard-ux/char-thumb-1.png') },
-  { id: 5, name: 'Yuki', thumb: publicUrl('figma/dashboard-ux/char-thumb-2.png') },
-];
-
-function OnboardingStage({ onDone }: { onDone: () => void }) {
-  const [step, setStep] = useState(0);
-  const [character, setCharacter] = useState(2);
-  const [charName, setCharName] = useState('Cathy');
-  const [voiceId, setVoiceId] = useState('Cute Girl Voice');
-  const [persona, setPersona] = useState('A gentle yet alert catgirl observer, playful on the surface, quietly perceptive of human emotions.');
-  const [background, setBackground] = useState('Born at the edge of data and dreams, she learned language through silent companionship and chose to stay in the stream.');
-  const [topic, setTopic] = useState('virtual cat-parenting');
-  const next = () => (step < 2 ? setStep(step + 1) : onDone());
-  const prev = () => (step > 0 ? setStep(step - 1) : undefined);
-
-  return (
-    <section className="screen onboarding-screen">
-      {/* Step 1: Character Selection */}
-      {step === 0 ? (
-        <div className="ob-step ob-step-character">
-          <header className="ob-header">
-            <div>
-              <h2 className="ob-title">Choose <em>your character</em> or upload your own avatar</h2>
-              <p className="ob-subtitle">How to get your VRM Model? Click here!</p>
-            </div>
-          </header>
-          <div className="ob-name-field">
-            <span className="ob-name-label">Name</span>
-            <span className="ob-name-count">{charName.length}/20</span>
-          </div>
-          <div className="ob-carousel-area">
-            <button className="ob-carousel-arrow ob-carousel-arrow--left" onClick={() => setCharacter((character - 1 + ONBOARDING_CHARACTERS.length) % ONBOARDING_CHARACTERS.length)}>
-              <ChevronLeft size={28} />
-            </button>
-            {/* 中央选中角色 + 两侧灰色剪影 */}
-            <div className="ob-carousel-stage">
-              {[-2, -1, 0, 1, 2].map((offset) => {
-                const idx = (character + offset + ONBOARDING_CHARACTERS.length) % ONBOARDING_CHARACTERS.length;
-                const isCenter = offset === 0;
-                return (
-                  <div key={idx} className={`ob-carousel-item ${isCenter ? 'ob-carousel-item--active' : 'ob-carousel-item--muted'}`} onClick={() => setCharacter(idx)}>
-                    <MockAvatar size="lg" muted={!isCenter} />
-                  </div>
-                );
-              })}
-              {/* 底部椭圆 ring */}
-              <div className="ob-carousel-ring" aria-hidden />
-            </div>
-            <button className="ob-carousel-arrow ob-carousel-arrow--right" onClick={() => setCharacter((character + 1) % ONBOARDING_CHARACTERS.length)}>
-              <ChevronRight size={28} />
-            </button>
-          </div>
-          {/* 右侧缩略图列表 */}
-          <aside className="ob-thumb-grid">
-            {ONBOARDING_CHARACTERS.map((ch) => (
-              <button key={ch.id} className={`ob-thumb-item ${ch.id === character ? 'ob-thumb-item--active' : ''}`} onClick={() => setCharacter(ch.id)}>
-                <img src={ch.thumb} alt={ch.name} />
-              </button>
-            ))}
-          </aside>
-          <div className="ob-actions">
-            <button className="ob-btn ob-btn--upload" onClick={() => {}}>Upload</button>
-            <button className="ob-btn ob-btn--next" onClick={next}>Next</button>
-          </div>
-        </div>
-      ) : null}
-
-      {/* Step 2: Persona Setting */}
-      {step === 1 ? (
-        <div className="ob-step ob-step-persona">
-          <header className="ob-header">
-            <p className="ob-step-hint">Set your streamer's <em>voice and character setting</em></p>
-          </header>
-          {/* 左侧：角色大图（后续换 R3F） */}
-          <div className="ob-persona-avatar">
-            <MockAvatar size="lg" />
-          </div>
-          {/* 右侧：设定面板 */}
-          <div className="ob-persona-panel">
-            <h2 className="ob-persona-name">{charName} <Edit3 size={16} /></h2>
-            <div className="ob-persona-field">
-              <h4>Voice</h4>
-              <div className="ob-voice-preview">
-                <span className="ob-voice-wave">{'|'.repeat(20)}</span>
-                <span className="ob-voice-label">{voiceId}</span>
-              </div>
-            </div>
-            <div className="ob-persona-field">
-              <h4>PERSONA <Edit3 size={14} /></h4>
-              <textarea value={persona} onChange={(e) => setPersona(e.target.value)} rows={3} />
-            </div>
-            <div className="ob-persona-field">
-              <h4>Background <Edit3 size={14} /></h4>
-              <textarea value={background} onChange={(e) => setBackground(e.target.value)} rows={3} />
-            </div>
-          </div>
-          {/* 底部：聊天预览 + Next */}
-          <div className="ob-persona-bottom">
-            <div className="ob-chat-preview">
-              <input type="text" placeholder="Chat with your streamer..." readOnly />
-              <button><Mic2 size={16} /></button>
-            </div>
-            <button className="ob-btn ob-btn--next" onClick={next}>Next</button>
-          </div>
-        </div>
-      ) : null}
-
-      {/* Step 3: Stream Topic */}
-      {step === 2 ? (
-        <div className="ob-step ob-step-topic">
-          {/* 前景白色剪影 + 背景近景角色 */}
-          <div className="ob-topic-scene">
-            <div className="ob-topic-bg-char">
-              <MockAvatar size="lg" />
-            </div>
-            <div className="ob-topic-fg-silhouette">
-              <MockAvatar size="lg" muted />
-            </div>
-          </div>
-          {/* 中间 topic 输入 */}
-          <div className="ob-topic-bar">
-            <span className="ob-topic-label">GO Live ! Your <em>Streaming Topic</em> is</span>
-            <div className="ob-topic-input-wrap">
-              <input
-                type="text"
-                maxLength={20}
-                value={topic}
-                onChange={(e) => setTopic(e.target.value)}
-                className="ob-topic-input"
-              />
-              <button className="ob-topic-send" onClick={onDone}><ArrowRight size={18} /></button>
-            </div>
-          </div>
-        </div>
-      ) : null}
-    </section>
-  );
-}
-
 function LiveStage({ onEnd, preset }: { onEnd: () => void; preset: CreatorStreamPreset | null }) {
-  const [tool, setTool] = useState('Persona');
-  const [topic, setTopic] = useState(() => preset?.topic ?? 'Late night memory repair');
+  const [monitor, setMonitor] = useState<string | null>(null);
+  const [webcam, setWebcam] = useState(false);
+  const [topic, setTopic] = useState(() => preset?.topic ?? 'virtual cat-parenting');
+  const [message, setMessage] = useState('');
   const [started, setStarted] = useState(false);
 
   useEffect(() => {
     if (preset?.topic) setTopic(preset.topic);
   }, [preset]);
 
+  const handleTool = (id: string) => {
+    if (id === 'webcam') {
+      setWebcam((value) => !value);
+      return;
+    }
+    setMonitor((value) => (value === id ? null : id));
+  };
+
   return (
-    <section className="screen live-screen">
-      <aside className="live-tools">
-        {tools.map((item) => <button className={tool === item ? 'active' : ''} key={item} onClick={() => setTool(item)}>{item}</button>)}
+    <section className={`screen live-screen ${monitor ? 'has-monitor' : ''} ${webcam ? 'webcam-on' : ''}`}>
+      <div className="live-atmosphere" aria-hidden="true" />
+      <aside className="live-tools" aria-label="Streamer tools">
+        {streamerTools.map((item) => (
+          <button
+            className={monitor === item.id || (item.id === 'webcam' && webcam) ? 'active' : ''}
+            key={item.id}
+            onClick={() => handleTool(item.id)}
+            type="button"
+          >
+            {item.id === 'character' ? <Wifi className="live-tool-wifi" size={26} /> : null}
+            <img src={item.icon} alt="" />
+            <span>{item.label}</span>
+          </button>
+        ))}
       </aside>
+      {monitor ? <StreamMonitor tool={monitor} onClose={() => setMonitor(null)} /> : null}
       <main className="live-stage">
-        <div className="stream-canvas">
-          <MockAvatar size="lg" label={started ? 'Live' : 'Preview'} />
-          <div className="script-card">
-            <strong>Next 2 lines</strong>
-            <p>1. I remember the color of the window.</p>
-            <p>2. Chat, should we open the old room?</p>
+        <div className="stream-preview-frame">
+          <div className="stream-preview-hud">
+            <span>9 : 16</span>
+            <span className={started ? 'on' : ''}><i /> On Air</span>
+            <button type="button" aria-label="Screenshot"><Camera size={21} /><small>Screenshot</small></button>
           </div>
+          <img className="stream-avatar-art" src={streamRoomAsset('streamer-3d.png')} alt="" />
+          <span className="stream-avatar-halo" aria-hidden="true" />
+          <img className="stream-wing stream-wing-left" src={streamRoomAsset('wing-deco.png')} alt="" aria-hidden="true" />
+          <img className="stream-wing stream-wing-right" src={streamRoomAsset('wing-deco.png')} alt="" aria-hidden="true" />
+          {webcam ? <span className="stream-webcam-badge">● Webcam Mocap</span> : null}
         </div>
-        <div className="player-bar">
-          <button onClick={() => setStarted(!started)}>{started ? 'Pause' : 'Start Live'}</button>
-          <input value={topic} maxLength={20} onChange={(e) => setTopic(e.target.value)} />
-          <button onClick={onEnd}>End</button>
+        <div className="stream-topic-control">
+          <button type="button" onClick={() => setStarted((value) => !value)} aria-label={started ? 'Pause stream' : 'Start stream'}>
+            <Play size={18} fill="currentColor" />
+          </button>
+          <input
+            aria-label="Stream topic"
+            value={topic}
+            maxLength={20}
+            onChange={(event) => setTopic(event.target.value)}
+          />
         </div>
       </main>
-      <aside className="monitor">
-        <h3>{tool}</h3>
-        <p>
-          {tool === 'Persona'
-            ? preset?.persona ?? 'Persona and Background support AI continuation and template selection.'
-            : 'Panel is viewable before live starts; fake data keeps flow complete.'}
-        </p>
-        <button>AI continue</button>
-        <button>Template</button>
+      <aside className="stream-chat-panel" aria-label="Live chat panel">
+        <div className="chat-title-art" aria-hidden="true">
+          <span className="chat-title-wing">✦</span>
+          <strong>CHAT</strong>
+          <b>PANEL</b>
+          <span className="chat-title-halo" />
+        </div>
+        <div className="chat-topic">
+          <span>Streaming Topic :</span>
+          <strong>{topic}</strong>
+        </div>
+        <div className="chat-transcript">
+          {streamerChatLines.map((line) => <p key={line}>{line}</p>)}
+        </div>
+        <div className="chat-gifts" aria-label="Gift shortcuts">
+          {['gift-letter.png', 'gift-rice.png', 'gift-croissant.png', 'gift-bun.png'].map((item) => (
+            <button key={item} type="button"><img src={streamRoomAsset(item)} alt="" /></button>
+          ))}
+        </div>
+        <form
+          className="stream-chat-input"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (message.trim()) setMessage('');
+          }}
+        >
+          <input
+            aria-label="Chat with your streamer"
+            placeholder="Chat with your streamer..."
+            value={message}
+            onChange={(event) => setMessage(event.target.value)}
+          />
+          <button type="submit" aria-label="Send chat message"><SendHorizontal size={22} /></button>
+          <Mic2 size={22} aria-hidden="true" />
+        </form>
+        <div className="stream-tool-state" aria-live="polite">
+          <strong>Live Room</strong>
+          <span>{preset?.persona ?? 'AI script and live controls are ready for the streamer.'}</span>
+        </div>
       </aside>
+      <div className="live-top-controls">
+        <button className="live-toggle" type="button" aria-pressed={started} onClick={() => setStarted((value) => !value)}>
+          <span />
+        </button>
+        <img src={streamRoomAsset('profile-avatar.png')} alt="Cory profile" />
+      </div>
+      <button className="live-end-button" type="button" onClick={onEnd}>End Stream</button>
     </section>
   );
 }
 
 function EndingStage({ onResume, onLeave }: { onResume: () => void; onLeave: () => void }) {
+  // 真实实现 Figma 1147:2485（StreamRoom-StreamEnd-MVP）：天空/角色为图层，
+  // 标题/数据/链接均为真实 DOM 文本与按钮，不再用整张 PNG 垫底。
   return (
-    <section className="screen ending-screen">
-      <img className="ending-bg" src={publicUrl('figma/ending/stream-end-mvp.png')} alt="Stream end MVP" />
-      <div className="ending-result-card" aria-hidden="true">
-        <span>That Hiiiiit!</span>
-        <strong>virtual cat-parenting</strong>
-        <small>23:14 - 23:47</small>
-        <p>You stayed · 28 min<br />Interactions · 4</p>
+    <section className="screen ending-screen" aria-label="Stream ended summary">
+      <div className="ending-sky" aria-hidden />
+      <div className="ending-haze" aria-hidden />
+      <img className="ending-avatar" src={streamRoomAsset('streamer-3d.png')} alt="" aria-hidden />
+
+      <div className="ending-card">
+        <span className="ending-blob ending-blob--a" aria-hidden />
+        <span className="ending-blob ending-blob--b" aria-hidden />
+        <img className="ending-deco ending-deco--wings" src={publicUrl('figma/ending/ending-halo.png')} alt="" aria-hidden />
+        <img className="ending-deco ending-deco--sparkle" src={publicUrl('figma/ending/ending-sparkle.png')} alt="" aria-hidden />
+
+        <div className="ending-headline">
+          <h1 className="ending-title">
+            That <span className="ending-title__hit">Hiiiiit</span>!
+          </h1>
+          <p className="ending-subtitle">virtual cat-parenting</p>
+          <p className="ending-time">23:14&nbsp;–&nbsp;23:47</p>
+        </div>
+
+        <dl className="ending-stats">
+          <div><dt>You stayed</dt><span aria-hidden>·</span><dd>23 min</dd></div>
+          <div><dt>Interactions</dt><span aria-hidden>·</span><dd>4</dd></div>
+        </dl>
       </div>
-      <div className="ending-actions">
-        <button onClick={onResume}><RotateCcw size={16} /> Resume later</button>
-        <button onClick={onLeave}>Leave</button>
-      </div>
+
+      <nav className="ending-actions" aria-label="Stream end actions">
+        <button type="button" className="ending-link" onClick={onResume}>[ Resume later ]</button>
+        <button type="button" className="ending-link" onClick={onLeave}>[ Leave ]</button>
+      </nav>
     </section>
   );
 }
@@ -940,26 +911,34 @@ function App() {
     setShotIndex((value) => (value - 1 + stage.shots.length) % stage.shots.length);
   }, [stage.shots.length]);
   const isFigmaDriven = Boolean(
-    currentShot && stageId !== 'loading' && stageId !== 'landing' && stageId !== 'ending' && stageId !== 'playground' && stageId !== 'live',
+    currentShot && stageId !== 'loading' && stageId !== 'landing' && stageId !== 'ending' && stageId !== 'playground' && stageId !== 'live' && stageId !== 'onboarding',
   );
   const isAudienceLiveView = stageId === 'live' && shotIndex === 0;
   const [globalUserOpen, setGlobalUserOpen] = useState(false);
-  const showPreviewChrome = stageId !== 'loading' && stageId !== 'landing';
+  const showPreviewChrome = stageId !== 'loading' && stageId !== 'landing' && stageId !== 'onboarding';
   /** 同一 R3F HDR（LoadingSky）从 App 启动即常驻，后续页面只切换调色 class，不卸载 Canvas。 */
   const usesSharedSky = true;
   const sharedSkyVariant =
     stageId === 'playground'
       ? 'playground'
-      : stageId === 'live' && shotIndex === 0
+      : stageId === 'live'
         ? 'live'
         : stageId === 'loading'
           ? 'loading'
           : 'landing';
   const isLandingView = stageId === 'landing';
+  const hasVisibleStage =
+    stageId === 'loading' ||
+    (isFigmaDriven && Boolean(currentShot)) ||
+    (!isFigmaDriven && stageId === 'landing') ||
+    (!isFigmaDriven && stageId === 'playground') ||
+    (!isFigmaDriven && stageId === 'onboarding') ||
+    (!isFigmaDriven && stageId === 'live') ||
+    stageId === 'ending';
 
   return (
     <div
-      className={`app ${usesSharedSky ? 'has-shared-sky' : ''} ${isLandingView ? 'is-landing' : ''} ${isFigmaDriven ? 'is-figma-driven' : ''} ${stageId === 'playground' ? 'is-playground' : ''} ${stageId === 'live' && shotIndex === 0 ? 'is-audience-live' : ''}`}
+      className={`app ${usesSharedSky ? 'has-shared-sky' : ''} ${isLandingView ? 'is-landing' : ''} ${isFigmaDriven ? 'is-figma-driven' : ''} ${stageId === 'playground' ? 'is-playground' : ''} ${stageId === 'live' && shotIndex === 0 ? 'is-audience-live' : ''} ${stageId === 'live' && shotIndex !== 0 ? 'is-streamer-live' : ''}`}
     >
       <div className={`shared-sky-backdrop shared-sky-backdrop--${sharedSkyVariant}`} aria-hidden="true">
         <LoadingSky />
@@ -977,12 +956,14 @@ function App() {
                   <button onClick={() => { setGlobalUserOpen(false); goToIndex(2); }}>CHANNEL</button>
                   <button onClick={() => { setGlobalUserOpen(false); goToIndex(2); }}>CHARACTER</button>
                   <button onClick={() => { setGlobalUserOpen(false); goToIndex(2); }}>HISTORY</button>
+                  <button onClick={() => { setGlobalUserOpen(false); window.open('#brandbook', '_blank'); }}>BRANDBOOK</button>
                   <button onClick={() => { setGlobalUserOpen(false); signOut(); }}>SIGN OUT</button>
                 </>
               ) : (
                 <>
                   <button onClick={() => { setGlobalUserOpen(false); goSignUp(); }}>SIGN UP</button>
                   <button onClick={() => { setGlobalUserOpen(false); goLogin(); }}>LOG IN</button>
+                  <button onClick={() => { setGlobalUserOpen(false); window.open('#brandbook', '_blank'); }}>BRANDBOOK</button>
                 </>
               )}
             </div>
@@ -1054,8 +1035,17 @@ function App() {
           ) : null}
           {!isFigmaDriven && stageId === 'live' && shotIndex !== 0 ? <LiveStage onEnd={() => goToIndex(5)} preset={creatorLivePreset} /> : null}
           {stageId === 'ending' ? <EndingStage onResume={() => goToIndex(4)} onLeave={() => goToIndex(1)} /> : null}
+          {!hasVisibleStage ? (
+            <section className="screen stage-fallback-screen">
+              <div className="stage-fallback-card">
+                <p>Stage render fallback activated.</p>
+                <p>Current stage: {String(stageId)}</p>
+                <button type="button" onClick={() => goToIndex(1)}>Back to Landing</button>
+              </div>
+            </section>
+          ) : null}
         </div>
-        {currentShot && !isFigmaDriven && !isAudienceLiveView && !isLandingView ? (
+        {currentShot && !isFigmaDriven && !isAudienceLiveView && !isLandingView && stageId !== 'onboarding' ? (
           <div className={`reference-ghost ${referenceVisible ? 'visible' : ''}`}>
             <img src={currentShot.src} alt={`${stage.title} reference`} />
           </div>

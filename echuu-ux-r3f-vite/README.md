@@ -1,6 +1,6 @@
-# Echuu Lab
+# Echuu Studio
 
-Echuu Lab is a developing commercial VTuber creation tool by Anngel LLC & Echuu.
+Echuu Studio is a developing commercial VTuber creation tool by Anngel LLC & Echuu.
 
 The current product focus is the VRM Dressing Room: a desktop-ready workspace for loading VRM characters, assigning motion clips, editing camera movement, tuning blendshapes and lipsync, grading the final image, and exporting portable `.echuu` project files.
 
@@ -17,7 +17,7 @@ Copyrights belongs to Anngel LLC & Echuu.
 
 ## Commercial Status
 
-Echuu Lab is under active development. Some features are experimental, but the product direction is commercial:
+Echuu Studio is under active development. Some features are experimental, but the product direction is commercial:
 
 - `.echuu` is intended as Echuu's ecosystem project format.
 - Paid tiers and a lifetime buyout entry are being prepared.
@@ -55,7 +55,7 @@ Short version:
 - Local VRM, FBX, audio, LUT, and `.echuu` files normally stay on the user's device.
 - If cloud, payment, feedback, crash reporting, or update services are enabled, only the information needed for that service should be processed.
 - Users are responsible for having the rights to the assets they import, stream, export, or sell.
-- Echuu Lab, the interface, `.echuu` format, brand assets, and software implementation belong to Anngel LLC & Echuu.
+- Echuu Studio, the interface, `.echuu` format, brand assets, and software implementation belong to Anngel LLC & Echuu.
 
 For production release, legal text should be reviewed by counsel before public distribution.
 
@@ -71,7 +71,7 @@ Example:
   "minimumVersion": "0.1.0",
   "downloadUrl": "https://echuu.app/download",
   "releaseNotes": [
-    "Initial Echuu Lab desktop preview."
+    "Initial Echuu Studio desktop preview."
   ]
 }
 ```

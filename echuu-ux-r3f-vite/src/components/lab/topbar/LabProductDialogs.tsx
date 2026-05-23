@@ -11,7 +11,7 @@ import {
   UserCheck,
   Wand2,
 } from 'lucide-react';
-import LiquidGlass from 'react-liquid-glass';
+import { LabGlass } from '../ui/LabGlass';
 import { Button } from '../ui/button';
 import {
   Dialog,
@@ -109,7 +109,7 @@ export function LabProductDialogs({
     <>
       <Dialog open={preferencesOpen} onOpenChange={onPreferencesOpenChange}>
         <DialogContent className="max-w-3xl border-white/20 bg-transparent p-0 text-white shadow-none">
-          <LiquidGlass className="rounded-3xl border border-white/20 bg-black/20 p-6" intensity={0.58}>
+          <LabGlass variant="dialog" className="rounded-3xl border border-white/20 bg-black/20 p-6" intensity={0.58}>
             <DialogHeader className="space-y-1">
               <DialogTitle className="flex items-center gap-2 text-xl font-semibold">
                 <SlidersHorizontal size={18} className="text-[var(--lab-cyan)]" />
@@ -121,7 +121,7 @@ export function LabProductDialogs({
             </DialogHeader>
 
             <div className="mt-5 grid gap-3 md:grid-cols-2">
-              <LiquidGlass className={glassPanelClass} intensity={0.52} blurRadius={22}>
+              <LabGlass variant="sheet" className={glassPanelClass} intensity={0.52} blurRadius={22}>
                 <p className="text-xs font-semibold uppercase tracking-wider text-white/60">创作快捷入口</p>
                 <div className="mt-3 grid gap-2">
                   <Button
@@ -169,9 +169,9 @@ export function LabProductDialogs({
                     导出 / 迁移
                   </Button>
                 </div>
-              </LiquidGlass>
+              </LabGlass>
 
-              <LiquidGlass className={glassPanelClass} intensity={0.52} blurRadius={24}>
+              <LabGlass variant="sheet" className={glassPanelClass} intensity={0.52} blurRadius={24}>
                 <p className="text-xs font-semibold uppercase tracking-wider text-white/60">推荐工作方式</p>
                 <ul className="mt-3 space-y-2 text-sm leading-5 text-white/84">
                   <li>• 先锁定角色与动作，再做口型和表情关键帧，避免反复返工。</li>
@@ -191,32 +191,32 @@ export function LabProductDialogs({
                     重播 4-step 引导
                   </Button>
                 </div>
-              </LiquidGlass>
+              </LabGlass>
             </div>
-          </LiquidGlass>
+          </LabGlass>
         </DialogContent>
       </Dialog>
 
       <Dialog open={aboutOpen} onOpenChange={onAboutOpenChange}>
         <DialogContent className="max-w-2xl border-white/20 bg-transparent p-0 text-white shadow-none">
-          <LiquidGlass className="rounded-3xl border border-white/20 bg-black/20 p-6" intensity={0.56}>
+          <LabGlass variant="dialog" className="rounded-3xl border border-white/20 bg-black/20 p-6" intensity={0.56}>
             <DialogHeader className="space-y-1">
               <DialogTitle className="flex items-center gap-2 text-xl font-semibold">
                 <Sparkles size={18} className="text-[var(--lab-cyan)]" />
-                关于 Echuu Lab
+                关于 Echuu Studio
               </DialogTitle>
               <DialogDescription className="text-white/72">
                 一个面向 VTuber 工作流的实时创作实验室：模型、动作、口型、调色、导出一体化。
               </DialogDescription>
             </DialogHeader>
 
-            <LiquidGlass className="mt-5 rounded-2xl border border-white/20 bg-black/20 p-4" blurRadius={20} intensity={0.52}>
+            <LabGlass variant="sheet" className="mt-5 rounded-2xl border border-white/20 bg-black/20 p-4" blurRadius={20} intensity={0.52}>
               <div className="space-y-2 text-sm leading-6">
                 <p><strong>角色层：</strong>支持 VRM 角色加载、BlendShape 属性控制与关键帧动画。</p>
                 <p><strong>时间线层：</strong>统一管理动作、镜头、音频与口型片段，支持拆分与导出。</p>
                 <p><strong>画面层：</strong>内置曲线调色、LUT、后处理组合，快速做风格化输出。</p>
               </div>
-            </LiquidGlass>
+            </LabGlass>
 
             <p className="mt-4 text-xs text-white/58">
               {rightsText}
@@ -231,26 +231,26 @@ export function LabProductDialogs({
                 打开 LUT 参考
               </Button>
             </div>
-          </LiquidGlass>
+          </LabGlass>
         </DialogContent>
       </Dialog>
 
       <Dialog open={privacyOpen} onOpenChange={onPrivacyOpenChange}>
         <DialogContent className="max-w-3xl border-white/20 bg-transparent p-0 text-white shadow-none">
-          <LiquidGlass className="max-h-[82vh] overflow-y-auto rounded-3xl border border-white/20 bg-black/20 p-6" intensity={0.56}>
+          <LabGlass variant="dialog" className="max-h-[82vh] overflow-y-auto rounded-3xl border border-white/20 bg-black/20 p-6" intensity={0.56}>
             <DialogHeader className="space-y-1">
               <DialogTitle className="flex items-center gap-2 text-xl font-semibold">
                 <LockKeyhole size={18} className="text-[var(--lab-cyan)]" />
                 Privacy Policy
               </DialogTitle>
               <DialogDescription className="text-white/72">
-                适用于 Echuu Lab 预览版、桌面版和 .echuu 项目文件。Last updated: 2026-05-24.
+                适用于 Echuu Studio 预览版、桌面版和 .echuu 项目文件。Last updated: 2026-05-24.
               </DialogDescription>
             </DialogHeader>
             <div className="mt-5 space-y-4 text-sm leading-6 text-white/84">
               <section>
                 <h3 className="font-semibold text-white">1. 我们收集什么</h3>
-                <p>Echuu Lab 默认在本地运行。导入的 VRM、FBX、音频、LUT 和 .echuu 文件主要保留在你的设备或浏览器会话中。若你主动使用云端、支付、反馈或更新服务，我们可能会处理邮箱、付款状态、设备版本和错误日志。</p>
+                <p>Echuu Studio 默认在本地运行。导入的 VRM、FBX、音频、LUT 和 .echuu 文件主要保留在你的设备或浏览器会话中。若你主动使用云端、支付、反馈或更新服务，我们可能会处理邮箱、付款状态、设备版本和错误日志。</p>
               </section>
               <section>
                 <h3 className="font-semibold text-white">2. 我们如何使用数据</h3>
@@ -270,26 +270,26 @@ export function LabProductDialogs({
               </section>
               <p className="text-xs text-white/58">{rightsText}</p>
             </div>
-          </LiquidGlass>
+          </LabGlass>
         </DialogContent>
       </Dialog>
 
       <Dialog open={agreementOpen} onOpenChange={onAgreementOpenChange}>
         <DialogContent className="max-w-3xl border-white/20 bg-transparent p-0 text-white shadow-none">
-          <LiquidGlass className="max-h-[82vh] overflow-y-auto rounded-3xl border border-white/20 bg-black/20 p-6" intensity={0.56}>
+          <LabGlass variant="dialog" className="max-h-[82vh] overflow-y-auto rounded-3xl border border-white/20 bg-black/20 p-6" intensity={0.56}>
             <DialogHeader className="space-y-1">
               <DialogTitle className="flex items-center gap-2 text-xl font-semibold">
                 <UserCheck size={18} className="text-[var(--lab-cyan)]" />
                 User Agreement
               </DialogTitle>
               <DialogDescription className="text-white/72">
-                使用 Echuu Lab 即表示你同意以下条款。Last updated: 2026-05-24.
+                使用 Echuu Studio 即表示你同意以下条款。Last updated: 2026-05-24.
               </DialogDescription>
             </DialogHeader>
             <div className="mt-5 space-y-4 text-sm leading-6 text-white/84">
               <section>
                 <h3 className="font-semibold text-white">1. 项目状态</h3>
-                <p>Echuu Lab 是发展中的商业创作工具。预览版功能可能调整、下线或改名；我们会尽量保持 .echuu 工程格式向后兼容。</p>
+                <p>Echuu Studio 是发展中的商业创作工具。预览版功能可能调整、下线或改名；我们会尽量保持 .echuu 工程格式向后兼容。</p>
               </section>
               <section>
                 <h3 className="font-semibold text-white">2. 用户内容</h3>
@@ -297,7 +297,7 @@ export function LabProductDialogs({
               </section>
               <section>
                 <h3 className="font-semibold text-white">3. Echuu 软件与品牌</h3>
-                <p>Echuu Lab、界面、工程格式、导出契约、品牌资产和软件实现由 Anngel LLC & Echuu 持有或授权。未经许可，不得复制品牌、伪造授权或绕过付费权益。</p>
+                <p>Echuu Studio、界面、工程格式、导出契约、品牌资产和软件实现由 Anngel LLC & Echuu 持有或授权。未经许可，不得复制品牌、伪造授权或绕过付费权益。</p>
               </section>
               <section>
                 <h3 className="font-semibold text-white">4. 付费与买断</h3>
@@ -309,13 +309,13 @@ export function LabProductDialogs({
               </section>
               <p className="text-xs text-white/58">{rightsText}</p>
             </div>
-          </LiquidGlass>
+          </LabGlass>
         </DialogContent>
       </Dialog>
 
       <Dialog open={donateOpen} onOpenChange={onDonateOpenChange}>
         <DialogContent className="max-w-4xl border-white/20 bg-transparent p-0 text-white shadow-none">
-          <LiquidGlass className="rounded-3xl border border-white/20 bg-black/20 p-6" intensity={0.56}>
+          <LabGlass variant="dialog" className="rounded-3xl border border-white/20 bg-black/20 p-6" intensity={0.56}>
             <DialogHeader className="space-y-1">
               <DialogTitle className="flex items-center gap-2 text-xl font-semibold">
                 <HeartHandshake size={18} className="text-[var(--lab-cyan)]" />
@@ -327,7 +327,7 @@ export function LabProductDialogs({
             </DialogHeader>
             <div className="mt-5 grid gap-3 md:grid-cols-4">
               {donationTiers.map((tier) => (
-                <LiquidGlass key={tier.id} className={`${glassPanelClass} flex min-h-[210px] flex-col`} intensity={tier.id === 'lifetime' ? 0.62 : 0.5} blurRadius={22}>
+                <LabGlass variant="sheet" key={tier.id} className={`${glassPanelClass} flex min-h-[210px] flex-col`} intensity={tier.id === 'lifetime' ? 0.62 : 0.5} blurRadius={22}>
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-sm font-semibold text-white">{tier.name}</p>
                     {tier.id === 'lifetime' ? <Crown size={16} className="text-[var(--lab-cyan)]" /> : null}
@@ -341,14 +341,14 @@ export function LabProductDialogs({
                     <ExternalLink size={14} className="mr-1.5" />
                     {tier.id === 'lifetime' ? 'Buy once' : 'Support'}
                   </Button>
-                </LiquidGlass>
+                </LabGlass>
               ))}
             </div>
             <p className="mt-4 text-xs leading-5 text-white/58">
               支付链接通过 Vite 环境变量配置：VITE_ECHUU_DONATE_SPARK_URL / CREATOR_URL / STUDIO_URL / LIFETIME_URL。
               {rightsText}
             </p>
-          </LiquidGlass>
+          </LabGlass>
         </DialogContent>
       </Dialog>
     </>

@@ -54,6 +54,13 @@ describe('useTimelineStore', () => {
     expect(useTimelineStore.getState().currentFrame).toBe(1);
   });
 
+  it('setTimelineZoom clamps preview zoom', () => {
+    useTimelineStore.getState().setTimelineZoom(99);
+    expect(useTimelineStore.getState().timelineZoom).toBe(6);
+    useTimelineStore.getState().setTimelineZoom(0.01);
+    expect(useTimelineStore.getState().timelineZoom).toBe(0.2);
+  });
+
   it('splitClip divides a clip at a frame', () => {
     const id = useTimelineStore.getState().addClip({
       trackKind: 'avatar',
@@ -68,5 +75,42 @@ describe('useTimelineStore', () => {
     expect(nextId).not.toBeNull();
     expect(clips.find((clip) => clip.id === id)?.durationFrames).toBe(10);
     expect(clips.find((clip) => clip.id === nextId)?.startFrame).toBe(20);
+  });
+
+  it('moveTrack shifts a track up and down within bounds', () => {
+    const store = useTimelineStore.getState();
+    const initialIds = store.tracks.map((track) => track.id);
+    expect(initialIds.length).toBeGreaterThanOrEqual(3);
+    const last = initialIds[initialIds.length - 1];
+    store.moveTrack(last, 'up');
+    const afterUp = useTimelineStore.getState().tracks.map((t) => t.id);
+    expect(afterUp[afterUp.length - 1]).not.toBe(last);
+    expect(afterUp[afterUp.length - 2]).toBe(last);
+
+    store.moveTrack(last, 'down');
+    const afterDown = useTimelineStore.getState().tracks.map((t) => t.id);
+    expect(afterDown[afterDown.length - 1]).toBe(last);
+
+    const top = afterDown[0];
+    store.moveTrack(top, 'up');
+    expect(useTimelineStore.getState().tracks[0].id).toBe(top);
+  });
+
+  it('reorderTrack moves a track to an exact insert index', () => {
+    const store = useTimelineStore.getState();
+    const ids = store.tracks.map((track) => track.id);
+    const tail = ids[ids.length - 1];
+    store.reorderTrack(tail, 0);
+    expect(useTimelineStore.getState().tracks[0].id).toBe(tail);
+  });
+
+  it('reorderTrack can append after the last track', () => {
+    const store = useTimelineStore.getState();
+    const ids = store.tracks.map((track) => track.id);
+    const head = ids[0];
+    const count = ids.length;
+    store.reorderTrack(head, count);
+    const next = useTimelineStore.getState().tracks;
+    expect(next[next.length - 1].id).toBe(head);
   });
 });

@@ -1,4 +1,4 @@
-import { useRef, type PointerEvent } from 'react';
+import { useRef, type PointerEvent as ReactPointerEvent } from 'react';
 import {
   ContextMenu,
   ContextMenuContent,
@@ -12,7 +12,10 @@ import { getTimelineDuration } from '../domain/timelineUtils';
 import type { TimelineClip as TimelineClipType } from '../domain/types';
 import { useSelectionStore } from '../store/useSelectionStore';
 import { useTimelineStore } from '../store/useTimelineStore';
+import { resolveTrackIdAtClientY } from './trackReorder';
 import { cn } from '../ui/utils';
+
+const CLIP_TRACK_CHANGE_THRESHOLD_PX = 18;
 
 export function TimelineClip({ clip }: { clip: TimelineClipType }) {
   const clips = useTimelineStore((state) => state.clips);
@@ -24,14 +27,38 @@ export function TimelineClip({ clip }: { clip: TimelineClipType }) {
   const dragRef = useRef<{
     mode: 'move' | 'trim-start' | 'trim-end';
     pointerX: number;
+    pointerY: number;
     startFrame: number;
     durationFrames: number;
     trackWidth: number;
+    trackId: string;
+    lastHoverTrackId: string | null;
   } | null>(null);
 
-  const updateFromPointer = (event: PointerEvent<HTMLElement>) => {
+  const tryMoveClipToTrack = (event: ReactPointerEvent<HTMLElement>) => {
+    const drag = dragRef.current;
+    if (!drag || drag.mode !== 'move') return;
+    if (Math.abs(event.clientY - drag.pointerY) < CLIP_TRACK_CHANGE_THRESHOLD_PX) return;
+
+    const laneScroll = event.currentTarget.closest('[data-timeline-lane-scroll]') as HTMLElement | null;
+    const targetTrackId = resolveTrackIdAtClientY(event.clientY, laneScroll);
+    if (!targetTrackId || targetTrackId === drag.trackId || targetTrackId === drag.lastHoverTrackId) return;
+
+    const tracks = useTimelineStore.getState().tracks;
+    const target = tracks.find((entry) => entry.id === targetTrackId);
+    if (!target || target.locked || target.kind !== clip.trackKind) return;
+
+    drag.lastHoverTrackId = targetTrackId;
+    drag.trackId = targetTrackId;
+    useTimelineStore.getState().updateClip(clip.id, { trackId: targetTrackId });
+  };
+
+  const updateFromPointer = (event: ReactPointerEvent<HTMLElement>) => {
     const drag = dragRef.current;
     if (!drag) return;
+
+    tryMoveClipToTrack(event);
+
     const deltaFrame = xToFrame(event.clientX - drag.pointerX, drag.trackWidth, totalFrames);
     const anchors = getClipEdgeAnchors(useTimelineStore.getState().clips, clip.id);
     const disableSnap = event.metaKey || event.ctrlKey;
@@ -62,16 +89,19 @@ export function TimelineClip({ clip }: { clip: TimelineClipType }) {
     useTimelineStore.getState().updateClip(clip.id, { durationFrames: Math.max(1, snapped - drag.startFrame) });
   };
 
-  const startDrag = (event: PointerEvent<HTMLElement>, mode: 'move' | 'trim-start' | 'trim-end') => {
+  const startDrag = (event: ReactPointerEvent<HTMLElement>, mode: 'move' | 'trim-start' | 'trim-end') => {
     const track = event.currentTarget.closest('[data-timeline-track-body="true"]') as HTMLElement | null;
     if (!track) return;
     event.currentTarget.setPointerCapture(event.pointerId);
     dragRef.current = {
       mode,
       pointerX: event.clientX,
+      pointerY: event.clientY,
       startFrame: clip.startFrame,
       durationFrames: clip.durationFrames,
       trackWidth: track.clientWidth || frameToX(totalFrames, 1000, totalFrames),
+      trackId: clip.trackId,
+      lastHoverTrackId: null,
     };
     useSelectionStore.getState().selectClip(clip.id);
   };
@@ -116,7 +146,7 @@ export function TimelineClip({ clip }: { clip: TimelineClipType }) {
               event.currentTarget.releasePointerCapture(event.pointerId);
             }
           }}
-          title={`${clip.label} (${clip.startFrame}-${clip.startFrame + clip.durationFrames})`}
+          title={`${clip.label} (${clip.startFrame}-${clip.startFrame + clip.durationFrames}) · 上下拖动可换轨`}
         >
           <span
             className="absolute bottom-0 left-0 top-0 w-2 cursor-ew-resize bg-white/10"

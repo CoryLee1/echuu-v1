@@ -1,6 +1,6 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { CameraTrackBinding, type CameraAction } from 'dollycurve';
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import type { CameraPreset, DrivenCameraPreset, RenderSettings, VrmBounds } from '../domain/types';
 
@@ -22,6 +22,46 @@ function getScaledBoundsSize(bounds: VrmBounds | null, settings: RenderSettings)
   ];
 }
 
+/** Orbit / dolly look-at point; honors viewAnchorY relative to model bounds. */
+export function getOrbitLookTarget(bounds: VrmBounds | null, settings: RenderSettings): [number, number, number] {
+  const [cx, cy, cz] = getTransformedModelCenter(bounds, settings);
+  const [, sy] = getScaledBoundsSize(bounds, settings);
+  const viewY = cy + sy * settings.viewAnchorY;
+  return [cx, viewY, cz];
+}
+
+/** Desired camera distance from look target for preset / free orbit modes. */
+export function getOrbitRadius(bounds: VrmBounds | null, settings: RenderSettings): number {
+  const [sx, sy, sz] = getScaledBoundsSize(bounds, settings);
+  return Math.max(sx, sy, sz, 1) * settings.viewDistance;
+}
+
+export function buildOrbitTargets(bounds: VrmBounds | null, settings: RenderSettings) {
+  const [cx, cy, cz] = getTransformedModelCenter(bounds, settings);
+  const [sx, sy, sz] = getScaledBoundsSize(bounds, settings);
+  const radius = Math.max(sx, sy, sz, 1);
+  const viewY = cy + sy * settings.viewAnchorY;
+  const verticalY = cy + sy * settings.viewAnchorY * 0.45;
+  const distance = radius * settings.viewDistance;
+  const diagonal = radius * settings.viewDistance * 0.62;
+  const target: [number, number, number] = [cx, viewY, cz];
+  const verticalTarget: [number, number, number] = [cx, verticalY, cz];
+  return {
+    front: { pos: [cx, viewY, cz - distance] as [number, number, number], target, up: [0, 1, 0] as [number, number, number], fov: 32 },
+    back: { pos: [cx, viewY, cz + distance] as [number, number, number], target, up: [0, 1, 0] as [number, number, number], fov: 32 },
+    left: { pos: [cx - distance, viewY, cz] as [number, number, number], target, up: [0, 1, 0] as [number, number, number], fov: 32 },
+    right: { pos: [cx + distance, viewY, cz] as [number, number, number], target, up: [0, 1, 0] as [number, number, number], fov: 32 },
+    top: { pos: [cx, verticalY + distance, cz] as [number, number, number], target: verticalTarget, up: [0, 0, -1] as [number, number, number], fov: 36 },
+    bottom: { pos: [cx, verticalY - distance, cz] as [number, number, number], target: verticalTarget, up: [0, 0, 1] as [number, number, number], fov: 36 },
+    orbit: {
+      pos: [cx + diagonal, viewY + radius * 0.12, cz - diagonal] as [number, number, number],
+      target,
+      up: [0, 1, 0] as [number, number, number],
+      fov: 34,
+    },
+  } as Record<DrivenCameraPreset, { pos: [number, number, number]; target: [number, number, number]; up: [number, number, number]; fov: number }>;
+}
+
 export function DollyCameraRig({
   action,
   enabled,
@@ -41,27 +81,25 @@ export function DollyCameraRig({
   const bindingRef = useRef<CameraTrackBinding | null>(null);
   const targetPositionRef = useRef(new THREE.Vector3());
   const targetUpRef = useRef(new THREE.Vector3(0, 1, 0));
+  const lookTargetRef = useRef(new THREE.Vector3());
+  const offsetRef = useRef(new THREE.Vector3());
   const worldUpRef = useRef(new THREE.Vector3(0, 1, 0));
-  const orbitTargets = (() => {
-    const [cx, cy, cz] = getTransformedModelCenter(bounds, settings);
-    const [sx, sy, sz] = getScaledBoundsSize(bounds, settings);
-    const radius = Math.max(sx, sy, sz, 1);
-    const viewY = cy + sy * settings.viewAnchorY;
-    const verticalY = cy + sy * settings.viewAnchorY * 0.45;
-    const distance = radius * settings.viewDistance;
-    const diagonal = radius * settings.viewDistance * 0.62;
-    const target: [number, number, number] = [cx, viewY, cz];
-    const verticalTarget: [number, number, number] = [cx, verticalY, cz];
-    return {
-      front: { pos: [cx, viewY, cz - distance], target, up: [0, 1, 0], fov: 32 },
-      back: { pos: [cx, viewY, cz + distance], target, up: [0, 1, 0], fov: 32 },
-      left: { pos: [cx - distance, viewY, cz], target, up: [0, 1, 0], fov: 32 },
-      right: { pos: [cx + distance, viewY, cz], target, up: [0, 1, 0], fov: 32 },
-      top: { pos: [cx, verticalY + distance, cz], target: verticalTarget, up: [0, 0, -1], fov: 36 },
-      bottom: { pos: [cx, verticalY - distance, cz], target: verticalTarget, up: [0, 0, 1], fov: 36 },
-      orbit: { pos: [cx + diagonal, viewY + radius * 0.12, cz - diagonal], target, up: [0, 1, 0], fov: 34 },
-    } as Record<DrivenCameraPreset, { pos: [number, number, number]; target: [number, number, number]; up: [number, number, number]; fov: number }>;
-  })();
+
+  const orbitTargets = useMemo(
+    () => buildOrbitTargets(bounds, settings),
+    [
+      bounds,
+      settings.viewAnchorY,
+      settings.viewDistance,
+      settings.modelX,
+      settings.modelY,
+      settings.modelZ,
+      settings.modelScale,
+      settings.modelRotX,
+      settings.modelRotY,
+      settings.modelRotZ,
+    ],
+  );
 
   useEffect(() => {
     bindingRef.current = new CameraTrackBinding(camera as THREE.PerspectiveCamera, action);
@@ -69,10 +107,18 @@ export function DollyCameraRig({
 
   useFrame(() => {
     const perspective = camera as THREE.PerspectiveCamera;
+    const lookTarget = lookTargetRef.current.set(...getOrbitLookTarget(bounds, settings));
+    const orbitRadius = getOrbitRadius(bounds, settings);
+
     if (enabled) {
       perspective.up.set(0, 1, 0);
       bindingRef.current?.evaluate(timeSeconds);
-      perspective.lookAt(0, 1.25, 0);
+      const offset = offsetRef.current.copy(perspective.position).sub(lookTarget);
+      if (offset.lengthSq() > 1e-6) {
+        offset.setLength(orbitRadius);
+        perspective.position.copy(lookTarget).add(offset);
+      }
+      perspective.lookAt(lookTarget);
       perspective.updateProjectionMatrix();
       return;
     }

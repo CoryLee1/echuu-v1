@@ -1,4 +1,4 @@
-import type { TimelineClip } from './types';
+import type { TimelineClip, TimelineTrack, TimelineTrackKind } from './types';
 
 export function makeTimelineId(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
@@ -24,6 +24,36 @@ export function findActiveClipForTrack(
       )
       .sort((a, b) => b.startFrame - a.startFrame)[0] ?? null
   );
+}
+
+export function resolveTopActiveClip(
+  tracks: TimelineTrack[],
+  clips: TimelineClip[],
+  kind: TimelineTrackKind,
+  frame: number,
+): { track: TimelineTrack; clip: TimelineClip } | null {
+  for (const track of tracks) {
+    if (track.kind !== kind) continue;
+    const clip = findActiveClipForTrack(clips, track.id, frame);
+    if (clip) return { track, clip };
+  }
+  return null;
+}
+
+export function resolveActiveClipsBottomUp(
+  tracks: TimelineTrack[],
+  clips: TimelineClip[],
+  kind: TimelineTrackKind,
+  frame: number,
+): Array<{ track: TimelineTrack; clip: TimelineClip }> {
+  const out: Array<{ track: TimelineTrack; clip: TimelineClip }> = [];
+  for (let i = tracks.length - 1; i >= 0; i -= 1) {
+    const track = tracks[i];
+    if (track.kind !== kind) continue;
+    const clip = findActiveClipForTrack(clips, track.id, frame);
+    if (clip) out.push({ track, clip });
+  }
+  return out;
 }
 
 export function normalizeTimelineClip(clip: TimelineClip): TimelineClip {

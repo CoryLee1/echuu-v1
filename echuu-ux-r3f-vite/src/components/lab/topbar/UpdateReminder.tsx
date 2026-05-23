@@ -60,7 +60,7 @@ export function UpdateReminder() {
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold">
-            Echuu Lab {manifest.latestVersion} 可下载
+            Echuu Studio {manifest.latestVersion} 可下载
           </p>
           <p className="mt-1 text-xs leading-5 text-white/70">
             {isRequired ? '当前版本需要更新后继续使用。' : '发现新版本，建议下载以获得更稳定的 VRM 工作流。'}

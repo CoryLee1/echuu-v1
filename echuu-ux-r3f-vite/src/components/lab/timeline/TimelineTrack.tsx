@@ -8,6 +8,7 @@ import {
 } from './dnd/payloadDrop';
 import { TRACK_REORDER_MIME, TrackHeader } from './TrackHeader';
 import { TimelineClip } from './TimelineClip';
+import { resolveInsertIndexFromTrackRow } from './trackReorder';
 import type { TimelineTrack as TimelineTrackType } from '../domain/types';
 import { getTimelineDuration } from '../domain/timelineUtils';
 import { useTimelineStore } from '../store/useTimelineStore';
@@ -71,27 +72,47 @@ export function TimelineTrack({ track, part = 'row', trackIndex = 0 }: TimelineT
   const handleRowDragOver: React.DragEventHandler<HTMLDivElement> = (event) => {
     if (!event.dataTransfer.types.includes(TRACK_REORDER_MIME)) return;
     event.preventDefault();
+    event.stopPropagation();
     event.dataTransfer.dropEffect = 'move';
     const rect = event.currentTarget.getBoundingClientRect();
-    const edge = event.clientY - rect.top < rect.height / 2 ? 'top' : 'bottom';
+    const insertIndex = resolveInsertIndexFromTrackRow(event.clientY, resolvedIndex, rect);
+    const edge = insertIndex === resolvedIndex ? 'top' : 'bottom';
     if (edge !== reorderEdge) setReorderEdge(edge);
   };
 
   const handleRowDrop: React.DragEventHandler<HTMLDivElement> = (event) => {
     const sourceId = event.dataTransfer.getData(TRACK_REORDER_MIME);
-    if (!sourceId || sourceId === track.id) {
+    if (!sourceId) {
       setReorderEdge(null);
       return;
     }
     event.preventDefault();
-    const target = reorderEdge === 'bottom' ? resolvedIndex + 1 : resolvedIndex;
+    event.stopPropagation();
+    const rect = event.currentTarget.getBoundingClientRect();
+    const insertIndex = resolveInsertIndexFromTrackRow(event.clientY, resolvedIndex, rect);
     setReorderEdge(null);
-    useTimelineStore.getState().reorderTrack(sourceId, target);
+    if (sourceId === track.id) return;
+    useTimelineStore.getState().reorderTrack(sourceId, insertIndex);
   };
 
   if (part === 'header') {
     return (
-      <div className={`${heightClass} shrink-0 border-b border-[var(--lab-border)]`}>
+      <div
+        data-timeline-track-header="true"
+        data-timeline-track-id={track.id}
+        data-timeline-track-index={resolvedIndex}
+        className={`relative ${heightClass} shrink-0 border-b border-[var(--lab-border)]`}
+        onDragOver={handleRowDragOver}
+        onDragLeave={() => setReorderEdge(null)}
+        onDrop={handleRowDrop}
+      >
+        {reorderEdge ? (
+          <div
+            className={`pointer-events-none absolute inset-x-0 z-10 h-0.5 bg-[var(--lab-cyan)] ${
+              reorderEdge === 'top' ? 'top-0' : 'bottom-0'
+            }`}
+          />
+        ) : null}
         <TrackHeader track={track} />
       </div>
     );
@@ -101,6 +122,8 @@ export function TimelineTrack({ track, part = 'row', trackIndex = 0 }: TimelineT
     return (
       <div
         data-timeline-track-body="true"
+        data-timeline-track-id={track.id}
+        data-timeline-track-index={resolvedIndex}
         className={`relative ${heightClass} shrink-0 border-b border-[var(--lab-border)] transition-colors ${
           isDragHover
             ? 'bg-[rgba(56,189,248,0.10)] outline outline-1 outline-[var(--lab-cyan)]'
@@ -156,6 +179,8 @@ export function TimelineTrack({ track, part = 'row', trackIndex = 0 }: TimelineT
       <TrackHeader track={track} />
       <div
         data-timeline-track-body="true"
+        data-timeline-track-id={track.id}
+        data-timeline-track-index={resolvedIndex}
         className={`relative min-w-0 transition-colors ${
           isDragHover
             ? 'bg-[rgba(56,189,248,0.10)] outline outline-1 outline-[var(--lab-cyan)]'

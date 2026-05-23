@@ -109,15 +109,17 @@ export const useTimelineStore = create<TimelineState & TimelineActions>((set, ge
       next.splice(toIndex, 0, moved);
       return { tracks: next };
     }),
-  reorderTrack: (id, toIndex) =>
+  reorderTrack: (id, insertIndex) =>
     set((state) => {
       const fromIndex = state.tracks.findIndex((track) => track.id === id);
       if (fromIndex < 0) return state;
-      const clamped = Math.max(0, Math.min(state.tracks.length - 1, toIndex));
-      if (clamped === fromIndex) return state;
+      const clamped = Math.max(0, Math.min(state.tracks.length, insertIndex));
+      if (clamped === fromIndex || clamped === fromIndex + 1) return state;
       const next = [...state.tracks];
       const [moved] = next.splice(fromIndex, 1);
-      next.splice(clamped, 0, moved);
+      let insertAt = clamped;
+      if (fromIndex < insertAt) insertAt -= 1;
+      next.splice(insertAt, 0, moved);
       return { tracks: next };
     }),
   addClip: (input) => {

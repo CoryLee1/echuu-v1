@@ -56,7 +56,7 @@ export function PlayerFrame({
   };
 
   return (
-    <div className="flex h-full min-h-0 w-full flex-col lab-glass" data-tour="viewport">
+    <div className="flex h-full min-h-0 w-full flex-col" data-tour="viewport">
       <header className="flex shrink-0 items-center justify-between border-b border-[var(--lab-border)] bg-transparent px-3 py-1.5 font-futura">
         <div className="flex items-center gap-2 text-[11px] text-[var(--lab-text-mute)]">
           <span className="font-bold text-[var(--lab-text)]">{getPlayerTitle()}</span>

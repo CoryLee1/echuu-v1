@@ -78,10 +78,11 @@ export function TrackInsertSlot({ insertIndex, part = 'row' }: Props) {
   if (part === 'label') {
     return (
       <div
+        data-track-insert-index={insertIndex}
         onDragOver={handleDragOver}
         onDragLeave={() => setActive(null)}
         onDrop={handleDrop}
-        className={`shrink-0 transition-all ${showBand ? 'h-5 bg-[var(--lab-cyan)]/25' : 'h-2'}`}
+        className={`shrink-0 transition-all ${showBand ? 'h-6 bg-[var(--lab-cyan)]/25' : 'min-h-[12px] h-3'}`}
         aria-hidden={!showBand}
       />
     );
@@ -90,13 +91,14 @@ export function TrackInsertSlot({ insertIndex, part = 'row' }: Props) {
   if (part === 'lane') {
     return (
       <div
+        data-track-insert-index={insertIndex}
         onDragOver={handleDragOver}
         onDragLeave={() => setActive(null)}
         onDrop={handleDrop}
         className={`relative shrink-0 transition-all ${
           showBand
-            ? 'h-5 bg-[var(--lab-cyan)]/30 ring-1 ring-inset ring-[var(--lab-cyan)]'
-            : 'h-2'
+            ? 'h-6 bg-[var(--lab-cyan)]/30 ring-1 ring-inset ring-[var(--lab-cyan)]'
+            : 'min-h-[12px] h-3'
         }`}
       >
         {showBand ? (
@@ -110,13 +112,14 @@ export function TrackInsertSlot({ insertIndex, part = 'row' }: Props) {
 
   return (
     <div
+      data-track-insert-index={insertIndex}
       onDragOver={handleDragOver}
       onDragLeave={() => setActive(null)}
       onDrop={handleDrop}
       className={`relative mx-2 my-0.5 transition-all ${
         showBand
-          ? 'grid h-5 grid-cols-[120px_minmax(0,1fr)] items-center rounded-md bg-[var(--lab-cyan)]/30 ring-1 ring-[var(--lab-cyan)]'
-          : 'h-2'
+          ? 'grid h-6 grid-cols-[120px_minmax(0,1fr)] items-center rounded-md bg-[var(--lab-cyan)]/30 ring-1 ring-[var(--lab-cyan)]'
+          : 'min-h-[12px] h-3'
       }`}
     >
       {showBand ? (

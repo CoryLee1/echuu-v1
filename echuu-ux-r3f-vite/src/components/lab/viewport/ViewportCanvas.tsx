@@ -2,9 +2,10 @@ import { Canvas, useThree } from '@react-three/fiber';
 import { OrbitControls, Stats } from '@react-three/drei';
 import { Select, Selection } from '@react-three/postprocessing';
 import { type CameraAction } from 'dollycurve';
-import { type MutableRefObject, Suspense, useEffect, useState } from 'react';
+import { type MutableRefObject, Suspense, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { DollyCameraRig, getTransformedModelCenter } from './DollyCameraRig';
+import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
+import { DollyCameraRig, getOrbitLookTarget, getOrbitRadius } from './DollyCameraRig';
 import { SceneEffects } from './SceneEffects';
 import { SceneLighting } from './SceneLighting';
 import { ViewportGrid } from './ViewportGrid';
@@ -19,6 +20,48 @@ import type {
   VrmModelInfo,
 } from '../domain/types';
 import type { VRM } from '@pixiv/three-vrm';
+
+function ViewportOrbitControls({
+  bounds,
+  settings,
+}: {
+  bounds: VrmBounds | null;
+  settings: RenderSettings;
+}) {
+  const controlsRef = useRef<OrbitControlsImpl>(null);
+  const { camera } = useThree();
+  const lookTarget = getOrbitLookTarget(bounds, settings);
+  const orbitRadius = getOrbitRadius(bounds, settings);
+
+  useEffect(() => {
+    const controls = controlsRef.current;
+    if (!controls) return;
+    controls.target.set(lookTarget[0], lookTarget[1], lookTarget[2]);
+    const offset = new THREE.Vector3().copy(camera.position).sub(controls.target);
+    if (offset.lengthSq() < 1e-4) {
+      offset.set(0, orbitRadius * 0.15, orbitRadius);
+    } else {
+      offset.setLength(orbitRadius);
+    }
+    camera.position.copy(controls.target).add(offset);
+    controls.update();
+  }, [
+    camera,
+    lookTarget[0],
+    lookTarget[1],
+    lookTarget[2],
+    orbitRadius,
+    bounds,
+    settings.viewAnchorY,
+    settings.viewDistance,
+    settings.modelX,
+    settings.modelY,
+    settings.modelZ,
+    settings.modelScale,
+  ]);
+
+  return <OrbitControls ref={controlsRef} target={lookTarget} enableDamping dampingFactor={0.08} />;
+}
 
 function ViewportScene({
   modelUrl,
@@ -74,7 +117,6 @@ function ViewportScene({
   blendshapeValues?: Record<string, number>;
 }) {
   const { gl } = useThree();
-  const orbitTarget = getTransformedModelCenter(bounds, settings);
 
   useEffect(() => {
     gl.toneMapping = THREE.ACESFilmicToneMapping;
@@ -121,7 +163,9 @@ function ViewportScene({
         </Suspense>
         <SceneEffects settings={settings} lutTexture={lutTexture} curveLutTexture={curveLutTexture} />
       </Selection>
-      {!dollyEnabled ? <OrbitControls target={orbitTarget} enableDamping dampingFactor={0.08} /> : null}
+      {!dollyEnabled && (cameraPreset === 'free' || cameraPreset === 'dollycurve') ? (
+        <ViewportOrbitControls bounds={bounds} settings={settings} />
+      ) : null}
       {settings.showStats ? <Stats /> : null}
     </>
   );

@@ -1,8 +1,9 @@
-import { Fragment, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useMemo, useRef, useState } from 'react';
 import { Playhead } from './Playhead';
 import { TimelineRuler } from './TimelineRuler';
 import { TimelineTrack } from './TimelineTrack';
 import { TrackInsertSlot } from './TrackInsertSlot';
+import { TRACK_REORDER_MIME } from './TrackHeader';
 import { useTimelineShortcuts } from './useTimelineShortcuts';
 import { useKeyframePlayback } from './useKeyframePlayback';
 import { useTimelineScrollSync } from './useTimelineScrollSync';
@@ -14,6 +15,7 @@ import {
   readAssetPayload,
   sniffTrackKind,
 } from './dnd/payloadDrop';
+import { getInsertMarkerOffsetTop, resolveTrackInsertIndex } from './trackReorder';
 import { getTimelineDuration } from '../domain/timelineUtils';
 import { useTimelineStore } from '../store/useTimelineStore';
 import { getTimelineContentWidthPx, TIMELINE_TRACK_LABEL_WIDTH } from './timelineLayout';
@@ -30,7 +32,9 @@ export function Timeline() {
   const clips = useTimelineStore((state) => state.clips);
   const zoom = useTimelineStore((state) => state.timelineZoom);
   const [pendingKind, setPendingKind] = useState<'avatar' | 'camera' | 'audio' | null>(null);
+  const [reorderInsertIndex, setReorderInsertIndex] = useState<number | null>(null);
   const labelsRef = useRef<HTMLDivElement>(null);
+  const labelsContentRef = useRef<HTMLDivElement>(null);
   const lanesRef = useRef<HTMLDivElement>(null);
   const { fromLabels, fromLanes } = useTimelineScrollSync(labelsRef, lanesRef);
   const handleZoomWheel = useTimelineZoomWheel(lanesRef);
@@ -70,6 +74,36 @@ export function Timeline() {
     if (kind && kind !== pendingKind) setPendingKind(kind);
   };
 
+  const handleTrackReorderDragOver = useCallback((event: React.DragEvent<HTMLDivElement>) => {
+    if (!event.dataTransfer.types.includes(TRACK_REORDER_MIME)) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'move';
+    const scope = labelsContentRef.current ?? event.currentTarget;
+    const index = resolveTrackInsertIndex(event.clientY, scope);
+    if (index !== null) setReorderInsertIndex(index);
+  }, []);
+
+  const handleTrackReorderDrop = useCallback((event: React.DragEvent<HTMLDivElement>) => {
+    if (!event.dataTransfer.types.includes(TRACK_REORDER_MIME)) return;
+    const sourceId = event.dataTransfer.getData(TRACK_REORDER_MIME);
+    event.preventDefault();
+    event.stopPropagation();
+    const scope = labelsContentRef.current ?? event.currentTarget;
+    const index = resolveTrackInsertIndex(event.clientY, scope);
+    setReorderInsertIndex(null);
+    if (!sourceId || index === null) return;
+    useTimelineStore.getState().reorderTrack(sourceId, index);
+  }, []);
+
+  const handleTrackReorderDragLeave = useCallback((event: React.DragEvent<HTMLDivElement>) => {
+    const next = event.relatedTarget as Node | null;
+    if (next && event.currentTarget.contains(next)) return;
+    setReorderInsertIndex(null);
+  }, []);
+
+  const reorderMarkerTop =
+    reorderInsertIndex !== null ? getInsertMarkerOffsetTop(reorderInsertIndex, labelsRef.current) : null;
+
   return (
     <div className="flex h-full min-h-0 flex-col bg-[var(--lab-panel-2)]">
       <div
@@ -79,13 +113,24 @@ export function Timeline() {
         <div
           ref={labelsRef}
           onScroll={fromLabels}
-          className="overflow-y-auto overflow-x-hidden border-r border-[var(--lab-border)] bg-[var(--lab-panel)]"
+          onDragOver={handleTrackReorderDragOver}
+          onDragLeave={handleTrackReorderDragLeave}
+          onDrop={handleTrackReorderDrop}
+          className="relative overflow-y-auto overflow-x-hidden border-r border-[var(--lab-border)] bg-[var(--lab-panel)]"
         >
           <div
             className="sticky top-0 z-[1] shrink-0 border-b border-[var(--lab-border)] bg-[var(--lab-panel)]"
             style={{ height: TIMELINE_RULER_HEIGHT_PX }}
             aria-hidden
           />
+          <div ref={labelsContentRef} className="relative">
+          {reorderMarkerTop !== null ? (
+            <div
+              className="pointer-events-none absolute left-0 right-0 z-20 h-0.5 bg-[var(--lab-cyan)] shadow-[0_0_6px_var(--lab-cyan)]"
+              style={{ top: reorderMarkerTop }}
+              aria-hidden
+            />
+          ) : null}
           <TrackInsertSlot insertIndex={0} part="label" />
           {tracks.map((track, index) => (
             <Fragment key={track.id}>
@@ -94,6 +139,7 @@ export function Timeline() {
             </Fragment>
           ))}
           <div className="h-10 shrink-0" aria-hidden />
+          </div>
         </div>
 
         <div
@@ -102,8 +148,11 @@ export function Timeline() {
           data-playhead-scope
           onScroll={fromLanes}
           onWheel={handleZoomWheel}
+          onDragOver={handleTrackReorderDragOver}
+          onDragLeave={handleTrackReorderDragLeave}
+          onDrop={handleTrackReorderDrop}
           className="relative min-h-0 overflow-auto"
-          title="滚轮缩放时间线 · Shift+滚轮横向滚动"
+          title="滚轮缩放时间线 · Shift+滚轮横向滚动 · 拖轨名上下调层级 · 拖片段上下换轨"
         >
           <div
             data-timeline-lane-content

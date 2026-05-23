@@ -12,14 +12,14 @@ describe('InspectorRouter', () => {
 
   it('renders scene panel when nothing is selected', () => {
     render(<InspectorRouter />);
-    expect(screen.getByText('Scene')).toBeInTheDocument();
+    expect(screen.getByText('灯光')).toBeInTheDocument();
   });
 
   it('renders actor panel for actor selection', () => {
     useSelectionStore.getState().selectActor('avatar-cory');
     render(<InspectorRouter />);
     expect(screen.getByText('Actor')).toBeInTheDocument();
-    expect(screen.getByText('Track: avatar-cory')).toBeInTheDocument();
+    expect(screen.getByText('avatar-cory')).toBeInTheDocument();
   });
 
   it('renders clip panel for clip selection', () => {
