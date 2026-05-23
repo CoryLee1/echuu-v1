@@ -10,7 +10,10 @@
     "preview": "vite preview --host 127.0.0.1",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:ui": "vitest --ui"
+    "test:ui": "vitest --ui",
+    "tauri": "tauri",
+    "tauri:dev": "tauri dev",
+    "tauri:build": "tauri build"
   },
   "dependencies": {
     "@pixiv/three-vrm": "^3.4.0",
@@ -31,6 +34,8 @@
     "@react-three/drei": "^9.122.0",
     "@react-three/fiber": "^8.18.0",
     "@react-three/postprocessing": "^2.19.1",
+    "@remotion/player": "^4.0.465",
+    "@tauri-apps/api": "^2.11.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "dollycurve": "^0.1.0",
@@ -38,12 +43,14 @@
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "react-player": "^2.16.1",
+    "remotion": "^4.0.465",
     "tailwind-merge": "^3.6.0",
     "three": "^0.159.0",
     "zustand": "^4.4.7"
   },
   "devDependencies": {
     "@babel/core": "^7.29.0",
+    "@tauri-apps/cli": "^2.11.2",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.2",
     "@testing-library/user-event": "^14.6.1",

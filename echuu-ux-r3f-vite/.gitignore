@@ -4,6 +4,11 @@ node_modules/
 # Build
 dist/
 
+# Tauri
+src-tauri/target/
+src-tauri/gen/schemas/
+src-tauri/WixTools/
+
 # Env
 .env
 .env.*

@@ -2,14 +2,31 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'node:path';
 
+// `npm run tauri dev` sets TAURI_ENV_PLATFORM. When inside Tauri we want a
+// strict port and no auto-open; otherwise dev is just a normal vite app.
+const isTauri = !!process.env.TAURI_ENV_PLATFORM;
+
 export default defineConfig({
   plugins: [react()],
+  // Vite picks the next free port; tauri.conf.json points to 5174.
+  // strictPort=false lets normal `npm run dev` survive when 5174 is taken,
+  // but inside Tauri we lock it so the dev URL matches.
+  clearScreen: false,
   server: {
+    host: '127.0.0.1',
     port: 5174,
+    strictPort: isTauri,
   },
+  envPrefix: ['VITE_', 'TAURI_'],
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
     },
+  },
+  build: {
+    // tauri uses the matched window size, but smaller assets render faster
+    target: 'esnext',
+    minify: 'esbuild',
+    sourcemap: false,
   },
 });
