@@ -40,7 +40,9 @@ import { ChromeTopbar } from './lab/topbar/ChromeTopbar';
 import { TimelineToolbar } from './lab/topbar/TimelineToolbar';
 import { LibraryRail } from './lab/library/LibraryRail';
 import { InspectorPanel2, type InspectorTabId } from './lab/inspector/InspectorPanel2';
+import { useLibraryStore } from './lab/store/useLibraryStore';
 import { PlayerFrame } from './lab/viewport/PlayerFrame';
+import { AudioEngine } from './lab/viewport/AudioEngine';
 import { DollyCameraRig } from './lab/viewport/DollyCameraRig';
 import { SceneEffects } from './lab/viewport/SceneEffects';
 import { SceneLighting } from './lab/viewport/SceneLighting';
@@ -61,7 +63,14 @@ type CharacterItem = {
   url: string;
 };
 
-type TimelineTrack = 'avatar' | 'camera';
+type AudioItem = {
+  id: string;
+  name: string;
+  url: string;
+  durationSeconds?: number;
+};
+
+type TimelineTrack = 'avatar' | 'camera' | 'audio';
 
 type TimelineClip = {
   id: string;
@@ -72,12 +81,14 @@ type TimelineClip = {
   enabled: boolean;
   sourceCharacterId?: string;
   sourceAnimationId?: string;
+  sourceAudioId?: string;
   cameraPreset?: CameraPreset;
   cameraMode?: 'preset' | 'dollycurve';
   offsetFrame?: number;
   speed?: number;
   blendIn?: number;
   blendOut?: number;
+  volume?: number;
 };
 
 type RenderSettings = {
@@ -839,12 +850,14 @@ function TimelineComposer({
   durationFrames,
   characters,
   animations,
+  audios,
   onSelectClip,
   onUpdateClip,
   onDeleteClip,
   onDuplicateClip,
   onAddAvatarClip,
   onAddCameraClip,
+  onAddAudioClip,
   onFrameChange,
   onExport,
   onImport,
@@ -855,12 +868,14 @@ function TimelineComposer({
   durationFrames: number;
   characters: CharacterItem[];
   animations: AnimationItem[];
+  audios: AudioItem[];
   onSelectClip: (id: string) => void;
   onUpdateClip: (id: string, patch: Partial<TimelineClip>) => void;
   onDeleteClip: (id: string) => void;
   onDuplicateClip: (id: string) => void;
   onAddAvatarClip: () => void;
   onAddCameraClip: () => void;
+  onAddAudioClip: () => void;
   onFrameChange: (frame: number) => void;
   onExport: () => void;
   onImport: (event: ChangeEvent<HTMLInputElement>) => void;
@@ -868,6 +883,7 @@ function TimelineComposer({
   const selectedClip = clips.find((clip) => clip.id === selectedClipId) ?? null;
   const avatarClips = clips.filter((clip) => clip.track === 'avatar');
   const cameraClips = clips.filter((clip) => clip.track === 'camera');
+  const audioClips = clips.filter((clip) => clip.track === 'audio');
   const framePercent = `${(currentFrame / durationFrames) * 100}%`;
   const renderTrack = (trackClips: TimelineClip[]) => (
     <div className="vrm-edit-track">
@@ -900,6 +916,7 @@ function TimelineComposer({
       <div className="vrm-composer-toolbar">
         <button onClick={onAddAvatarClip}>+ Motion Clip</button>
         <button onClick={onAddCameraClip}>+ Camera Clip</button>
+        <button onClick={onAddAudioClip}>+ Audio Clip</button>
         <button onClick={onExport}>Export Cut</button>
         <label className="vrm-mini-file">
           <input type="file" accept=".json,application/json" onChange={onImport} />
@@ -915,11 +932,13 @@ function TimelineComposer({
         {renderTrack(avatarClips)}
         <div className="vrm-track-label">Camera</div>
         {renderTrack(cameraClips)}
+        <div className="vrm-track-label">Audio</div>
+        {renderTrack(audioClips)}
       </div>
       {selectedClip ? (
         <div className="vrm-clip-inspector">
           <div className="vrm-editor-head">
-            <span>{selectedClip.track === 'avatar' ? 'Motion Clip' : 'Camera Clip'}</span>
+            <span>{selectedClip.track === 'avatar' ? 'Motion Clip' : selectedClip.track === 'audio' ? 'Audio Clip' : 'Camera Clip'}</span>
             <span>{selectedClip.label}</span>
           </div>
           <div className="vrm-clip-grid">
@@ -947,6 +966,20 @@ function TimelineComposer({
                     {animations.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
                   </select>
                 </label>
+              </>
+            ) : selectedClip.track === 'audio' ? (
+              <>
+                <label>
+                  Audio
+                  <select
+                    value={selectedClip.sourceAudioId ?? audios[0]?.id ?? ''}
+                    onChange={(event) => onUpdateClip(selectedClip.id, { sourceAudioId: event.target.value })}
+                  >
+                    {audios.length === 0 ? <option value="">(no audio in library)</option> : null}
+                    {audios.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                  </select>
+                </label>
+                <NumberField label="Volume" value={selectedClip.volume ?? 1} step={0.05} onChange={(value) => onUpdateClip(selectedClip.id, { volume: Math.max(0, Math.min(1, value)) })} />
               </>
             ) : (
               <label>
@@ -1042,6 +1075,7 @@ export default function VRMDressingRoom() {
   const recorderRef = useRef<MediaRecorder | null>(null);
   const recordedChunksRef = useRef<BlobPart[]>([]);
   const timelineRecordingRef = useRef(false);
+  const audios = useLibraryStore((state) => state.audios);
   const [characters, setCharacters] = useState<CharacterItem[]>(defaultCharacters);
   const [activeCharacterId, setActiveCharacterId] = useState(defaultCharacters[0].id);
   const [animations, setAnimations] = useState<AnimationItem[]>(defaultAnimations);
@@ -1299,6 +1333,28 @@ export default function VRMDressingRoom() {
       durationFrames: 60,
       blendIn: 8,
       blendOut: 8,
+      enabled: true,
+    });
+    setTimelineClips((current) => [...current, clip]);
+    setSelectedTimelineClipId(clip.id);
+  };
+
+  const addAudioClip = () => {
+    const firstAudio = audios[0];
+    const fps = cameraAction.fps || 30;
+    const durationFrames = firstAudio?.durationSeconds
+      ? Math.max(1, Math.round(firstAudio.durationSeconds * fps))
+      : 90;
+    const clip: TimelineClip = normalizeTimelineClip({
+      id: makeTimelineId('audio'),
+      track: 'audio',
+      label: firstAudio?.name.replace(/\.[^.]+$/, '') ?? 'Audio clip',
+      sourceAudioId: firstAudio?.id,
+      startFrame: Math.round(currentFrame),
+      durationFrames,
+      offsetFrame: 0,
+      speed: 1,
+      volume: 1,
       enabled: true,
     });
     setTimelineClips((current) => [...current, clip]);
@@ -1647,6 +1703,28 @@ export default function VRMDressingRoom() {
       library={<LibraryRail />}
 
       viewport={(
+        <>
+        <AudioEngine
+          playing={playing}
+          currentFrame={currentFrame}
+          fps={cameraAction.fps}
+          clips={timelineClips
+            .filter((clip) => clip.track === 'audio' && clip.enabled)
+            .map((clip) => {
+              const audio = audios.find((item) => item.id === clip.sourceAudioId);
+              if (!audio) return null;
+              return {
+                id: clip.id,
+                url: audio.url,
+                startFrame: clip.startFrame,
+                durationFrames: clip.durationFrames,
+                offsetFrame: clip.offsetFrame,
+                enabled: clip.enabled,
+                volume: clip.volume,
+              };
+            })
+            .filter(Boolean) as Parameters<typeof AudioEngine>[0]['clips']}
+        />
         <PlayerFrame
           currentFrame={currentFrame}
           totalFrames={timelineDuration}
@@ -1678,6 +1756,7 @@ export default function VRMDressingRoom() {
             onReport={setReport}
           />
         </PlayerFrame>
+        </>
       )}
 
       inspector={(
@@ -1914,6 +1993,8 @@ export default function VRMDressingRoom() {
               onDuplicateClip={duplicateTimelineClip}
               onAddAvatarClip={addAvatarClip}
               onAddCameraClip={addCameraClip}
+              onAddAudioClip={addAudioClip}
+              audios={audios}
               onFrameChange={(frame) => {
                 setCurrentFrame(frame);
                 setPlaying(false);

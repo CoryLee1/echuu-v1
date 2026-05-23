@@ -10,6 +10,13 @@ export type CharacterItem = {
   url: string;
 };
 
+export type AudioItem = {
+  id: string;
+  name: string;
+  url: string;
+  durationSeconds?: number;
+};
+
 export type AvatarEffectMode = 'none' | 'outline' | 'poster' | 'bitmap' | 'ascii' | 'sprint';
 
 export type CameraPreset = 'free' | 'orbit' | 'front' | 'back' | 'left' | 'right' | 'top' | 'bottom' | 'dollycurve';
@@ -17,7 +24,7 @@ export type DrivenCameraPreset = Exclude<CameraPreset, 'free' | 'dollycurve'>;
 export type InspectorTab = 'camera' | 'model' | 'render' | 'fx' | 'export' | 'retarget';
 export type TimelineTab = 'timeline' | 'curves';
 
-export type TimelineTrackKind = 'avatar' | 'camera';
+export type TimelineTrackKind = 'avatar' | 'camera' | 'audio';
 
 export type TimelineClip = {
   id: string;
@@ -29,12 +36,14 @@ export type TimelineClip = {
   enabled: boolean;
   sourceCharacterId?: string;
   sourceAnimationId?: string;
+  sourceAudioId?: string;
   cameraPreset?: CameraPreset;
   cameraMode?: 'preset' | 'dollycurve';
   offsetFrame?: number;
   speed?: number;
   blendIn?: number;
   blendOut?: number;
+  volume?: number;
 };
 
 export type TimelineTrack = {

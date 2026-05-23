@@ -1,8 +1,8 @@
-import { Camera, Film, Image, UserRound, X } from 'lucide-react';
+import { Camera, Film, Image, Music, UserRound, X } from 'lucide-react';
 import type { DragEvent } from 'react';
 import { cn } from '../ui/utils';
 
-export type AssetTileKind = 'character' | 'motion' | 'camera-preset' | 'hdr';
+export type AssetTileKind = 'character' | 'motion' | 'camera-preset' | 'hdr' | 'audio';
 
 export type AssetTileProps = {
   id: string;
@@ -22,6 +22,7 @@ const iconMap = {
   motion: Film,
   'camera-preset': Camera,
   hdr: Image,
+  audio: Music,
 };
 
 export function AssetTile({

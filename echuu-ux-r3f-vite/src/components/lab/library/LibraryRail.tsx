@@ -1,16 +1,18 @@
 import { useState, type ReactNode } from 'react';
-import { Camera, Image as ImageIcon, Music, User } from 'lucide-react';
+import { Camera, Film, Image as ImageIcon, Music, User } from 'lucide-react';
 import { cn } from '../ui/utils';
+import { AudioLibrary } from './AudioLibrary';
 import { CameraLibrary } from './CameraLibrary';
 import { CharacterLibrary } from './CharacterLibrary';
 import { HdrLibrary } from './HdrLibrary';
 import { MotionLibrary } from './MotionLibrary';
 
-type RailKey = 'character' | 'motion' | 'camera' | 'hdr';
+type RailKey = 'character' | 'motion' | 'audio' | 'camera' | 'hdr';
 
 const rail: { key: RailKey; label: string; icon: ReactNode; subtitle: string }[] = [
   { key: 'character', label: '角色', icon: <User size={20} />, subtitle: 'VRM / GLB' },
-  { key: 'motion', label: '动作', icon: <Music size={20} />, subtitle: 'FBX motion' },
+  { key: 'motion', label: '动作', icon: <Film size={20} />, subtitle: 'FBX motion' },
+  { key: 'audio', label: '音频', icon: <Music size={20} />, subtitle: 'MP3 / WAV' },
   { key: 'camera', label: '镜头', icon: <Camera size={20} />, subtitle: '6 view + dolly' },
   { key: 'hdr', label: '环境', icon: <ImageIcon size={20} />, subtitle: 'HDR / IBL' },
 ];
@@ -62,6 +64,7 @@ export function LibraryRail() {
         <div className="flex-1 overflow-y-auto bg-[var(--lab-panel)] p-3">
           {active === 'character' ? <CharacterLibrary /> : null}
           {active === 'motion' ? <MotionLibrary /> : null}
+          {active === 'audio' ? <AudioLibrary /> : null}
           {active === 'camera' ? <CameraLibrary /> : null}
           {active === 'hdr' ? <HdrLibrary /> : null}
         </div>

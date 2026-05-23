@@ -97,7 +97,9 @@ export function TimelineClip({ clip }: { clip: TimelineClipType }) {
             'absolute top-1 h-8 min-w-8 cursor-grab overflow-hidden rounded-clip border px-2 text-left text-xs font-medium shadow-sm',
             clip.trackKind === 'camera'
               ? 'border-[rgba(180,142,173,0.55)] bg-[rgba(180,142,173,0.28)] text-[var(--lab-text)]'
-              : 'border-[rgba(139,255,234,0.55)] bg-[rgba(139,255,234,0.18)] text-[var(--lab-text)]',
+              : clip.trackKind === 'audio'
+                ? 'border-[rgba(246,193,119,0.55)] bg-[rgba(246,193,119,0.22)] text-[var(--lab-text)]'
+                : 'border-[rgba(139,255,234,0.55)] bg-[rgba(139,255,234,0.18)] text-[var(--lab-text)]',
             !clip.enabled && 'opacity-45',
             selected && 'ring-2 ring-[var(--lab-cyan)]',
           )}

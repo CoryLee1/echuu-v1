@@ -5,6 +5,7 @@ import type { TimelineClip, TimelineTrack } from '../domain/types';
 const initialTracks: TimelineTrack[] = [
   { id: 'avatar-cory', kind: 'avatar', label: 'cory', characterId: 'cory' },
   { id: 'camera-main', kind: 'camera', label: 'camera' },
+  { id: 'audio-main', kind: 'audio', label: 'audio' },
 ];
 
 type TimelineState = {
@@ -20,6 +21,7 @@ type TimelineState = {
 type TimelineActions = {
   addAvatarTrack: (input: { characterId: string; label?: string }) => string;
   addCameraTrack: (input?: { label?: string }) => string;
+  addAudioTrack: (input?: { label?: string }) => string;
   removeTrack: (id: string) => void;
   updateTrack: (id: string, patch: Partial<TimelineTrack>) => void;
   addClip: (input: Omit<TimelineClip, 'id'>) => string;
@@ -53,6 +55,11 @@ export const useTimelineStore = create<TimelineState & TimelineActions>((set, ge
   addCameraTrack: ({ label } = {}) => {
     const id = makeTimelineId('camera');
     set((state) => ({ tracks: [...state.tracks, { id, kind: 'camera', label: label ?? 'camera' }] }));
+    return id;
+  },
+  addAudioTrack: ({ label } = {}) => {
+    const id = makeTimelineId('audio');
+    set((state) => ({ tracks: [...state.tracks, { id, kind: 'audio', label: label ?? 'audio' }] }));
     return id;
   },
   removeTrack: (id) =>
