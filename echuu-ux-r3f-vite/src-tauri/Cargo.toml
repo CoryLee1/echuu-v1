@@ -1,7 +1,7 @@
 [package]
-name = "echuu-lab"
+name = "echuu-studio"
 version = "0.1.0"
-description = "Echuu VRM dressing room lab"
+description = "Echuu Studio — VRM dressing room"
 authors = ["Anngel LLC & Echuu"]
 license = "MIT"
 repository = ""
@@ -9,10 +9,6 @@ edition = "2021"
 rust-version = "1.77.2"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
-
-[lib]
-name = "app_lib"
-crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
 tauri-build = { version = "2.6.2", features = [] }
@@ -22,4 +18,14 @@ serde_json = "1.0"
 serde = { version = "1.0", features = ["derive"] }
 log = "0.4"
 tauri = { version = "2.11.2", features = [] }
-tauri-plugin-log = "2"
+
+# Tuned to avoid LLVM OOM / paging-file exhaustion on Windows:
+# - opt-level="s" keeps IR smaller than default release
+# - codegen-units=512 splits rustc work into many small jobs
+# - lto=false skips the memory-heavy link-time merge
+# - strip disabled here; Tauri bundles can strip the final exe
+[profile.release]
+opt-level = "s"
+codegen-units = 512
+lto = false
+incremental = false

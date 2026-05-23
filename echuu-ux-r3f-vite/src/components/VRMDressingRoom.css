@@ -1081,7 +1081,7 @@
   grid-area: tracks;
   display: grid;
   grid-template-columns: 56px minmax(0, 1fr);
-  grid-auto-rows: 28px;
+  grid-auto-rows: minmax(12px, auto);
   align-content: start;
   gap: 4px;
   min-height: 0;
@@ -1093,6 +1093,36 @@
   background:
     repeating-linear-gradient(90deg, rgba(18, 36, 33, 0.03) 0 1px, transparent 1px 36px),
     rgba(255, 255, 255, 0.4);
+}
+
+.vrm-edit-track--drop,
+.vrm-track-label--drop,
+.vrm-timeline-board--drop .vrm-edit-track--new {
+  outline: 1px dashed rgba(11, 77, 62, 0.45);
+  outline-offset: -2px;
+  background:
+    repeating-linear-gradient(90deg, rgba(11, 77, 62, 0.08) 0 1px, transparent 1px 18px),
+    rgba(56, 189, 248, 0.08);
+}
+
+.vrm-edit-track--new {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed rgba(18, 36, 33, 0.18);
+  background: rgba(255, 255, 255, 0.35);
+}
+
+.vrm-edit-track__hint {
+  pointer-events: none;
+  color: var(--vrm-muted);
+  font-family: 'Futura PT Book', sans-serif;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.vrm-track-label--new {
+  color: var(--vrm-accent-2);
 }
 
 .vrm-edit-track {
@@ -1109,6 +1139,14 @@
   cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Ctext x='1' y='18' font-size='18'%3E%E2%9C%82%3C/text%3E%3C/svg%3E") 6 18, crosshair;
 }
 
+.vrm-composer--scissor .vrm-timeline-board:not(.vrm-timeline-board--drop) .vrm-edit-clip {
+  pointer-events: none;
+}
+
+.vrm-timeline-board--drop .vrm-edit-clip {
+  pointer-events: none;
+}
+
 .vrm-edit-track--scissor {
   outline: 1px dashed rgba(11, 77, 62, 0.35);
   outline-offset: -2px;
@@ -1118,13 +1156,143 @@
 }
 
 .vrm-track-label {
+  position: relative;
   display: flex;
   align-items: center;
+  gap: 4px;
   height: 28px;
+  min-width: 0;
   color: var(--vrm-muted);
   font-family: 'Futura PT Book', sans-serif;
   font-size: 10px;
   font-weight: 700;
+}
+
+.vrm-track-label__grip {
+  display: flex;
+  height: 24px;
+  width: 14px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  color: var(--vrm-muted);
+  cursor: grab;
+}
+
+.vrm-track-label__grip:hover {
+  background: rgba(11, 77, 62, 0.08);
+  color: var(--vrm-accent-2);
+}
+
+.vrm-track-label__grip:active {
+  cursor: grabbing;
+}
+
+.vrm-track-label__meta {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  line-height: 1.1;
+}
+
+.vrm-track-label__name {
+  color: var(--vrm-text);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.vrm-track-label__kind {
+  color: var(--vrm-accent-2);
+  font-family: 'PP NeueBit', monospace;
+  font-size: 9px;
+  letter-spacing: 0.08em;
+}
+
+.vrm-track-label__nudge {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+
+.vrm-track-label__nudge button {
+  display: flex;
+  height: 12px;
+  width: 14px;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  color: var(--vrm-muted);
+  padding: 0;
+  cursor: pointer;
+}
+
+.vrm-track-label__nudge button:hover:not(:disabled) {
+  color: var(--vrm-accent-2);
+}
+
+.vrm-track-label__nudge button:disabled {
+  opacity: 0.25;
+  cursor: default;
+}
+
+.vrm-track-insert {
+  position: relative;
+  height: 6px;
+  min-height: 6px;
+  transition: height 120ms ease, background-color 120ms ease;
+}
+
+.vrm-track-insert--label {
+  grid-column: 1;
+}
+
+.vrm-track-insert--lane {
+  grid-column: 2;
+}
+
+.vrm-track-insert.is-active,
+.vrm-track-insert:hover {
+  background: rgba(56, 189, 248, 0.12);
+}
+
+.vrm-track-insert.is-active::after,
+.vrm-track-insert:hover::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  top: 50%;
+  height: 2px;
+  transform: translateY(-50%);
+  background: var(--vrm-accent-2);
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.45);
+}
+
+.vrm-track-reorder-edge {
+  position: absolute;
+  inset-inline: 0;
+  height: 2px;
+  background: var(--vrm-accent-2);
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.45);
+  pointer-events: none;
+  z-index: 4;
+}
+
+.vrm-track-reorder-edge--top {
+  top: 0;
+}
+
+.vrm-track-reorder-edge--bottom {
+  bottom: 0;
+}
+
+.vrm-composer--row-reorder,
+.vrm-composer--row-reorder .vrm-track-label__grip {
+  cursor: grabbing;
 }
 
 .vrm-edit-track .vrm-edit-clip,
@@ -1231,15 +1399,65 @@
 }
 
 .vrm-playhead {
+  --vrm-playhead-ruler-top: 6px;
+  --vrm-playhead-ruler-height: 28px;
+  --vrm-playhead-handle-height: 15px;
   position: absolute;
-  top: 6px;
-  bottom: 6px;
-  width: 2px;
-  margin-left: 64px;
-  background: var(--vrm-accent);
-  box-shadow: 0 0 10px rgba(11, 77, 62, 0.4);
+  top: 0;
+  bottom: 0;
+  width: 0;
+  transform: translateX(-50%);
   pointer-events: none;
+  z-index: 30;
+  touch-action: none;
+}
+
+.vrm-playhead-hit {
+  position: absolute;
+  top: var(--vrm-playhead-ruler-top);
+  left: 50%;
+  width: 20px;
+  height: var(--vrm-playhead-ruler-height);
+  transform: translateX(-50%);
+  pointer-events: auto;
+  cursor: ew-resize;
   z-index: 3;
+  touch-action: none;
+}
+
+.vrm-playhead-handle {
+  position: absolute;
+  top: var(--vrm-playhead-ruler-top);
+  left: 50%;
+  width: 12px;
+  height: var(--vrm-playhead-handle-height);
+  transform: translateX(-50%);
+  background: #ffffff;
+  clip-path: polygon(6% 0%, 94% 0%, 94% 70%, 50% 100%, 6% 70%);
+  filter:
+    drop-shadow(0 0 0 1px rgba(0, 0, 0, 0.28))
+    drop-shadow(0 2px 5px rgba(0, 0, 0, 0.28));
+  pointer-events: none;
+  z-index: 2;
+}
+
+.vrm-playhead-line {
+  position: absolute;
+  top: calc(var(--vrm-playhead-ruler-top) + var(--vrm-playhead-handle-height) - 1px);
+  bottom: var(--vrm-playhead-ruler-top);
+  left: 50%;
+  width: 1px;
+  transform: translateX(-50%);
+  background: #ffffff;
+  box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.22);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.vrm-playhead-hit:active + .vrm-playhead-handle {
+  filter:
+    drop-shadow(0 0 0 1px rgba(0, 0, 0, 0.35))
+    drop-shadow(0 3px 8px rgba(0, 0, 0, 0.35));
 }
 
 .vrm-clip-inspector {
@@ -1637,58 +1855,47 @@
   }
 }
 
-/* Interactive timeline ruler & playhead enhancements */
+/* Timeline ruler — Jianying/CapCut-style dark strip */
 .vrm-timeline-ruler {
   position: relative;
   height: 28px;
-  border-bottom: 1px solid var(--vrm-border-strong);
-  background: rgba(18, 36, 33, 0.015);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  background: linear-gradient(180deg, rgba(22, 28, 34, 0.96) 0%, rgba(16, 20, 26, 0.98) 100%);
   cursor: ew-resize;
   user-select: none;
-  border-radius: 6px;
-  overflow: hidden;
+  border-radius: 6px 6px 0 0;
+  overflow: visible;
+  z-index: 1;
 }
 
 .vrm-ruler-tick {
   position: absolute;
   bottom: 0;
   width: 1px;
-  background: var(--vrm-border-strong);
+  background: rgba(255, 255, 255, 0.18);
 }
 
 .vrm-ruler-tick--second {
-  height: 8px;
-  background: var(--vrm-muted);
+  height: 10px;
+  background: rgba(255, 255, 255, 0.42);
 }
 
 .vrm-ruler-tick--sub {
-  height: 4px;
-  opacity: 0.55;
+  height: 5px;
+  opacity: 0.85;
 }
 
 .vrm-ruler-tick-label {
   position: absolute;
-  bottom: 10px;
-  font-family: 'PP NeueBit', monospace;
-  font-size: 9px;
-  font-weight: 700;
-  color: var(--vrm-muted);
+  top: 5px;
+  font-family: 'Futura PT Book', 'Segoe UI', system-ui, sans-serif;
+  font-size: 10px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  color: rgba(255, 255, 255, 0.52);
   transform: translateX(-50%);
   white-space: nowrap;
   pointer-events: none;
-}
-
-.vrm-playhead-handle {
-  position: absolute;
-  top: -4px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 10px;
-  height: 12px;
-  background: var(--vrm-accent);
-  clip-path: polygon(0% 0%, 100% 0%, 100% 60%, 50% 100%, 0% 60%);
-  box-shadow: 0 1px 3px rgba(18, 36, 33, 0.35);
-  pointer-events: all;
-  cursor: ew-resize;
 }
 

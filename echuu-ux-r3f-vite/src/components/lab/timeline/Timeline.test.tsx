@@ -8,10 +8,12 @@ describe('Timeline', () => {
     useTimelineStore.getState().reset();
   });
 
-  it('renders default tracks', () => {
+  it('renders default tracks and seed clips', () => {
     render(<Timeline />);
-    expect(screen.getByText('cory')).toBeInTheDocument();
-    expect(screen.getAllByText('camera').length).toBeGreaterThan(0);
+    expect(screen.getByTitle('avatar · cory')).toBeInTheDocument();
+    expect(screen.getByTitle('camera · camera')).toBeInTheDocument();
+    expect(screen.getByText('Running cycle')).toBeInTheDocument();
+    expect(screen.getByText('Dolly reveal')).toBeInTheDocument();
   });
 
   it('renders clips from the timeline store', () => {

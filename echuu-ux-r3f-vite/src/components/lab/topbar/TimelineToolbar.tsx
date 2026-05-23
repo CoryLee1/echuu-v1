@@ -13,6 +13,7 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import { Button } from '../ui/button';
+import { AutoKeyframeToggle } from './AutoKeyframeToggle';
 import { ExportMenu } from './ExportMenu';
 
 type Props = {
@@ -119,6 +120,7 @@ export function TimelineToolbar(props: Props) {
         >
           时间线录制
         </Button>
+        <AutoKeyframeToggle />
         <span className="mx-1 h-5 w-px bg-[var(--lab-border)]" aria-hidden />
         <Button
           variant="ghost"
@@ -193,7 +195,7 @@ export function TimelineToolbar(props: Props) {
             variant="ghost"
             size="icon"
             className="h-6 w-6"
-            onClick={() => props.onZoomChange(Math.max(0.25, props.zoom - 0.25))}
+            onClick={() => props.onZoomChange(Math.max(0.2, props.zoom - 0.25))}
             aria-label="Zoom out"
           >
             <ZoomOut size={12} />
@@ -205,7 +207,7 @@ export function TimelineToolbar(props: Props) {
             variant="ghost"
             size="icon"
             className="h-6 w-6"
-            onClick={() => props.onZoomChange(Math.min(4, props.zoom + 0.25))}
+            onClick={() => props.onZoomChange(Math.min(6, props.zoom + 0.25))}
             aria-label="Zoom in"
           >
             <ZoomIn size={12} />

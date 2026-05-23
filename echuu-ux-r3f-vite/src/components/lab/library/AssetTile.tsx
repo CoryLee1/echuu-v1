@@ -1,5 +1,6 @@
 import { Camera, Film, Image, Music, UserRound, X } from 'lucide-react';
 import type { DragEvent } from 'react';
+import { writeAssetPayload, type AssetPayload } from '../timeline/dnd/payloadDrop';
 import { cn } from '../ui/utils';
 
 export type AssetTileKind = 'character' | 'motion' | 'camera-preset' | 'hdr' | 'audio';
@@ -48,7 +49,15 @@ export function AssetTile({
       data-asset-id={id}
       data-asset-kind={kind}
       draggable={draggable}
-      onDragStart={onDragStart}
+      onDragStart={(event) => {
+        if (kind === 'hdr') {
+          event.dataTransfer.setData('text/plain', id);
+          event.dataTransfer.effectAllowed = 'copy';
+        } else {
+          writeAssetPayload(event.dataTransfer, { kind, id } as AssetPayload);
+        }
+        onDragStart?.(event);
+      }}
       onDragEnd={onDragEnd}
       onClick={onSelect}
       onKeyDown={(event) => {

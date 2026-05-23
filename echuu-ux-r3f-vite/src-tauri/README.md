@@ -1,4 +1,4 @@
-# Echuu Lab — Tauri Desktop Shell
+# Echuu Studio — Tauri Desktop Shell
 
 Wraps the Vite app (`echuu-ux-r3f-vite`) as a native desktop application for
 Windows and macOS via [Tauri 2.x](https://v2.tauri.app/).
@@ -27,9 +27,9 @@ configured devUrl — kill the other process or edit `tauri.conf.json`.
 
 After `npm run tauri:build`:
 
-- **Windows** — `src-tauri/target/release/bundle/msi/Echuu Lab_0.1.0_x64_en-US.msi`
-  and `bundle/nsis/Echuu Lab_0.1.0_x64-setup.exe`.
-- **macOS** — `src-tauri/target/release/bundle/dmg/Echuu Lab_0.1.0_aarch64.dmg`
+- **Windows** — `src-tauri/target/release/bundle/msi/Echuu Studio_0.1.0_x64_en-US.msi`
+  and `bundle/nsis/Echuu Studio_0.1.0_x64-setup.exe`.
+- **macOS** — `src-tauri/target/release/bundle/dmg/Echuu Studio_0.1.0_aarch64.dmg`
   (or `x86_64` on Intel) plus a raw `.app` in `bundle/macos/`.
 
 ## Cross-compiling
@@ -41,6 +41,6 @@ build on each platform (or use GitHub Actions with both runners).
 
 - Icons in `icons/` are the scaffold defaults from `tauri init`. Swap them for
   the brand assets when ready; `tauri.conf.json` references both PNG and ICNS/ICO.
-- `identifier`: `com.echuu.lab` — change before publishing if the org name changes.
+- `identifier`: `com.echuu.studio` — change before publishing if the org name changes.
 - `csp: null` allows the existing R3F/postprocessing pipeline to run unchanged.
   Tighten before production.

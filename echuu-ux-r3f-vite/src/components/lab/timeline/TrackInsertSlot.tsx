@@ -1,0 +1,138 @@
+import { useState } from 'react';
+import {
+  createTrackAndClipFromPayload,
+  isEchuuAssetDrag,
+  readAssetPayload,
+  sniffTrackKind,
+} from './dnd/payloadDrop';
+import { TRACK_REORDER_MIME } from './TrackHeader';
+import { dropEventToFrame } from './dnd/frameMath';
+import { getTimelineDuration } from '../domain/timelineUtils';
+import { useTimelineStore } from '../store/useTimelineStore';
+
+type Props = {
+  insertIndex: number;
+  part?: 'row' | 'label' | 'lane';
+};
+
+const LABELS = {
+  avatar: '↓ 新建 Avatar 轨道',
+  camera: '↓ 新建 Camera 轨道',
+  audio: '↓ 新建 Audio 轨道',
+} as const;
+
+type ActiveMode = { kind: 'avatar' | 'camera' | 'audio' } | { kind: 'reorder' } | null;
+
+export function TrackInsertSlot({ insertIndex, part = 'row' }: Props) {
+  const [active, setActive] = useState<ActiveMode>(null);
+  const clips = useTimelineStore((state) => state.clips);
+  const totalFrames = getTimelineDuration(clips, 120);
+
+  const resolveLaneRect = (event: React.DragEvent<HTMLElement>) => {
+    const laneContent = (event.currentTarget.closest('[data-timeline-lane-scroll]') as HTMLElement | null)
+      ?.querySelector('[data-timeline-lane-content]') as HTMLElement | null;
+    return laneContent?.getBoundingClientRect() ?? event.currentTarget.getBoundingClientRect();
+  };
+
+  const handleDragOver = (event: React.DragEvent<HTMLDivElement>) => {
+    const types = event.dataTransfer.types;
+    if (types.includes(TRACK_REORDER_MIME)) {
+      event.preventDefault();
+      event.stopPropagation();
+      event.dataTransfer.dropEffect = 'move';
+      if (active?.kind !== 'reorder') setActive({ kind: 'reorder' });
+      return;
+    }
+    if (isEchuuAssetDrag(types)) {
+      event.preventDefault();
+      event.stopPropagation();
+      event.dataTransfer.dropEffect = 'copy';
+      const kind = sniffTrackKind(types);
+      if (kind && active?.kind !== kind) setActive({ kind });
+    }
+  };
+
+  const handleDrop = (event: React.DragEvent<HTMLDivElement>) => {
+    const types = event.dataTransfer.types;
+    if (types.includes(TRACK_REORDER_MIME)) {
+      const sourceId = event.dataTransfer.getData(TRACK_REORDER_MIME);
+      setActive(null);
+      if (!sourceId) return;
+      event.preventDefault();
+      event.stopPropagation();
+      useTimelineStore.getState().reorderTrack(sourceId, insertIndex);
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    setActive(null);
+    const payload = readAssetPayload(event.dataTransfer);
+    if (!payload) return;
+    const frame = Math.max(1, dropEventToFrame(event.clientX, resolveLaneRect(event), totalFrames));
+    createTrackAndClipFromPayload(payload, frame, insertIndex);
+  };
+
+  const showBand = active !== null;
+  const label = active?.kind === 'reorder' ? '↓ 移动到此处' : active ? LABELS[active.kind] : '';
+
+  if (part === 'label') {
+    return (
+      <div
+        onDragOver={handleDragOver}
+        onDragLeave={() => setActive(null)}
+        onDrop={handleDrop}
+        className={`shrink-0 transition-all ${showBand ? 'h-5 bg-[var(--lab-cyan)]/25' : 'h-2'}`}
+        aria-hidden={!showBand}
+      />
+    );
+  }
+
+  if (part === 'lane') {
+    return (
+      <div
+        onDragOver={handleDragOver}
+        onDragLeave={() => setActive(null)}
+        onDrop={handleDrop}
+        className={`relative shrink-0 transition-all ${
+          showBand
+            ? 'h-5 bg-[var(--lab-cyan)]/30 ring-1 ring-inset ring-[var(--lab-cyan)]'
+            : 'h-2'
+        }`}
+      >
+        {showBand ? (
+          <div className="px-2 text-[10px] font-medium leading-5 text-white">{label}</div>
+        ) : (
+          <div className="pointer-events-none absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-[var(--lab-border)]/30" aria-hidden />
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      onDragOver={handleDragOver}
+      onDragLeave={() => setActive(null)}
+      onDrop={handleDrop}
+      className={`relative mx-2 my-0.5 transition-all ${
+        showBand
+          ? 'grid h-5 grid-cols-[120px_minmax(0,1fr)] items-center rounded-md bg-[var(--lab-cyan)]/30 ring-1 ring-[var(--lab-cyan)]'
+          : 'h-2'
+      }`}
+    >
+      {showBand ? (
+        <>
+          <div className="pl-2 text-[9px] font-semibold uppercase tracking-wider text-white" aria-hidden>
+            ↓
+          </div>
+          <div className="px-2 text-[10px] font-medium text-white">{label}</div>
+        </>
+      ) : null}
+      <div
+        className={`pointer-events-none absolute left-0 right-0 top-1/2 h-px -translate-y-1/2 ${
+          showBand ? 'opacity-0' : 'bg-[var(--lab-border)]/30'
+        }`}
+        aria-hidden
+      />
+    </div>
+  );
+}

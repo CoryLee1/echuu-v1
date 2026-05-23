@@ -1,0 +1,158 @@
+import type { TimelineClip as LabClip, TimelineTrack as LabTrack, TimelineTrackKind } from '../domain/types';
+
+/** VRM dressing-room clip shape (includes blendshape). */
+export type VrmTimelineClip = {
+  id: string;
+  track: 'avatar' | 'camera' | 'audio' | 'blendshape';
+  trackRowId?: string;
+  label: string;
+  startFrame: number;
+  durationFrames: number;
+  enabled: boolean;
+  sourceCharacterId?: string;
+  sourceAnimationId?: string;
+  sourceAudioId?: string;
+  sourceBlendshape?: string;
+  blendValue?: number;
+  bezierInX?: number;
+  bezierInY?: number;
+  bezierOutX?: number;
+  bezierOutY?: number;
+  cameraPreset?: LabClip['cameraPreset'];
+  cameraMode?: LabClip['cameraMode'];
+  offsetFrame?: number;
+  speed?: number;
+  blendIn?: number;
+  blendOut?: number;
+  volume?: number;
+};
+
+const LAB_TRACK_BY_ROW: Record<string, string> = {
+  'row-avatar': 'avatar-cory',
+  'row-camera': 'camera-main',
+  'row-audio': 'audio-main',
+};
+
+const ROW_BY_LAB_TRACK: Record<string, string> = {
+  'avatar-cory': 'row-avatar',
+  'camera-main': 'row-camera',
+  'audio-main': 'row-audio',
+};
+
+export const DEFAULT_LAB_CLIPS: LabClip[] = [
+  {
+    id: 'avatar-running-intro',
+    trackKind: 'avatar',
+    trackId: 'avatar-cory',
+    label: 'Running cycle',
+    sourceCharacterId: 'cory',
+    sourceAnimationId: 'running',
+    startFrame: 1,
+    durationFrames: 90,
+    offsetFrame: 0,
+    speed: 1,
+    blendIn: 6,
+    blendOut: 6,
+    enabled: true,
+  },
+  {
+    id: 'camera-dolly-intro',
+    trackKind: 'camera',
+    trackId: 'camera-main',
+    label: 'Dolly reveal',
+    cameraMode: 'dollycurve',
+    cameraPreset: 'dollycurve',
+    startFrame: 1,
+    durationFrames: 120,
+    blendIn: 8,
+    blendOut: 8,
+    enabled: true,
+  },
+];
+
+function trackIdForVrmClip(clip: VrmTimelineClip, tracks: LabTrack[]): string {
+  if (clip.trackRowId && LAB_TRACK_BY_ROW[clip.trackRowId]) {
+    return LAB_TRACK_BY_ROW[clip.trackRowId];
+  }
+  return tracks.find((track) => track.kind === clip.track)?.id ?? `${clip.track}-main`;
+}
+
+function isLabTrackKind(track: VrmTimelineClip['track']): track is TimelineTrackKind {
+  return track === 'avatar' || track === 'camera' || track === 'audio';
+}
+
+export function vrmClipToLab(clip: VrmTimelineClip, tracks: LabTrack[]): LabClip | null {
+  if (!isLabTrackKind(clip.track)) return null;
+  return {
+    id: clip.id,
+    trackKind: clip.track,
+    trackId: trackIdForVrmClip(clip, tracks),
+    label: clip.label,
+    startFrame: clip.startFrame,
+    durationFrames: clip.durationFrames,
+    enabled: clip.enabled,
+    sourceCharacterId: clip.sourceCharacterId,
+    sourceAnimationId: clip.sourceAnimationId,
+    sourceAudioId: clip.sourceAudioId,
+    cameraPreset: clip.cameraPreset,
+    cameraMode: clip.cameraMode,
+    offsetFrame: clip.offsetFrame,
+    speed: clip.speed,
+    blendIn: clip.blendIn,
+    blendOut: clip.blendOut,
+    volume: clip.volume,
+  };
+}
+
+export function labClipToVrm(clip: LabClip): VrmTimelineClip {
+  return {
+    id: clip.id,
+    track: clip.trackKind,
+    trackRowId: ROW_BY_LAB_TRACK[clip.trackId] ?? `row-${clip.trackKind}`,
+    label: clip.label,
+    startFrame: clip.startFrame,
+    durationFrames: clip.durationFrames,
+    enabled: clip.enabled,
+    sourceCharacterId: clip.sourceCharacterId,
+    sourceAnimationId: clip.sourceAnimationId,
+    sourceAudioId: clip.sourceAudioId,
+    cameraPreset: clip.cameraPreset,
+    cameraMode: clip.cameraMode,
+    offsetFrame: clip.offsetFrame,
+    speed: clip.speed,
+    blendIn: clip.blendIn,
+    blendOut: clip.blendOut,
+    volume: clip.volume,
+  };
+}
+
+export function vrmClipsToLab(clips: VrmTimelineClip[], tracks: LabTrack[]): LabClip[] {
+  return clips
+    .map((clip) => vrmClipToLab(clip, tracks))
+    .filter((clip): clip is LabClip => clip != null);
+}
+
+export function mergeVrmClipsFromLab(labClips: LabClip[], existing: VrmTimelineClip[]): VrmTimelineClip[] {
+  const blendshapeClips = existing.filter((clip) => clip.track === 'blendshape');
+  return [...labClips.map(labClipToVrm), ...blendshapeClips];
+}
+
+function clipSignature(clips: LabClip[]) {
+  return clips
+    .map((clip) => [
+      clip.id,
+      clip.trackId,
+      clip.trackKind,
+      clip.startFrame,
+      clip.durationFrames,
+      clip.enabled,
+      clip.cameraPreset ?? '',
+      clip.cameraMode ?? '',
+      clip.sourceAnimationId ?? '',
+    ].join(':'))
+    .join('|');
+}
+
+export function labClipsEqual(a: LabClip[], b: LabClip[]) {
+  return clipSignature(a) === clipSignature(b);
+}

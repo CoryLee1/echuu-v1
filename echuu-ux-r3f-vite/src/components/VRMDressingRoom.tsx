@@ -28,7 +28,8 @@ import {
   type CameraAction,
   type SharedXView,
 } from 'dollycurve';
-import { type ChangeEvent, type MutableRefObject, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronDown, ChevronUp, GripVertical } from 'lucide-react';
+import { Fragment, type ChangeEvent, type CSSProperties, type MutableRefObject, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BlendFunction, KernelSize } from 'postprocessing';
 import * as THREE from 'three';
 import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
@@ -46,6 +47,18 @@ import { LabProductDialogs } from './lab/topbar/LabProductDialogs';
 import { TimelineToolbar } from './lab/topbar/TimelineToolbar';
 import { UpdateReminder } from './lab/topbar/UpdateReminder';
 import { LibraryRail } from './lab/library/LibraryRail';
+import {
+  isEchuuAssetDrag,
+  readAssetPayload,
+  readDragPayload,
+  targetTrackKindFor,
+  writeAssetPayload,
+  type AssetPayload,
+} from './lab/timeline/dnd/payloadDrop';
+import { dropEventToFrame } from './lab/timeline/dnd/frameMath';
+import { Timeline as LabTimeline } from './lab/timeline/Timeline';
+import { useLabTimelineBridge } from './lab/timeline/useLabTimelineBridge';
+import { useTimelineStore } from './lab/store/useTimelineStore';
 import { InspectorPanel2, type InspectorTabId } from './lab/inspector/InspectorPanel2';
 import { useLibraryStore } from './lab/store/useLibraryStore';
 import { useApplyLabTheme } from './lab/store/useThemeStore';
@@ -83,9 +96,17 @@ type AudioItem = {
 
 type TimelineTrack = 'avatar' | 'camera' | 'audio' | 'blendshape';
 
+type TimelineRow = {
+  id: string;
+  kind: TimelineTrack;
+  label: string;
+  characterId?: string;
+};
+
 type TimelineClip = {
   id: string;
   track: TimelineTrack;
+  trackRowId?: string;
   label: string;
   startFrame: number;
   durationFrames: number;
@@ -291,10 +312,18 @@ const defaultCharacters: CharacterItem[] = [
   { id: 'cory', name: 'corynorootbone.vrm', url: DEFAULT_VRM },
 ];
 
+const defaultTimelineRows: TimelineRow[] = [
+  { id: 'row-avatar', kind: 'avatar', label: 'Avatar', characterId: 'cory' },
+  { id: 'row-camera', kind: 'camera', label: 'Camera' },
+  { id: 'row-audio', kind: 'audio', label: 'Audio' },
+  { id: 'row-blend', kind: 'blendshape', label: 'Blend' },
+];
+
 const defaultTimelineClips: TimelineClip[] = [
   {
     id: 'avatar-running-intro',
     track: 'avatar',
+    trackRowId: 'row-avatar',
     label: 'Running cycle',
     sourceCharacterId: 'cory',
     sourceAnimationId: 'running',
@@ -309,6 +338,7 @@ const defaultTimelineClips: TimelineClip[] = [
   {
     id: 'camera-dolly-intro',
     track: 'camera',
+    trackRowId: 'row-camera',
     label: 'Dolly reveal',
     cameraMode: 'dollycurve',
     cameraPreset: 'dollycurve',
@@ -733,9 +763,21 @@ async function decodeAudioEnergyFrames(url: string, fps: number) {
   }
 }
 
+function defaultRowIdForTrack(track: TimelineTrack) {
+  if (track === 'avatar') return 'row-avatar';
+  if (track === 'camera') return 'row-camera';
+  if (track === 'audio') return 'row-audio';
+  return 'row-blend';
+}
+
+function clipBelongsToRow(clip: TimelineClip, row: TimelineRow) {
+  return (clip.trackRowId ?? defaultRowIdForTrack(clip.track)) === row.id;
+}
+
 function normalizeTimelineClip(clip: TimelineClip): TimelineClip {
   return {
     ...clip,
+    trackRowId: clip.trackRowId ?? defaultRowIdForTrack(clip.track),
     startFrame: Math.max(1, Math.round(clip.startFrame || 1)),
     durationFrames: Math.max(1, Math.round(clip.durationFrames || 1)),
     offsetFrame: Math.max(0, Math.round(clip.offsetFrame ?? 0)),
@@ -1458,6 +1500,88 @@ function DollyCurveEditors({
   );
 }
 
+type TimelineRowBand = {
+  rowId: string;
+  rowIndex: number;
+  top: number;
+  bottom: number;
+};
+
+function collectTimelineRowBands(board: HTMLElement, rows: TimelineRow[]): TimelineRowBand[] {
+  return rows.map((row, rowIndex) => {
+    const label = board.querySelector<HTMLElement>(`.vrm-track-label[data-row-id="${row.id}"]`);
+    const track = board.querySelector<HTMLElement>(`.vrm-edit-track[data-row-id="${row.id}"]`);
+    const r1 = label?.getBoundingClientRect();
+    const r2 = track?.getBoundingClientRect();
+    if (!r1 && !r2) {
+      return { rowId: row.id, rowIndex, top: 0, bottom: 0 };
+    }
+    const top = Math.min(r1?.top ?? Number.POSITIVE_INFINITY, r2?.top ?? Number.POSITIVE_INFINITY);
+    const bottom = Math.max(r1?.bottom ?? Number.NEGATIVE_INFINITY, r2?.bottom ?? Number.NEGATIVE_INFINITY);
+    return { rowId: row.id, rowIndex, top, bottom };
+  });
+}
+
+function resolveInsertIndexFromClientY(clientY: number, bands: TimelineRowBand[]): number {
+  if (bands.length === 0) return 0;
+  for (const band of bands) {
+    if (band.bottom <= band.top) continue;
+    const mid = band.top + (band.bottom - band.top) / 2;
+    if (clientY < mid) return band.rowIndex;
+  }
+  return bands.length;
+}
+
+type AssetDropIntent =
+  | { mode: 'insert'; insertIndex: number }
+  | { mode: 'clip'; row: TimelineRow };
+
+function resolveAssetDropIntent(
+  clientY: number,
+  rows: TimelineRow[],
+  payload: { kind: string; id: string },
+  bands: TimelineRowBand[],
+): AssetDropIntent {
+  const expectedKind = payload.kind === 'blendshape'
+    ? 'blendshape'
+    : targetTrackKindFor(payload as AssetPayload);
+
+  if (!expectedKind || bands.length === 0) {
+    return { mode: 'insert', insertIndex: rows.length };
+  }
+
+  for (const band of bands) {
+    if (band.bottom <= band.top) continue;
+    if (clientY < band.top) {
+      return { mode: 'insert', insertIndex: band.rowIndex };
+    }
+    if (clientY <= band.bottom) {
+      const row = rows[band.rowIndex];
+      const height = band.bottom - band.top;
+      const ratio = height > 0 ? (clientY - band.top) / height : 0.5;
+      if (row.kind === expectedKind && ratio >= 0.25 && ratio <= 0.75) {
+        return { mode: 'clip', row };
+      }
+      if (ratio < 0.5) return { mode: 'insert', insertIndex: band.rowIndex };
+      return { mode: 'insert', insertIndex: band.rowIndex + 1 };
+    }
+  }
+
+  return { mode: 'insert', insertIndex: rows.length };
+}
+
+function resolveRowHoverFromClientY(clientY: number, bands: TimelineRowBand[]): string | null {
+  for (const band of bands) {
+    if (band.bottom <= band.top) continue;
+    if (clientY < band.top || clientY > band.bottom) continue;
+    const height = band.bottom - band.top;
+    const ratio = height > 0 ? (clientY - band.top) / height : 0.5;
+    if (ratio >= 0.25 && ratio <= 0.75) return band.rowId;
+    return null;
+  }
+  return null;
+}
+
 function TimelineComposer({
   clips,
   selectedClipId,
@@ -1480,6 +1604,8 @@ function TimelineComposer({
   activeCharacterId,
   activeAnimationId,
   setTimelineClips,
+  timelineRows,
+  setTimelineRows,
   fps,
   blendshapeOptions,
   splitToolActive,
@@ -1506,18 +1632,35 @@ function TimelineComposer({
   activeCharacterId: string;
   activeAnimationId: string;
   setTimelineClips: React.Dispatch<React.SetStateAction<TimelineClip[]>>;
+  timelineRows: TimelineRow[];
+  setTimelineRows: React.Dispatch<React.SetStateAction<TimelineRow[]>>;
   fps: number;
   blendshapeOptions: readonly string[];
   splitToolActive: boolean;
   onSplitAtFrame: (track: TimelineTrack, frame: number) => boolean;
 }) {
   const { t } = useI18n();
+  const timelineBoardRef = useRef<HTMLDivElement>(null);
   const selectedClip = clips.find((clip) => clip.id === selectedClipId) ?? null;
-  const avatarClips = clips.filter((clip) => clip.track === 'avatar');
-  const cameraClips = clips.filter((clip) => clip.track === 'camera');
-  const audioClips = clips.filter((clip) => clip.track === 'audio');
-  const blendshapeClips = clips.filter((clip) => clip.track === 'blendshape');
-  const framePercent = `${((currentFrame - 1) / durationFrames) * 100}%`;
+  const [dragHoverRowId, setDragHoverRowId] = useState<string | null>(null);
+  const [newTrackHover, setNewTrackHover] = useState(false);
+  const [assetInsertIndex, setAssetInsertIndex] = useState<number | null>(null);
+  const [trackReorderEdge, setTrackReorderEdge] = useState<{ rowId: string; edge: 'top' | 'bottom' } | null>(null);
+  const [rowReorderActive, setRowReorderActive] = useState(false);
+  const rowReorderSourceRef = useRef<string | null>(null);
+  const trackColumnOffsetPx = 56;
+  const boardPaddingPx = 6;
+  const rulerHeightPx = 28;
+  const playheadHandleHeightPx = 15;
+  const playheadRatio = Math.max(0, Math.min(1, (currentFrame - 1) / Math.max(1, durationFrames)));
+  const playheadLeft = `calc(${trackColumnOffsetPx}px + ${boardPaddingPx}px + (100% - ${trackColumnOffsetPx + boardPaddingPx * 2}px) * ${playheadRatio})`;
+
+  const formatRulerClock = (frame: number, timelineFps: number) => {
+    const totalSeconds = Math.max(0, Math.floor(frame / timelineFps));
+    const minutes = Math.floor(totalSeconds / 60);
+    const seconds = totalSeconds % 60;
+    return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+  };
 
   const ticks = [];
   const timelineFps = fps || 30;
@@ -1538,38 +1681,134 @@ function TimelineComposer({
           className="vrm-ruler-tick-label"
           style={{ left: leftPercent }}
         >
-          {(frame / timelineFps).toFixed(0)}s
+          {formatRulerClock(frame, timelineFps)}
         </div>
       );
     }
   }
 
-  const handleRulerPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
-    event.preventDefault();
-    const rect = event.currentTarget.getBoundingClientRect();
-    
-    const updateFrame = (clientX: number) => {
-      const px = clientX - rect.left;
-      const ratio = Math.max(0, Math.min(1, px / rect.width));
-      const frame = Math.max(1, Math.round(ratio * durationFrames));
-      onFrameChange(frame);
-    };
+  const scrubToClientX = useCallback((clientX: number, rect: DOMRect) => {
+    const px = clientX - rect.left;
+    const ratio = Math.max(0, Math.min(1, px / Math.max(1, rect.width)));
+    onFrameChange(Math.max(1, Math.round(ratio * durationFrames)));
+  }, [durationFrames, onFrameChange]);
 
-    updateFrame(event.clientX);
+  const getScrubRect = useCallback(() => {
+    const board = timelineBoardRef.current;
+    const ruler = board?.querySelector('.vrm-timeline-ruler') as HTMLElement | null;
+    return ruler?.getBoundingClientRect() ?? board?.getBoundingClientRect();
+  }, []);
 
-    const handlePointerMove = (moveEvent: PointerEvent) => {
-      updateFrame(moveEvent.clientX);
-    };
-
+  const beginTimelineScrub = useCallback((clientX: number) => {
+    const rect = getScrubRect();
+    if (!rect) return;
+    scrubToClientX(clientX, rect);
+    const handlePointerMove = (moveEvent: PointerEvent) => scrubToClientX(moveEvent.clientX, rect);
     const handlePointerUp = () => {
       window.removeEventListener('pointermove', handlePointerMove);
       window.removeEventListener('pointerup', handlePointerUp);
     };
-
     window.addEventListener('pointermove', handlePointerMove);
     window.addEventListener('pointerup', handlePointerUp);
+  }, [getScrubRect, scrubToClientX]);
+
+  const handleRulerPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    beginTimelineScrub(event.clientX);
   };
 
+  const handlePlayheadPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    beginTimelineScrub(event.clientX);
+  };
+
+  const insertRowAt = useCallback((row: TimelineRow, insertIndex: number) => {
+    setTimelineRows((current) => {
+      const index = Math.max(0, Math.min(current.length, insertIndex));
+      return [...current.slice(0, index), row, ...current.slice(index)];
+    });
+  }, [setTimelineRows]);
+
+  const reorderRow = useCallback((sourceId: string, toIndex: number) => {
+    setTimelineRows((current) => {
+      const fromIndex = current.findIndex((row) => row.id === sourceId);
+      if (fromIndex < 0) return current;
+      let target = Math.max(0, Math.min(current.length, toIndex));
+      if (fromIndex < target) target -= 1;
+      if (target === fromIndex) return current;
+      const next = [...current];
+      const [moved] = next.splice(fromIndex, 1);
+      next.splice(target, 0, moved);
+      return next;
+    });
+  }, [setTimelineRows]);
+
+  const moveRow = useCallback((rowId: string, direction: 'up' | 'down') => {
+    setTimelineRows((current) => {
+      const fromIndex = current.findIndex((row) => row.id === rowId);
+      if (fromIndex < 0) return current;
+      const toIndex = direction === 'up' ? fromIndex - 1 : fromIndex + 1;
+      if (toIndex < 0 || toIndex >= current.length) return current;
+      const next = [...current];
+      const [moved] = next.splice(fromIndex, 1);
+      next.splice(toIndex, 0, moved);
+      return next;
+    });
+  }, [setTimelineRows]);
+
+  const beginRowReorderPointer = useCallback((event: React.PointerEvent<HTMLElement>, rowId: string) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const grip = event.currentTarget;
+    try {
+      grip.setPointerCapture(event.pointerId);
+    } catch {
+      // ignore
+    }
+    rowReorderSourceRef.current = rowId;
+    setRowReorderActive(true);
+
+    const onMove = (moveEvent: PointerEvent) => {
+      const board = timelineBoardRef.current;
+      if (!board) return;
+      const bands = collectTimelineRowBands(board, timelineRows);
+      const insertIndex = resolveInsertIndexFromClientY(moveEvent.clientY, bands);
+      setAssetInsertIndex(insertIndex);
+      if (bands.length === 0) {
+        setTrackReorderEdge(null);
+        return;
+      }
+      const edgeRowIndex = insertIndex >= bands.length ? bands.length - 1 : insertIndex;
+      const edgeRow = bands[edgeRowIndex];
+      setTrackReorderEdge({
+        rowId: edgeRow.rowId,
+        edge: insertIndex > edgeRow.rowIndex ? 'bottom' : 'top',
+      });
+    };
+
+    const onUp = (upEvent: PointerEvent) => {
+      const board = timelineBoardRef.current;
+      const sourceId = rowReorderSourceRef.current;
+      if (board && sourceId) {
+        const bands = collectTimelineRowBands(board, timelineRows);
+        const target = resolveInsertIndexFromClientY(upEvent.clientY, bands);
+        reorderRow(sourceId, target);
+      }
+      rowReorderSourceRef.current = null;
+      setRowReorderActive(false);
+      setAssetInsertIndex(null);
+      setTrackReorderEdge(null);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+    onMove(event.nativeEvent);
+  }, [reorderRow, timelineRows]);
 
   const beginDrag = (
     event: React.PointerEvent<HTMLElement>,
@@ -1647,7 +1886,342 @@ function TimelineComposer({
     window.addEventListener('pointerup', up);
   };
 
-  const renderTrack = (trackClips: TimelineClip[], trackName: TimelineTrack) => {
+  const allowAssetDrag = (event: React.DragEvent) => {
+    if (!isEchuuAssetDrag(event.dataTransfer.types)) return false;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'copy';
+    return true;
+  };
+
+  const applyDropPayload = useCallback((
+    row: TimelineRow,
+    payload: { kind: string; id: string },
+    frame: number,
+  ) => {
+    if (row.kind === 'avatar') {
+      if (payload.kind === 'character') {
+        const char = characters.find((item) => item.id === payload.id) ?? characters[0];
+        setTimelineRows((current) => current.map((item) => (
+          item.id === row.id
+            ? {
+              ...item,
+              characterId: payload.id,
+              label: char?.name.replace(/\.[^.]+$/, '') ?? item.label,
+            }
+            : item
+        )));
+        const sourceAnimation = animations.find((item) => item.id === (selectedClip?.sourceAnimationId ?? activeAnimationId)) ?? animations[0];
+        const clip: TimelineClip = normalizeTimelineClip({
+          id: makeTimelineId('avatar'),
+          track: 'avatar',
+          trackRowId: row.id,
+          label: `${char?.name.replace(/\.[^.]+$/, '') ?? 'Character'} / ${sourceAnimation?.name.replace(/\.[^.]+$/, '') ?? 'Motion'}`,
+          sourceCharacterId: payload.id,
+          sourceAnimationId: sourceAnimation?.id,
+          startFrame: frame,
+          durationFrames: 72,
+          offsetFrame: 0,
+          speed: 1,
+          blendIn: 6,
+          blendOut: 6,
+          enabled: true,
+        });
+        setTimelineClips((current) => [...current, clip]);
+        onSelectClip(clip.id);
+        return;
+      }
+      if (payload.kind === 'motion') {
+        const motion = animations.find((item) => item.id === payload.id) ?? animations[0];
+        const sourceCharacter = characters.find((item) => item.id === (row.characterId ?? selectedClip?.sourceCharacterId ?? activeCharacterId)) ?? characters[0];
+        const clip: TimelineClip = normalizeTimelineClip({
+          id: makeTimelineId('avatar'),
+          track: 'avatar',
+          trackRowId: row.id,
+          label: `${sourceCharacter?.name.replace(/\.[^.]+$/, '') ?? 'Character'} / ${motion?.name.replace(/\.[^.]+$/, '') ?? 'Motion'}`,
+          sourceCharacterId: sourceCharacter?.id,
+          sourceAnimationId: payload.id,
+          startFrame: frame,
+          durationFrames: 72,
+          offsetFrame: 0,
+          speed: 1,
+          blendIn: 6,
+          blendOut: 6,
+          enabled: true,
+        });
+        setTimelineClips((current) => [...current, clip]);
+        onSelectClip(clip.id);
+      }
+      return;
+    }
+
+    if (row.kind === 'camera' && payload.kind === 'camera-preset') {
+      const preset = payload.id;
+      const clip: TimelineClip = normalizeTimelineClip({
+        id: makeTimelineId('camera'),
+        track: 'camera',
+        trackRowId: row.id,
+        label: preset === 'dollycurve' ? 'Dollycurve move' : `${preset} camera`,
+        cameraMode: preset === 'dollycurve' ? 'dollycurve' : 'preset',
+        cameraPreset: preset as CameraPreset,
+        startFrame: frame,
+        durationFrames: 60,
+        blendIn: 8,
+        blendOut: 8,
+        enabled: true,
+      });
+      setTimelineClips((current) => [...current, clip]);
+      onSelectClip(clip.id);
+      return;
+    }
+
+    if (row.kind === 'audio' && payload.kind === 'audio') {
+      const audio = audios.find((item) => item.id === payload.id);
+      const trackFps = fps || 30;
+      const clipDuration = audio?.durationSeconds
+        ? Math.max(1, Math.round(audio.durationSeconds * trackFps))
+        : 90;
+      const clip: TimelineClip = normalizeTimelineClip({
+        id: makeTimelineId('audio'),
+        track: 'audio',
+        trackRowId: row.id,
+        label: audio?.name.replace(/\.[^.]+$/, '') ?? 'Audio clip',
+        sourceAudioId: payload.id,
+        startFrame: frame,
+        durationFrames: clipDuration,
+        offsetFrame: 0,
+        speed: 1,
+        volume: 1,
+        enabled: true,
+      });
+      setTimelineClips((current) => [...current, clip]);
+      onSelectClip(clip.id);
+      return;
+    }
+
+    if (row.kind === 'blendshape' && payload.kind === 'blendshape') {
+      const clip: TimelineClip = normalizeTimelineClip({
+        id: makeTimelineId('blendshape'),
+        track: 'blendshape',
+        trackRowId: row.id,
+        label: `${payload.id} Keyframe`,
+        sourceBlendshape: payload.id,
+        blendValue: 0.8,
+        bezierInX: 0.33,
+        bezierInY: 0,
+        bezierOutX: 0.33,
+        bezierOutY: 0,
+        startFrame: frame,
+        durationFrames: 4,
+        enabled: true,
+      });
+      setTimelineClips((current) => [...current, clip]);
+      onSelectClip(clip.id);
+    }
+  }, [
+    activeAnimationId,
+    activeCharacterId,
+    animations,
+    audios,
+    characters,
+    fps,
+    onSelectClip,
+    selectedClip?.sourceAnimationId,
+    selectedClip?.sourceCharacterId,
+    setTimelineClips,
+    setTimelineRows,
+  ]);
+
+  const createRowFromPayload = useCallback((
+    payload: { kind: string; id: string },
+    frame: number,
+    insertIndex = timelineRows.length,
+  ) => {
+    if (payload.kind === 'blendshape') {
+      const rowId = makeTimelineId('blendshape');
+      const row: TimelineRow = { id: rowId, kind: 'blendshape', label: payload.id };
+      insertRowAt(row, insertIndex);
+      applyDropPayload(row, payload, frame);
+      return;
+    }
+
+    const assetPayload = payload as AssetPayload;
+    const kind = targetTrackKindFor(assetPayload);
+    if (!kind) return;
+
+    if (kind === 'avatar') {
+      const characterId = assetPayload.kind === 'character'
+        ? assetPayload.id
+        : (characters.find((item) => item.id === activeCharacterId)?.id ?? characters[0]?.id);
+      if (!characterId) return;
+      const character = characters.find((item) => item.id === characterId);
+      const rowId = makeTimelineId('avatar');
+      const row: TimelineRow = {
+        id: rowId,
+        kind: 'avatar',
+        label: character?.name.replace(/\.[^.]+$/, '') ?? 'Avatar',
+        characterId,
+      };
+      insertRowAt(row, insertIndex);
+      applyDropPayload(row, payload, frame);
+      return;
+    }
+
+    const rowId = makeTimelineId(kind);
+    const row: TimelineRow = {
+      id: rowId,
+      kind,
+      label: kind === 'camera' ? 'Camera' : 'Audio',
+    };
+    insertRowAt(row, insertIndex);
+    applyDropPayload(row, payload, frame);
+  }, [activeCharacterId, applyDropPayload, characters, insertRowAt, timelineRows.length]);
+
+  const resolveDropFrame = useCallback((clientX: number, board: HTMLElement) => {
+    const ruler = board.querySelector('.vrm-timeline-ruler') as HTMLElement | null;
+    const trackLane = board.querySelector('.vrm-edit-track') as HTMLElement | null;
+    const rect = (ruler ?? trackLane ?? board).getBoundingClientRect();
+    return Math.max(1, dropEventToFrame(clientX, rect, durationFrames));
+  }, [durationFrames]);
+
+  const commitAssetDrop = useCallback((
+    payload: { kind: string; id: string },
+    frame: number,
+    row: TimelineRow | null,
+    createNewRow: boolean,
+    insertIndex?: number,
+  ) => {
+    if (createNewRow || !row) {
+      createRowFromPayload(payload, frame, insertIndex ?? timelineRows.length);
+      return;
+    }
+
+    const expectedKind = payload.kind === 'blendshape'
+      ? 'blendshape'
+      : targetTrackKindFor(payload as AssetPayload);
+    if (expectedKind && expectedKind !== row.kind) {
+      const rowIndex = timelineRows.findIndex((item) => item.id === row.id);
+      createRowFromPayload(payload, frame, rowIndex >= 0 ? rowIndex + 1 : timelineRows.length);
+      return;
+    }
+
+    applyDropPayload(row, payload, frame);
+  }, [applyDropPayload, createRowFromPayload, timelineRows]);
+
+  const handleAssetDrop = useCallback((
+    event: React.DragEvent<HTMLElement>,
+    row: TimelineRow | null,
+    createNewRow: boolean,
+  ) => {
+    event.preventDefault();
+    setDragHoverRowId(null);
+    setNewTrackHover(false);
+    const payload = readDragPayload(event.dataTransfer);
+    if (!payload) return;
+
+    const board = event.currentTarget.closest('.vrm-timeline-board') as HTMLElement | null;
+    const frame = board
+      ? resolveDropFrame(event.clientX, board)
+      : Math.max(1, dropEventToFrame(event.clientX, event.currentTarget.getBoundingClientRect(), durationFrames));
+
+    commitAssetDrop(payload, frame, row, createNewRow);
+  }, [commitAssetDrop, resolveDropFrame]);
+
+  const handleBoardDragOverCapture = useCallback((event: React.DragEvent<HTMLDivElement>) => {
+    if (rowReorderActive) return;
+    if (!allowAssetDrag(event)) return;
+    const board = timelineBoardRef.current;
+    if (!board) return;
+
+    const bands = collectTimelineRowBands(board, timelineRows);
+    const insertIndex = resolveInsertIndexFromClientY(event.clientY, bands);
+    setAssetInsertIndex(insertIndex);
+    setDragHoverRowId(resolveRowHoverFromClientY(event.clientY, bands));
+
+    const hit = document.elementFromPoint(event.clientX, event.clientY);
+    setNewTrackHover(Boolean(hit?.closest('[data-new-track]')));
+  }, [allowAssetDrag, rowReorderActive, timelineRows]);
+
+  const handleBoardDropCapture = useCallback((event: React.DragEvent<HTMLDivElement>) => {
+    if (rowReorderActive) return;
+    if (!isEchuuAssetDrag(event.dataTransfer.types)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    setDragHoverRowId(null);
+    setNewTrackHover(false);
+    setAssetInsertIndex(null);
+
+    const payload = readDragPayload(event.dataTransfer);
+    if (!payload) return;
+
+    const board = event.currentTarget;
+    const frame = resolveDropFrame(event.clientX, board);
+    const bands = collectTimelineRowBands(board, timelineRows);
+    const intent = resolveAssetDropIntent(event.clientY, timelineRows, payload, bands);
+
+    if (intent.mode === 'insert') {
+      createRowFromPayload(payload, frame, intent.insertIndex);
+      return;
+    }
+
+    commitAssetDrop(payload, frame, intent.row, false);
+  }, [commitAssetDrop, createRowFromPayload, resolveDropFrame, rowReorderActive, timelineRows]);
+
+  const handleInsertZoneDragOver = useCallback((event: React.DragEvent<HTMLElement>, index: number) => {
+    if (!allowAssetDrag(event)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    setAssetInsertIndex(index);
+    setDragHoverRowId(null);
+    setNewTrackHover(false);
+  }, [allowAssetDrag]);
+
+  const handleInsertZoneDrop = useCallback((event: React.DragEvent<HTMLElement>, index: number) => {
+    event.preventDefault();
+    event.stopPropagation();
+    setAssetInsertIndex(null);
+    setNewTrackHover(false);
+    const payload = readDragPayload(event.dataTransfer);
+    if (!payload) return;
+    const board = timelineBoardRef.current;
+    const frame = board ? resolveDropFrame(event.clientX, board) : 1;
+    createRowFromPayload(payload, frame, index);
+  }, [createRowFromPayload, resolveDropFrame]);
+
+  const renderInsertZone = (index: number) => {
+    const active = assetInsertIndex === index;
+    return (
+      <Fragment key={`insert-${index}`}>
+        <div
+          data-insert-index={index}
+          className={`vrm-track-insert vrm-track-insert--label${active ? ' is-active' : ''}`}
+          onDragOver={(event) => handleInsertZoneDragOver(event, index)}
+          onDragLeave={() => setAssetInsertIndex((current) => (current === index ? null : current))}
+          onDrop={(event) => handleInsertZoneDrop(event, index)}
+        />
+        <div
+          data-insert-index={index}
+          className={`vrm-track-insert vrm-track-insert--lane${active ? ' is-active' : ''}`}
+          onDragOver={(event) => handleInsertZoneDragOver(event, index)}
+          onDragLeave={() => setAssetInsertIndex((current) => (current === index ? null : current))}
+          onDrop={(event) => handleInsertZoneDrop(event, index)}
+        />
+      </Fragment>
+    );
+  };
+
+  const trackKindLabel = (kind: TimelineTrack) => {
+    if (kind === 'avatar') return 'AVATAR';
+    if (kind === 'camera') return 'CAMERA';
+    if (kind === 'audio') return 'AUDIO';
+    return 'BLEND';
+  };
+
+  const renderTrack = (
+    trackClips: TimelineClip[],
+    trackName: TimelineTrack,
+    rowId?: string,
+    rowIndex = 0,
+  ) => {
     const frameFromClientX = (clientX: number, element: HTMLElement) => {
       const rect = element.getBoundingClientRect();
       const px = clientX - rect.left;
@@ -1664,138 +2238,36 @@ function TimelineComposer({
       onSplitAtFrame(trackName, frame);
     };
 
+    const row = timelineRows.find((item) => item.id === rowId);
+
     const handleDragOver = (event: React.DragEvent<HTMLDivElement>) => {
-      if (event.dataTransfer.types.includes('application/x-echuu-asset')) {
-        event.preventDefault();
-        event.dataTransfer.dropEffect = 'copy';
-      }
+      if (allowAssetDrag(event) && rowId) setDragHoverRowId(rowId);
     };
 
     const handleDrop = (event: React.DragEvent<HTMLDivElement>) => {
-      event.preventDefault();
-      const raw = event.dataTransfer.getData('application/x-echuu-asset');
-      if (!raw) return;
-      let payload: { kind: string; id: string };
-      try {
-        payload = JSON.parse(raw);
-      } catch {
-        return;
-      }
-
-      const rect = event.currentTarget.getBoundingClientRect();
-      const px = event.clientX - rect.left;
-      const ratio = Math.max(0, Math.min(1, px / rect.width));
-      const frame = Math.max(1, Math.round(ratio * durationFrames));
-
-      if (trackName === 'avatar') {
-        if (payload.kind === 'motion') {
-          const motion = animations.find((item) => item.id === payload.id) ?? animations[0];
-          const sourceCharacter = characters.find((item) => item.id === (selectedClip?.sourceCharacterId ?? activeCharacterId)) ?? characters[0];
-          const clip: TimelineClip = normalizeTimelineClip({
-            id: makeTimelineId('avatar'),
-            track: 'avatar',
-            label: `${sourceCharacter?.name.replace(/\.[^.]+$/, '') ?? 'Character'} / ${motion?.name.replace(/\.[^.]+$/, '') ?? 'Motion'}`,
-            sourceCharacterId: sourceCharacter?.id,
-            sourceAnimationId: payload.id,
-            startFrame: frame,
-            durationFrames: 72,
-            offsetFrame: 0,
-            speed: 1,
-            blendIn: 6,
-            blendOut: 6,
-            enabled: true,
-          });
-          setTimelineClips((current) => [...current, clip]);
-          onSelectClip(clip.id);
-        } else if (payload.kind === 'character') {
-          const char = characters.find((item) => item.id === payload.id) ?? characters[0];
-          const sourceAnimation = animations.find((item) => item.id === (selectedClip?.sourceAnimationId ?? activeAnimationId)) ?? animations[0];
-          const clip: TimelineClip = normalizeTimelineClip({
-            id: makeTimelineId('avatar'),
-            track: 'avatar',
-            label: `${char?.name.replace(/\.[^.]+$/, '') ?? 'Character'} / ${sourceAnimation?.name.replace(/\.[^.]+$/, '') ?? 'Motion'}`,
-            sourceCharacterId: payload.id,
-            sourceAnimationId: sourceAnimation?.id,
-            startFrame: frame,
-            durationFrames: 72,
-            offsetFrame: 0,
-            speed: 1,
-            blendIn: 6,
-            blendOut: 6,
-            enabled: true,
-          });
-          setTimelineClips((current) => [...current, clip]);
-          onSelectClip(clip.id);
-        }
-      } else if (trackName === 'camera') {
-        if (payload.kind === 'camera-preset') {
-          const preset = payload.id;
-          const clip: TimelineClip = normalizeTimelineClip({
-            id: makeTimelineId('camera'),
-            track: 'camera',
-            label: preset === 'dollycurve' ? 'Dollycurve move' : `${preset} camera`,
-            cameraMode: preset === 'dollycurve' ? 'dollycurve' : 'preset',
-            cameraPreset: preset as CameraPreset,
-            startFrame: frame,
-            durationFrames: 60,
-            blendIn: 8,
-            blendOut: 8,
-            enabled: true,
-          });
-          setTimelineClips((current) => [...current, clip]);
-          onSelectClip(clip.id);
-        }
-      } else if (trackName === 'audio') {
-        if (payload.kind === 'audio') {
-          const audio = audios.find((item) => item.id === payload.id);
-          const trackFps = fps || 30;
-          const durationFrames = audio?.durationSeconds
-            ? Math.max(1, Math.round(audio.durationSeconds * trackFps))
-            : 90;
-          const clip: TimelineClip = normalizeTimelineClip({
-            id: makeTimelineId('audio'),
-            track: 'audio',
-            label: audio?.name.replace(/\.[^.]+$/, '') ?? 'Audio clip',
-            sourceAudioId: payload.id,
-            startFrame: frame,
-            durationFrames,
-            offsetFrame: 0,
-            speed: 1,
-            volume: 1,
-            enabled: true,
-          });
-          setTimelineClips((current) => [...current, clip]);
-          onSelectClip(clip.id);
-        }
-      } else if (trackName === 'blendshape') {
-        if (payload.kind === 'blendshape') {
-          const clip: TimelineClip = normalizeTimelineClip({
-            id: makeTimelineId('blendshape'),
-            track: 'blendshape',
-            label: `${payload.id} Keyframe`,
-            sourceBlendshape: payload.id,
-            blendValue: 0.8,
-            bezierInX: 0.33,
-            bezierInY: 0,
-            bezierOutX: 0.33,
-            bezierOutY: 0,
-            startFrame: frame,
-            durationFrames: 4,
-            enabled: true,
-          });
-          setTimelineClips((current) => [...current, clip]);
-          onSelectClip(clip.id);
-        }
-      }
+      if (row) handleAssetDrop(event, row, false);
     };
+
+    const reorderEdgeActive = trackReorderEdge?.rowId === rowId;
 
     return (
       <div
-        className={`vrm-edit-track${splitToolActive ? ' vrm-edit-track--scissor' : ''}`}
+        key={`${rowId ?? trackName}-track`}
+        data-row-id={rowId}
+        className={`vrm-edit-track${splitToolActive ? ' vrm-edit-track--scissor' : ''}${dragHoverRowId === rowId ? ' vrm-edit-track--drop' : ''}`}
         onPointerDownCapture={handleScissorPointerDown}
         onDragOver={handleDragOver}
+        onDragLeave={() => {
+          setDragHoverRowId((current) => (current === rowId ? null : current));
+        }}
         onDrop={handleDrop}
       >
+        {reorderEdgeActive ? (
+          <div
+            className={`vrm-track-reorder-edge${trackReorderEdge?.edge === 'top' ? ' vrm-track-reorder-edge--top' : ' vrm-track-reorder-edge--bottom'}`}
+            aria-hidden
+          />
+        ) : null}
         {trackClips.map((clip) => {
           const left = `${((clip.startFrame - 1) / durationFrames) * 100}%`;
           const width = `${(clip.durationFrames / durationFrames) * 100}%`;
@@ -1834,7 +2306,7 @@ function TimelineComposer({
   };
 
   return (
-    <div className={`vrm-composer${splitToolActive ? ' vrm-composer--scissor' : ''}`}>
+    <div className={`vrm-composer${splitToolActive ? ' vrm-composer--scissor' : ''}${rowReorderActive ? ' vrm-composer--row-reorder' : ''}`}>
       <div className="vrm-editor-head">
         <span>Motion + Camera Timeline</span>
         <span>Frame {currentFrame.toFixed(1)} / {durationFrames}</span>
@@ -1852,9 +2324,36 @@ function TimelineComposer({
           </label>
         </div>
       </div>
-      <div className="vrm-timeline-board">
-        <div className="vrm-playhead" style={{ left: framePercent }}>
-          <div className="vrm-playhead-handle" />
+      <div
+        ref={timelineBoardRef}
+        className={`vrm-timeline-board${newTrackHover || dragHoverRowId != null || assetInsertIndex != null || rowReorderActive ? ' vrm-timeline-board--drop' : ''}`}
+        onDragOverCapture={handleBoardDragOverCapture}
+        onDropCapture={handleBoardDropCapture}
+        onDragLeave={(event) => {
+          if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+          setNewTrackHover(false);
+          setDragHoverRowId(null);
+          setAssetInsertIndex(null);
+          setTrackReorderEdge(null);
+        }}
+      >
+        <div
+          className="vrm-playhead"
+          style={{
+            left: playheadLeft,
+            '--vrm-playhead-ruler-top': `${boardPaddingPx}px`,
+            '--vrm-playhead-ruler-height': `${rulerHeightPx}px`,
+            '--vrm-playhead-handle-height': `${playheadHandleHeightPx}px`,
+          } as CSSProperties}
+          title="拖动播放头"
+        >
+          <div
+            className="vrm-playhead-hit"
+            onPointerDown={handlePlayheadPointerDown}
+            aria-label="拖动播放头"
+          />
+          <div className="vrm-playhead-handle" aria-hidden />
+          <div className="vrm-playhead-line" aria-hidden />
         </div>
         <div className="vrm-track-label select-none text-[8.5px] uppercase tracking-wider text-[var(--vrm-muted)] font-futura font-bold flex items-center gap-0.5">
           <span>🕒</span> TIME
@@ -1865,14 +2364,95 @@ function TimelineComposer({
         >
           {ticks}
         </div>
-        <div className="vrm-track-label">Avatar</div>
-        {renderTrack(avatarClips, 'avatar')}
-        <div className="vrm-track-label">Camera</div>
-        {renderTrack(cameraClips, 'camera')}
-        <div className="vrm-track-label">Audio</div>
-        {renderTrack(audioClips, 'audio')}
-        <div className="vrm-track-label">Blend</div>
-        {renderTrack(blendshapeClips, 'blendshape')}
+        {timelineRows.map((row, rowIndex) => {
+          const rowClips = clips.filter((clip) => clipBelongsToRow(clip, row));
+          const isFirst = rowIndex === 0;
+          const isLast = rowIndex === timelineRows.length - 1;
+          const reorderEdgeActive = trackReorderEdge?.rowId === row.id;
+          return (
+            <Fragment key={row.id}>
+              {renderInsertZone(rowIndex)}
+              <div
+                data-row-id={row.id}
+                className={`vrm-track-label${dragHoverRowId === row.id ? ' vrm-track-label--drop' : ''}`}
+                onDragOver={(event) => {
+                  if (allowAssetDrag(event)) setDragHoverRowId(row.id);
+                }}
+                onDragLeave={() => {
+                  setDragHoverRowId((current) => (current === row.id ? null : current));
+                }}
+                onDrop={(event) => handleAssetDrop(event, row, false)}
+              >
+                {reorderEdgeActive ? (
+                  <div
+                    className={`vrm-track-reorder-edge${trackReorderEdge?.edge === 'top' ? ' vrm-track-reorder-edge--top' : ' vrm-track-reorder-edge--bottom'}`}
+                    aria-hidden
+                  />
+                ) : null}
+                <div
+                  role="button"
+                  aria-label="拖拽重排轨道"
+                  title="拖拽调整轨道上下顺序"
+                  className="vrm-track-label__grip"
+                  onPointerDown={(event) => beginRowReorderPointer(event, row.id)}
+                >
+                  <GripVertical size={12} aria-hidden />
+                </div>
+                <div className="vrm-track-label__meta min-w-0 flex-1">
+                  <span className="vrm-track-label__name truncate">{row.label}</span>
+                  <span className="vrm-track-label__kind">{trackKindLabel(row.kind)}</span>
+                </div>
+                <div className="vrm-track-label__nudge">
+                  <button
+                    type="button"
+                    aria-label="上移轨道"
+                    title="上移"
+                    disabled={isFirst}
+                    onClick={() => moveRow(row.id, 'up')}
+                  >
+                    <ChevronUp size={10} aria-hidden />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="下移轨道"
+                    title="下移"
+                    disabled={isLast}
+                    onClick={() => moveRow(row.id, 'down')}
+                  >
+                    <ChevronDown size={10} aria-hidden />
+                  </button>
+                </div>
+              </div>
+              {renderTrack(rowClips, row.kind, row.id, rowIndex)}
+            </Fragment>
+          );
+        })}
+        {renderInsertZone(timelineRows.length)}
+        <div
+          data-new-track="true"
+          data-insert-index={timelineRows.length}
+          className={`vrm-track-label vrm-track-label--new${newTrackHover ? ' vrm-track-label--drop' : ''}`}
+        >
+          + Track
+        </div>
+        <div
+          data-new-track="true"
+          data-insert-index={timelineRows.length}
+          className={`vrm-edit-track vrm-edit-track--new${newTrackHover ? ' vrm-edit-track--drop' : ''}`}
+          onDragOver={(event) => {
+            if (allowAssetDrag(event)) {
+              setNewTrackHover(true);
+              setAssetInsertIndex(timelineRows.length);
+            }
+          }}
+          onDragLeave={() => {
+            setNewTrackHover(false);
+            setAssetInsertIndex((current) => (current === timelineRows.length ? null : current));
+          }}
+          onDrop={(event) => handleAssetDrop(event, null, true)}
+        >
+          <span className="vrm-edit-track__hint">从左侧拖入资源；拖到轨道上半/下半插入新轨，拖到轨道中间加入片段</span>
+        </div>
       </div>
       {selectedClip ? (
         <div className="vrm-clip-inspector">
@@ -2598,7 +3178,7 @@ export default function VRMDressingRoom() {
   const [activeCharacterId, setActiveCharacterId] = useState(defaultCharacters[0].id);
   const [animations, setAnimations] = useState<AnimationItem[]>(defaultAnimations);
   const [activeAnimationId, setActiveAnimationId] = useState(defaultAnimations[0].id);
-  const [playing, setPlaying] = useState(true);
+  const [playing, setPlaying] = useState(false);
   const [loop, setLoop] = useState(true);
   const [timeScale, setTimeScale] = useState(1);
   const [settings, setSettings] = useState(defaultRenderSettings);
@@ -2611,15 +3191,31 @@ export default function VRMDressingRoom() {
   const [modelInfo, setModelInfo] = useState<VrmModelInfo | null>(null);
   const [cameraAction, setCameraAction] = useState(() => createDefaultCameraAction());
   const [timelineClips, setTimelineClips] = useState<TimelineClip[]>(defaultTimelineClips);
+  const [timelineRows, setTimelineRows] = useState<TimelineRow[]>(defaultTimelineRows);
   const [selectedTimelineClipId, setSelectedTimelineClipId] = useState<string | null>(defaultTimelineClips[0].id);
   const [recording, setRecording] = useState(false);
   const [recordingMode, setRecordingMode] = useState<'manual' | 'timeline' | null>(null);
   const [recordingStatus, setRecordingStatus] = useState('Ready');
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>('camera');
-  const [timelineZoom, setTimelineZoom] = useState(1);
+  const timelineZoom = useTimelineStore((state) => state.timelineZoom);
+  const setTimelineZoom = useTimelineStore((state) => state.setTimelineZoom);
   const [gizmoMode, setGizmoMode] = useState<'translate' | 'rotate' | 'scale' | null>(null);
   const [timelineTab, setTimelineTab] = useState<TimelineTab>('timeline');
   const [splitToolActive, setSplitToolActive] = useState(false);
+
+  useLabTimelineBridge({
+    currentFrame,
+    setCurrentFrame,
+    playing,
+    setPlaying,
+    loop,
+    setLoop,
+    timeScale,
+    setTimeScale,
+    fps: cameraAction.fps,
+    timelineClips,
+    setTimelineClips,
+  });
   const [preferencesDialogOpen, setPreferencesDialogOpen] = useState(false);
   const [aboutDialogOpen, setAboutDialogOpen] = useState(false);
   const [privacyDialogOpen, setPrivacyDialogOpen] = useState(false);
@@ -3139,6 +3735,7 @@ export default function VRMDressingRoom() {
 
   const createNewProject = useCallback(() => {
     setTimelineClips(defaultTimelineClips.map(normalizeTimelineClip));
+    setTimelineRows(defaultTimelineRows);
     setSelectedTimelineClipId(defaultTimelineClips[0]?.id ?? null);
     setCurrentFrame(1);
     setPlaying(true);
@@ -4305,8 +4902,7 @@ export default function VRMDressingRoom() {
                     key={`blendshape-dnd-${name}`}
                     draggable
                     onDragStart={(event) => {
-                      event.dataTransfer.setData('application/x-echuu-asset', JSON.stringify({ kind: 'blendshape', id: name }));
-                      event.dataTransfer.effectAllowed = 'copy';
+                      writeAssetPayload(event.dataTransfer, { kind: 'blendshape', id: name });
                     }}
                     onClick={() => setBlendshapeName(name)}
                     className={blendshapeName === name ? 'active' : ''}
@@ -4590,36 +5186,7 @@ export default function VRMDressingRoom() {
         />
         <div ref={timelineContentRef} className="vrm-bottom-content">
           {timelineTab === 'timeline' ? (
-            <TimelineComposer
-              clips={timelineClips}
-              selectedClipId={selectedTimelineClipId}
-              currentFrame={currentFrame}
-              durationFrames={timelineDuration}
-              characters={characters}
-              animations={animations}
-              onSelectClip={setSelectedTimelineClipId}
-              onUpdateClip={updateTimelineClip}
-              onDeleteClip={deleteTimelineClip}
-              onDuplicateClip={duplicateTimelineClip}
-              onAddAvatarClip={addAvatarClip}
-              onAddCameraClip={addCameraClip}
-              onAddAudioClip={addAudioClip}
-              onAddBlendshapeClip={addBlendshapeClip}
-              audios={audios}
-              onFrameChange={(frame) => {
-                setCurrentFrame(frame);
-                setPlaying(false);
-              }}
-              onExport={exportTimelineJson}
-              onImport={importTimelineJson}
-              activeCharacterId={activeCharacterId}
-              activeAnimationId={activeAnimationId}
-              setTimelineClips={setTimelineClips}
-              fps={cameraAction.fps}
-              blendshapeOptions={effectiveBlendshapeOptions}
-              splitToolActive={splitToolActive}
-              onSplitAtFrame={splitTimelineClipAtFrame}
-            />
+            <LabTimeline />
           ) : (
             <div className="grid grid-cols-1 gap-2 p-2">
               {selectedTimelineClip?.track === 'blendshape' ? (

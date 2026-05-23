@@ -1,19 +1,55 @@
 {
   "name": "echuu-ux-r3f-vite",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.8",
   "type": "module",
+  "main": "electron/main.cjs",
   "scripts": {
     "postinstall": "node scripts/ensure-loading-assets.mjs",
     "dev": "vite --host 127.0.0.1",
     "build": "tsc -b && vite build",
+    "build:dressing-room": "node scripts/build-dressing-room.mjs",
     "preview": "vite preview --host 127.0.0.1",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:ui": "vitest --ui",
     "tauri": "tauri",
     "tauri:dev": "tauri dev",
-    "tauri:build": "tauri build"
+    "tauri:build": "tauri build",
+    "tauri:build:debug": "tauri build --debug",
+    "electron:dev": "electron .",
+    "electron:build": "npm run build:dressing-room && electron-builder --win nsis"
+  },
+  "build": {
+    "appId": "com.echuu.studio",
+    "productName": "Echuu Studio",
+    "directories": {
+      "output": "release",
+      "buildResources": "src-tauri/icons"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "package.json"
+    ],
+    "asar": true,
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "src-tauri/icons/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "shortcutName": "Echuu Studio"
+    }
   },
   "dependencies": {
     "@pixiv/three-vrm": "^3.4.0",
@@ -65,6 +101,8 @@
     "@vitejs/plugin-react": "^4.3.4",
     "@vitest/ui": "^4.1.7",
     "autoprefixer": "^10.5.0",
+    "electron": "^42.2.0",
+    "electron-builder": "^26.8.1",
     "happy-dom": "^20.9.0",
     "postcss": "^8.5.15",
     "tailwindcss": "^3.4.19",

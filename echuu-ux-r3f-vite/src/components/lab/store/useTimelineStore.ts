@@ -1,12 +1,24 @@
 import { create } from 'zustand';
-import { makeTimelineId, normalizeTimelineClip } from '../domain/timelineUtils';
+import { getTimelineDuration, makeTimelineId, normalizeTimelineClip } from '../domain/timelineUtils';
 import type { TimelineClip, TimelineTrack } from '../domain/types';
+import {
+  clampTimelineZoom,
+  getTimelineContentWidthPx,
+} from '../timeline/timelineLayout';
+import { DEFAULT_LAB_CLIPS } from '../timeline/timelineBridgeSync';
 
 const initialTracks: TimelineTrack[] = [
   { id: 'avatar-cory', kind: 'avatar', label: 'cory', characterId: 'cory' },
   { id: 'camera-main', kind: 'camera', label: 'camera' },
   { id: 'audio-main', kind: 'audio', label: 'audio' },
 ];
+
+function insertTrack(tracks: TimelineTrack[], track: TimelineTrack, insertIndex?: number): TimelineTrack[] {
+  if (insertIndex === undefined || insertIndex < 0 || insertIndex >= tracks.length) {
+    return [...tracks, track];
+  }
+  return [...tracks.slice(0, insertIndex), track, ...tracks.slice(insertIndex)];
+}
 
 type TimelineState = {
   tracks: TimelineTrack[];
@@ -15,15 +27,19 @@ type TimelineState = {
   playing: boolean;
   loop: boolean;
   timeScale: number;
+  /** Preview zoom for timeline lane width (does not change clip frame data). */
+  timelineZoom: number;
   fps: number;
 };
 
 type TimelineActions = {
-  addAvatarTrack: (input: { characterId: string; label?: string }) => string;
-  addCameraTrack: (input?: { label?: string }) => string;
-  addAudioTrack: (input?: { label?: string }) => string;
+  addAvatarTrack: (input: { characterId: string; label?: string; insertIndex?: number }) => string;
+  addCameraTrack: (input?: { label?: string; insertIndex?: number }) => string;
+  addAudioTrack: (input?: { label?: string; insertIndex?: number }) => string;
   removeTrack: (id: string) => void;
   updateTrack: (id: string, patch: Partial<TimelineTrack>) => void;
+  moveTrack: (id: string, direction: 'up' | 'down') => void;
+  reorderTrack: (id: string, toIndex: number) => void;
   addClip: (input: Omit<TimelineClip, 'id'>) => string;
   updateClip: (id: string, patch: Partial<TimelineClip>) => void;
   removeClip: (id: string) => void;
@@ -33,33 +49,44 @@ type TimelineActions = {
   setPlaying: (playing: boolean) => void;
   setLoop: (loop: boolean) => void;
   setTimeScale: (scale: number) => void;
+  setTimelineZoom: (zoom: number) => void;
+  adjustTimelineZoom: (
+    factor: number,
+    scrollEl?: HTMLElement | null,
+    anchorClientX?: number,
+  ) => void;
   reset: () => void;
 };
 
 export const useTimelineStore = create<TimelineState & TimelineActions>((set, get) => ({
   tracks: initialTracks,
-  clips: [],
+  clips: DEFAULT_LAB_CLIPS,
   currentFrame: 1,
-  playing: true,
+  playing: false,
   loop: true,
   timeScale: 1,
+  timelineZoom: 1,
   fps: 30,
 
-  addAvatarTrack: ({ characterId, label }) => {
+  addAvatarTrack: ({ characterId, label, insertIndex }) => {
     const id = makeTimelineId('avatar');
     set((state) => ({
-      tracks: [...state.tracks, { id, kind: 'avatar', label: label ?? characterId, characterId }],
+      tracks: insertTrack(state.tracks, { id, kind: 'avatar', label: label ?? characterId, characterId }, insertIndex),
     }));
     return id;
   },
-  addCameraTrack: ({ label } = {}) => {
+  addCameraTrack: ({ label, insertIndex } = {}) => {
     const id = makeTimelineId('camera');
-    set((state) => ({ tracks: [...state.tracks, { id, kind: 'camera', label: label ?? 'camera' }] }));
+    set((state) => ({
+      tracks: insertTrack(state.tracks, { id, kind: 'camera', label: label ?? 'camera' }, insertIndex),
+    }));
     return id;
   },
-  addAudioTrack: ({ label } = {}) => {
+  addAudioTrack: ({ label, insertIndex } = {}) => {
     const id = makeTimelineId('audio');
-    set((state) => ({ tracks: [...state.tracks, { id, kind: 'audio', label: label ?? 'audio' }] }));
+    set((state) => ({
+      tracks: insertTrack(state.tracks, { id, kind: 'audio', label: label ?? 'audio' }, insertIndex),
+    }));
     return id;
   },
   removeTrack: (id) =>
@@ -71,6 +98,28 @@ export const useTimelineStore = create<TimelineState & TimelineActions>((set, ge
     set((state) => ({
       tracks: state.tracks.map((track) => (track.id === id ? { ...track, ...patch } : track)),
     })),
+  moveTrack: (id, direction) =>
+    set((state) => {
+      const fromIndex = state.tracks.findIndex((track) => track.id === id);
+      if (fromIndex < 0) return state;
+      const toIndex = direction === 'up' ? fromIndex - 1 : fromIndex + 1;
+      if (toIndex < 0 || toIndex >= state.tracks.length) return state;
+      const next = [...state.tracks];
+      const [moved] = next.splice(fromIndex, 1);
+      next.splice(toIndex, 0, moved);
+      return { tracks: next };
+    }),
+  reorderTrack: (id, toIndex) =>
+    set((state) => {
+      const fromIndex = state.tracks.findIndex((track) => track.id === id);
+      if (fromIndex < 0) return state;
+      const clamped = Math.max(0, Math.min(state.tracks.length - 1, toIndex));
+      if (clamped === fromIndex) return state;
+      const next = [...state.tracks];
+      const [moved] = next.splice(fromIndex, 1);
+      next.splice(clamped, 0, moved);
+      return { tracks: next };
+    }),
   addClip: (input) => {
     const id = makeTimelineId(input.trackKind);
     set((state) => ({ clips: [...state.clips, normalizeTimelineClip({ id, ...input })] }));
@@ -126,14 +175,38 @@ export const useTimelineStore = create<TimelineState & TimelineActions>((set, ge
   setPlaying: (playing) => set({ playing }),
   setLoop: (loop) => set({ loop }),
   setTimeScale: (scale) => set({ timeScale: Math.max(0.05, scale) }),
+  setTimelineZoom: (zoom) => set({ timelineZoom: clampTimelineZoom(zoom) }),
+  adjustTimelineZoom: (factor, scrollEl, anchorClientX) => {
+    const state = get();
+    const totalFrames = getTimelineDuration(state.clips, 120);
+    const oldZoom = state.timelineZoom;
+    const newZoom = clampTimelineZoom(oldZoom * factor);
+    if (newZoom === oldZoom) return;
+
+    set({ timelineZoom: newZoom });
+
+    if (!scrollEl || anchorClientX === undefined) return;
+
+    const rect = scrollEl.getBoundingClientRect();
+    const laneX = anchorClientX - rect.left + scrollEl.scrollLeft;
+    const oldWidth = getTimelineContentWidthPx(totalFrames, oldZoom);
+    const frameRatio = oldWidth > 0 ? laneX / oldWidth : 0;
+    const newWidth = getTimelineContentWidthPx(totalFrames, newZoom);
+    const nextScrollLeft = Math.max(0, frameRatio * newWidth - (anchorClientX - rect.left));
+
+    queueMicrotask(() => {
+      scrollEl.scrollLeft = nextScrollLeft;
+    });
+  },
   reset: () =>
     set({
       tracks: initialTracks,
-      clips: [],
+      clips: DEFAULT_LAB_CLIPS,
       currentFrame: 1,
-      playing: true,
+      playing: false,
       loop: true,
       timeScale: 1,
+      timelineZoom: 1,
       fps: 30,
     }),
 }));

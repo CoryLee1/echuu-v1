@@ -1,16 +1,16 @@
+import { useState } from 'react';
 import { dropEventToFrame } from './dnd/frameMath';
-import { TrackHeader } from './TrackHeader';
+import {
+  addClipForPayload,
+  isEchuuAssetDrag,
+  readAssetPayload,
+  targetTrackKindFor,
+} from './dnd/payloadDrop';
+import { TRACK_REORDER_MIME, TrackHeader } from './TrackHeader';
 import { TimelineClip } from './TimelineClip';
-import type { CameraPreset, TimelineTrack as TimelineTrackType } from '../domain/types';
+import type { TimelineTrack as TimelineTrackType } from '../domain/types';
 import { getTimelineDuration } from '../domain/timelineUtils';
-import { useLibraryStore } from '../store/useLibraryStore';
 import { useTimelineStore } from '../store/useTimelineStore';
-
-type AssetPayload =
-  | { kind: 'character'; id: string }
-  | { kind: 'motion'; id: string }
-  | { kind: 'audio'; id: string }
-  | { kind: 'camera-preset'; id: string };
 
 const trackHeights: Record<TimelineTrackType['kind'], string> = {
   avatar: 'h-11',
@@ -18,108 +18,151 @@ const trackHeights: Record<TimelineTrackType['kind'], string> = {
   audio: 'h-9',
 };
 
-const cameraPresetIds: Record<string, CameraPreset> = {
-  front: 'front',
-  back: 'back',
-  left: 'left',
-  right: 'right',
-  top: 'top',
-  bottom: 'bottom',
-  orbit: 'orbit',
-  free: 'free',
-  dollycurve: 'dollycurve',
+type TimelineTrackProps = {
+  track: TimelineTrackType;
+  part?: 'row' | 'header' | 'body';
+  trackIndex?: number;
 };
 
-export function TimelineTrack({ track }: { track: TimelineTrackType }) {
+export function TimelineTrack({ track, part = 'row', trackIndex = 0 }: TimelineTrackProps) {
+  const tracks = useTimelineStore((state) => state.tracks);
   const clips = useTimelineStore((state) => state.clips);
+  const [isDragHover, setIsDragHover] = useState(false);
+  const [reorderEdge, setReorderEdge] = useState<'top' | 'bottom' | null>(null);
   const totalFrames = getTimelineDuration(clips, 120);
   const trackClips = clips.filter((clip) => clip.trackId === track.id);
   const heightClass = trackHeights[track.kind] ?? 'h-11';
+  const resolvedIndex = trackIndex >= 0 ? trackIndex : tracks.findIndex((entry) => entry.id === track.id);
 
   const handleDrop: React.DragEventHandler<HTMLDivElement> = (event) => {
+    setIsDragHover(false);
+    const payload = readAssetPayload(event.dataTransfer);
+    if (!payload) return;
     event.preventDefault();
-    const raw = event.dataTransfer.getData('application/x-echuu-asset');
-    if (!raw) return;
-    let payload: AssetPayload;
-    try {
-      payload = JSON.parse(raw) as AssetPayload;
-    } catch {
-      return;
-    }
+    event.stopPropagation();
+
     const rect = event.currentTarget.getBoundingClientRect();
     const frame = Math.max(1, dropEventToFrame(event.clientX, rect, totalFrames));
-    const store = useTimelineStore.getState();
-    const library = useLibraryStore.getState();
 
-    if (track.kind === 'avatar' && payload.kind === 'motion') {
-      const motion = library.animations.find((item) => item.id === payload.id);
-      store.addClip({
-        trackKind: 'avatar',
-        trackId: track.id,
-        label: motion?.name.replace(/\.[^.]+$/, '') ?? 'Motion',
-        startFrame: frame,
-        durationFrames: 72,
-        enabled: true,
-        sourceAnimationId: payload.id,
-        sourceCharacterId: track.characterId,
-        speed: 1,
-        blendIn: 6,
-        blendOut: 6,
+    if (track.kind === 'avatar' && payload.kind === 'character') {
+      useTimelineStore.getState().updateTrack(track.id, {
+        characterId: payload.id,
+        label: payload.id,
       });
       return;
     }
 
-    if (track.kind === 'audio' && payload.kind === 'audio') {
-      const audio = library.audios.find((item) => item.id === payload.id);
-      const fps = store.fps;
-      const durationFrames = audio?.durationSeconds ? Math.max(1, Math.round(audio.durationSeconds * fps)) : 90;
-      store.addClip({
-        trackKind: 'audio',
-        trackId: track.id,
-        label: audio?.name.replace(/\.[^.]+$/, '') ?? 'Audio',
-        startFrame: frame,
-        durationFrames,
-        enabled: true,
-        sourceAudioId: payload.id,
-        volume: 1,
-        speed: 1,
-      });
+    if (targetTrackKindFor(payload) === track.kind) {
+      addClipForPayload(payload, track.id, track.kind, frame, track.characterId);
       return;
     }
 
-    if (track.kind === 'camera' && payload.kind === 'camera-preset') {
-      const preset = cameraPresetIds[payload.id.replace(/^preset-/, '')] ?? 'front';
-      store.addClip({
-        trackKind: 'camera',
-        trackId: track.id,
-        label: preset,
-        startFrame: frame,
-        durationFrames: 60,
-        enabled: true,
-        cameraMode: preset === 'dollycurve' ? 'dollycurve' : 'preset',
-        cameraPreset: preset,
-        blendIn: 8,
-        blendOut: 8,
-      });
-      return;
-    }
-
-    // Fallback: just move the playhead
-    store.setCurrentFrame(frame);
+    useTimelineStore.getState().setCurrentFrame(frame);
   };
 
+  const handleDragOver: React.DragEventHandler<HTMLDivElement> = (event) => {
+    if (!isEchuuAssetDrag(event.dataTransfer.types)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.dataTransfer.dropEffect = 'copy';
+    if (!isDragHover) setIsDragHover(true);
+  };
+
+  const handleRowDragOver: React.DragEventHandler<HTMLDivElement> = (event) => {
+    if (!event.dataTransfer.types.includes(TRACK_REORDER_MIME)) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'move';
+    const rect = event.currentTarget.getBoundingClientRect();
+    const edge = event.clientY - rect.top < rect.height / 2 ? 'top' : 'bottom';
+    if (edge !== reorderEdge) setReorderEdge(edge);
+  };
+
+  const handleRowDrop: React.DragEventHandler<HTMLDivElement> = (event) => {
+    const sourceId = event.dataTransfer.getData(TRACK_REORDER_MIME);
+    if (!sourceId || sourceId === track.id) {
+      setReorderEdge(null);
+      return;
+    }
+    event.preventDefault();
+    const target = reorderEdge === 'bottom' ? resolvedIndex + 1 : resolvedIndex;
+    setReorderEdge(null);
+    useTimelineStore.getState().reorderTrack(sourceId, target);
+  };
+
+  if (part === 'header') {
+    return (
+      <div className={`${heightClass} shrink-0 border-b border-[var(--lab-border)]`}>
+        <TrackHeader track={track} />
+      </div>
+    );
+  }
+
+  if (part === 'body') {
+    return (
+      <div
+        data-timeline-track-body="true"
+        className={`relative ${heightClass} shrink-0 border-b border-[var(--lab-border)] transition-colors ${
+          isDragHover
+            ? 'bg-[rgba(56,189,248,0.10)] outline outline-1 outline-[var(--lab-cyan)]'
+            : 'bg-[rgba(255,255,255,0.015)]'
+        }`}
+        onDragOver={(event) => {
+          if (event.dataTransfer.types.includes(TRACK_REORDER_MIME)) {
+            handleRowDragOver(event);
+            return;
+          }
+          handleDragOver(event);
+        }}
+        onDragLeave={() => {
+          setIsDragHover(false);
+          setReorderEdge(null);
+        }}
+        onDrop={(event) => {
+          if (event.dataTransfer.types.includes(TRACK_REORDER_MIME)) {
+            handleRowDrop(event);
+            return;
+          }
+          handleDrop(event);
+        }}
+      >
+        {reorderEdge ? (
+          <div
+            className={`pointer-events-none absolute inset-x-0 z-10 h-0.5 bg-[var(--lab-cyan)] ${
+              reorderEdge === 'top' ? 'top-0' : 'bottom-0'
+            }`}
+          />
+        ) : null}
+        {trackClips.map((clip) => (
+          <TimelineClip key={clip.id} clip={clip} />
+        ))}
+      </div>
+    );
+  }
+
   return (
-    <div className={`grid ${heightClass} grid-cols-[112px_minmax(0,1fr)] border-b border-[var(--lab-border)]`}>
+    <div
+      className={`relative grid ${heightClass} grid-cols-[120px_minmax(0,1fr)] border-b border-[var(--lab-border)]`}
+      onDragOver={handleRowDragOver}
+      onDragLeave={() => setReorderEdge(null)}
+      onDrop={handleRowDrop}
+    >
+      {reorderEdge ? (
+        <div
+          className={`pointer-events-none absolute inset-x-0 z-10 h-0.5 bg-[var(--lab-cyan)] ${
+            reorderEdge === 'top' ? 'top-0' : 'bottom-0'
+          }`}
+        />
+      ) : null}
       <TrackHeader track={track} />
       <div
         data-timeline-track-body="true"
-        className="relative min-w-0 bg-[rgba(255,255,255,0.015)]"
-        onDragOver={(event) => {
-          if (event.dataTransfer.types.includes('application/x-echuu-asset')) {
-            event.preventDefault();
-            event.dataTransfer.dropEffect = 'copy';
-          }
-        }}
+        className={`relative min-w-0 transition-colors ${
+          isDragHover
+            ? 'bg-[rgba(56,189,248,0.10)] outline outline-1 outline-[var(--lab-cyan)]'
+            : 'bg-[rgba(255,255,255,0.015)]'
+        }`}
+        onDragOver={handleDragOver}
+        onDragLeave={() => setIsDragHover(false)}
         onDrop={handleDrop}
       >
         {trackClips.map((clip) => (

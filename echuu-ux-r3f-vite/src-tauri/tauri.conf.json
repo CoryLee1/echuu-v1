@@ -1,18 +1,18 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-  "productName": "Echuu Lab",
+  "productName": "Echuu Studio",
   "version": "0.1.0",
-  "identifier": "com.echuu.lab",
+  "identifier": "com.echuu.studio",
   "build": {
     "frontendDist": "../dist",
     "devUrl": "http://127.0.0.1:5174",
     "beforeDevCommand": "npm run dev",
-    "beforeBuildCommand": "npm run build"
+    "beforeBuildCommand": "npm run build:dressing-room"
   },
   "app": {
     "windows": [
       {
-        "title": "Echuu Lab",
+        "title": "Echuu Studio",
         "width": 1600,
         "height": 1000,
         "minWidth": 1200,
@@ -31,9 +31,9 @@
     "active": true,
     "category": "Productivity",
     "copyright": "Copyrights belongs to Anngel LLC & Echuu.",
-    "shortDescription": "Echuu VRM dressing room lab",
-    "longDescription": "Professional VRM dressing-room editor: timeline, gizmo, retarget, video export.",
-    "targets": "all",
+    "shortDescription": "Echuu Studio — VRM dressing room",
+    "longDescription": "Echuu Studio: professional VRM dressing-room editor with timeline, gizmo, retarget, and video export.",
+    "targets": ["nsis"],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
