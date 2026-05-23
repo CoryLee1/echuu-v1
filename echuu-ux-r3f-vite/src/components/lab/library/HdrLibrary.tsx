@@ -1,6 +1,7 @@
 import { AssetTile } from './AssetTile';
 import { DropZone } from './DropZone';
 import { useLibraryStore } from '../store/useLibraryStore';
+import { EmptyState } from '../ui/empty-state';
 
 export function HdrLibrary() {
   const hdrUrl = useLibraryStore((state) => state.hdrUrl);
@@ -17,7 +18,11 @@ export function HdrLibrary() {
       >
         Drop HDR/EXR environment files or click to import
       </DropZone>
-      <AssetTile id="active-hdr" name={hdrUrl.split('/').pop() || 'Current HDR'} kind="hdr" draggable={false} />
+      {hdrUrl ? (
+        <AssetTile id="active-hdr" name={hdrUrl.split('/').pop() || 'Current HDR'} kind="hdr" draggable={false} />
+      ) : (
+        <EmptyState title="No environment" hint="Drop an HDR or EXR sky to light the stage." />
+      )}
     </div>
   );
 }

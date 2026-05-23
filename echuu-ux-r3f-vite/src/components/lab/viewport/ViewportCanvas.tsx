@@ -2,13 +2,14 @@ import { Canvas, useThree } from '@react-three/fiber';
 import { OrbitControls, Stats } from '@react-three/drei';
 import { Select, Selection } from '@react-three/postprocessing';
 import { type CameraAction } from 'dollycurve';
-import { type MutableRefObject, Suspense, useEffect } from 'react';
+import { type MutableRefObject, Suspense, useEffect, useState } from 'react';
 import * as THREE from 'three';
 import { DollyCameraRig, getTransformedModelCenter } from './DollyCameraRig';
 import { SceneEffects } from './SceneEffects';
 import { SceneLighting } from './SceneLighting';
 import { ViewportGrid } from './ViewportGrid';
 import { VrmActor } from './VrmActor';
+import { LoadingSkeleton } from '../ui/loading-skeleton';
 import type {
   AnimationItem,
   CameraPreset,
@@ -152,6 +153,8 @@ export function ViewportCanvas({
   onBounds: (bounds: VrmBounds | null) => void;
   onReport: (report: RetargetReport) => void;
 }) {
+  const [firstReady, setFirstReady] = useState(false);
+
   return (
     <div className={`vrm-stage-wrap${settings.transparentBackground ? ' vrm-stage-wrap--transparent' : ''}`}>
       <Canvas
@@ -182,11 +185,20 @@ export function ViewportCanvas({
           bounds={bounds}
           hdrUrl={hdrUrl}
           onVrmLoaded={onVrmLoaded}
-          onModelInfo={onModelInfo}
+          onModelInfo={(info) => {
+            if (info) setFirstReady(true);
+            onModelInfo(info);
+          }}
           onBounds={onBounds}
           onReport={onReport}
         />
       </Canvas>
+      {!firstReady ? (
+        <div className="pointer-events-none absolute left-4 top-4 w-44 rounded-md border border-[var(--lab-border)] bg-[rgba(10,14,20,0.72)] p-3 backdrop-blur">
+          <LoadingSkeleton className="mb-2 h-3 w-24" />
+          <LoadingSkeleton className="h-8 w-full" />
+        </div>
+      ) : null}
       <div className="vrm-stage-overlay">
         <strong>{overlayTitle}</strong>
         <span>{overlaySubtitle}</span>

@@ -2,6 +2,7 @@ import { AssetTile } from './AssetTile';
 import { DropZone } from './DropZone';
 import { makeObjectUrlAsset } from './fileAssets';
 import { useLibraryStore } from '../store/useLibraryStore';
+import { EmptyState } from '../ui/empty-state';
 
 export function CharacterLibrary() {
   const characters = useLibraryStore((state) => state.characters);
@@ -13,20 +14,24 @@ export function CharacterLibrary() {
       <DropZone accept=".vrm,.glb,.gltf" onFiles={(files) => files.forEach((file) => addCharacter(makeObjectUrlAsset(file)))}>
         Drop VRM/GLB files or click to import
       </DropZone>
-      <div className="grid grid-cols-2 gap-2">
-        {characters.map((character) => (
-          <AssetTile
-            key={character.id}
-            id={character.id}
-            name={character.name}
-            kind="character"
-            onRemove={characters.length > 1 ? () => removeCharacter(character.id) : undefined}
-            onDragStart={(event) => {
-              event.dataTransfer.setData('application/x-echuu-asset', JSON.stringify({ kind: 'character', id: character.id }));
-            }}
-          />
-        ))}
-      </div>
+      {characters.length === 0 ? (
+        <EmptyState title="No characters" hint="Drop a VRM, GLB, or GLTF file to start." />
+      ) : (
+        <div className="grid grid-cols-2 gap-2">
+          {characters.map((character) => (
+            <AssetTile
+              key={character.id}
+              id={character.id}
+              name={character.name}
+              kind="character"
+              onRemove={characters.length > 1 ? () => removeCharacter(character.id) : undefined}
+              onDragStart={(event) => {
+                event.dataTransfer.setData('application/x-echuu-asset', JSON.stringify({ kind: 'character', id: character.id }));
+              }}
+            />
+          ))}
+        </div>
+      )}
     </div>
   );
 }
