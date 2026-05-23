@@ -35,6 +35,8 @@ function ViewportScene({
   restartSignal,
   bounds,
   hdrUrl,
+  lutTexture,
+  curveLutTexture,
   gizmoMode,
   onVrmLoaded,
   onModelInfo,
@@ -43,6 +45,7 @@ function ViewportScene({
   onSelectActor,
   onTransformChange,
   onTransformEnd,
+  blendshapeValues,
 }: {
   modelUrl: string;
   animation: AnimationItem | null;
@@ -58,6 +61,8 @@ function ViewportScene({
   restartSignal: number;
   bounds: VrmBounds | null;
   hdrUrl: string;
+  lutTexture?: THREE.Data3DTexture | null;
+  curveLutTexture?: THREE.Data3DTexture | null;
   gizmoMode?: GizmoMode;
   onVrmLoaded: (vrm: VRM | null) => void;
   onModelInfo: (info: VrmModelInfo | null) => void;
@@ -66,6 +71,7 @@ function ViewportScene({
   onSelectActor?: () => void;
   onTransformChange?: (patch: TransformChange) => void;
   onTransformEnd?: () => void;
+  blendshapeValues?: Record<string, number>;
 }) {
   const { gl } = useThree();
   const orbitTarget = getTransformedModelCenter(bounds, settings);
@@ -109,10 +115,11 @@ function ViewportScene({
               onSelect={onSelectActor}
               onTransformChange={onTransformChange}
               onTransformEnd={onTransformEnd}
+              blendshapeValues={blendshapeValues}
             />
           </Select>
         </Suspense>
-        <SceneEffects settings={settings} />
+        <SceneEffects settings={settings} lutTexture={lutTexture} curveLutTexture={curveLutTexture} />
       </Selection>
       {!dollyEnabled ? <OrbitControls target={orbitTarget} enableDamping dampingFactor={0.08} /> : null}
       {settings.showStats ? <Stats /> : null}
@@ -136,6 +143,8 @@ export function ViewportCanvas({
   restartSignal,
   bounds,
   hdrUrl,
+  lutTexture,
+  curveLutTexture,
   overlayTitle,
   overlaySubtitle,
   gizmoMode,
@@ -146,6 +155,7 @@ export function ViewportCanvas({
   onSelectActor,
   onTransformChange,
   onTransformEnd,
+  blendshapeValues,
 }: {
   canvasRef: MutableRefObject<HTMLCanvasElement | null>;
   modelUrl: string;
@@ -162,6 +172,8 @@ export function ViewportCanvas({
   restartSignal: number;
   bounds: VrmBounds | null;
   hdrUrl: string;
+  lutTexture?: THREE.Data3DTexture | null;
+  curveLutTexture?: THREE.Data3DTexture | null;
   overlayTitle: string;
   overlaySubtitle: string;
   gizmoMode?: GizmoMode;
@@ -172,6 +184,7 @@ export function ViewportCanvas({
   onSelectActor?: () => void;
   onTransformChange?: (patch: TransformChange) => void;
   onTransformEnd?: () => void;
+  blendshapeValues?: Record<string, number>;
 }) {
   const [firstReady, setFirstReady] = useState(false);
 
@@ -204,6 +217,8 @@ export function ViewportCanvas({
           restartSignal={restartSignal}
           bounds={bounds}
           hdrUrl={hdrUrl}
+          lutTexture={lutTexture}
+          curveLutTexture={curveLutTexture}
           gizmoMode={gizmoMode}
           onVrmLoaded={onVrmLoaded}
           onModelInfo={(info) => {
@@ -215,6 +230,7 @@ export function ViewportCanvas({
           onSelectActor={onSelectActor}
           onTransformChange={onTransformChange}
           onTransformEnd={onTransformEnd}
+          blendshapeValues={blendshapeValues}
         />
       </Canvas>
       {!firstReady ? (

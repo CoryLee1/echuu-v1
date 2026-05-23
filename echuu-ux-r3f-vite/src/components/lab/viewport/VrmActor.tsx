@@ -112,6 +112,7 @@ export function VrmActor({
   onSelect,
   onTransformChange,
   onTransformEnd,
+  blendshapeValues,
 }: {
   modelUrl: string;
   animation: AnimationItem | null;
@@ -129,6 +130,7 @@ export function VrmActor({
   onSelect?: () => void;
   onTransformChange?: (patch: TransformChange) => void;
   onTransformEnd?: () => void;
+  blendshapeValues?: Record<string, number>;
 }) {
   const gltf = useLoader(GLTFLoader, modelUrl, (loader) => {
     loader.register((parser) => new VRMLoaderPlugin(parser));
@@ -210,6 +212,7 @@ export function VrmActor({
   }, [settings.avatarEffectColor, settings.avatarEffectMode, vrm]);
 
   const draggingRef = useRef(false);
+  const lastBlendshapeKeysRef = useRef<string[]>([]);
 
   useFrame((_, delta) => {
     const safeDelta = Math.min(delta, 1 / 24);
@@ -229,6 +232,18 @@ export function VrmActor({
       vrm.scene.position.set(settings.modelX, settings.modelY, settings.modelZ);
       vrm.scene.rotation.set(settings.modelRotX, settings.modelRotY, settings.modelRotZ);
       vrm.scene.scale.setScalar(settings.modelScale);
+    }
+    const expressionManager = (vrm as unknown as { expressionManager?: { setValue?: (name: string, value: number) => void; update?: () => void } }).expressionManager;
+    if (expressionManager?.setValue) {
+      const activeMap = blendshapeValues ?? {};
+      for (const key of lastBlendshapeKeysRef.current) {
+        if (!(key in activeMap)) expressionManager.setValue(key, 0);
+      }
+      for (const [key, value] of Object.entries(activeMap)) {
+        expressionManager.setValue(key, THREE.MathUtils.clamp(value, 0, 1));
+      }
+      lastBlendshapeKeysRef.current = Object.keys(activeMap);
+      expressionManager.update?.();
     }
     vrm.update(safeDelta);
   });

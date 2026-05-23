@@ -10,6 +10,7 @@ import {
 import { Button } from '../ui/button';
 
 export function ExportMenu({
+  onExportProject,
   onExportTimeline,
   onExportCamera,
   onExportBlender,
@@ -18,6 +19,7 @@ export function ExportMenu({
   onImportTimeline,
   onImportCamera,
 }: {
+  onExportProject: () => void;
   onExportTimeline: () => void;
   onExportCamera: () => void;
   onExportBlender: () => void;
@@ -34,12 +36,14 @@ export function ExportMenu({
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="secondary" size="sm">
+          <Button variant="secondary" size="sm" data-tour="export">
             <Download size={14} className="mr-1" />
             Export
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
+          <DropdownMenuItem onSelect={onExportProject}>Echuu Project (.echuu)</DropdownMenuItem>
+          <DropdownMenuSeparator />
           <DropdownMenuItem onSelect={onExportTimeline}>Timeline JSON</DropdownMenuItem>
           <DropdownMenuItem onSelect={onExportCamera}>Camera JSON</DropdownMenuItem>
           <DropdownMenuItem onSelect={onExportBlender}>Blender JSON</DropdownMenuItem>
@@ -47,13 +51,13 @@ export function ExportMenu({
           <DropdownMenuSeparator />
           <DropdownMenuItem onSelect={() => transferInputRef.current?.click()}>
             <Upload size={14} className="mr-2" />
-            Import transfer JSON
+            Import Project / Transfer (.echuu / .json)
           </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => timelineInputRef.current?.click()}>Import timeline JSON</DropdownMenuItem>
           <DropdownMenuItem onSelect={() => cameraInputRef.current?.click()}>Import camera JSON</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      <input ref={transferInputRef} type="file" accept=".json,application/json" hidden onChange={onImportTransfer} />
+      <input ref={transferInputRef} type="file" accept=".echuu,.json,application/json" hidden onChange={onImportTransfer} />
       <input ref={timelineInputRef} type="file" accept=".json,application/json" hidden onChange={onImportTimeline} />
       <input ref={cameraInputRef} type="file" accept=".json,application/json" hidden onChange={onImportCamera} />
     </>

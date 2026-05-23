@@ -21,7 +21,12 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
+      three: path.resolve(__dirname, './node_modules/three'),
     },
+    dedupe: ['three', 'postprocessing', '@react-three/fiber', '@react-three/drei', '@react-three/postprocessing'],
+  },
+  optimizeDeps: {
+    include: ['three', 'postprocessing', '@react-three/fiber', '@react-three/drei', '@react-three/postprocessing'],
   },
   build: {
     // tauri uses the matched window size, but smaller assets render faster

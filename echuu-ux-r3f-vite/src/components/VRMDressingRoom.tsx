@@ -28,15 +28,21 @@ import {
   type CameraAction,
   type SharedXView,
 } from 'dollycurve';
-import { type ChangeEvent, type MutableRefObject, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { type ChangeEvent, type MutableRefObject, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BlendFunction, KernelSize } from 'postprocessing';
 import * as THREE from 'three';
 import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { LUTCubeLoader } from 'three/examples/jsm/loaders/LUTCubeLoader.js';
+import { LUT3dlLoader } from 'three/examples/jsm/loaders/LUT3dlLoader.js';
+import { driver } from 'driver.js';
+import 'driver.js/dist/driver.css';
+import * as ColorWheel from 'react-hsv-ring';
 import { remapAnimationToVrm } from '../lib/vrmRetarget';
 import { publicUrl } from '../lib/publicUrl';
 import { LabShell } from './lab/shell/LabShell';
 import { ChromeTopbar } from './lab/topbar/ChromeTopbar';
+import { LabProductDialogs } from './lab/topbar/LabProductDialogs';
 import { TimelineToolbar } from './lab/topbar/TimelineToolbar';
 import { LibraryRail } from './lab/library/LibraryRail';
 import { InspectorPanel2, type InspectorTabId } from './lab/inspector/InspectorPanel2';
@@ -51,6 +57,8 @@ import { SceneLighting } from './lab/viewport/SceneLighting';
 import { ViewportGrid } from './lab/viewport/ViewportGrid';
 import { ViewportCanvas } from './lab/viewport/ViewportCanvas';
 import { VrmActor } from './lab/viewport/VrmActor';
+import { useI18n } from '../hooks/use-i18n';
+import { Player as RemotionPlayer } from '@remotion/player';
 import './VRMDressingRoom.css';
 
 type AnimationItem = {
@@ -72,7 +80,7 @@ type AudioItem = {
   durationSeconds?: number;
 };
 
-type TimelineTrack = 'avatar' | 'camera' | 'audio';
+type TimelineTrack = 'avatar' | 'camera' | 'audio' | 'blendshape';
 
 type TimelineClip = {
   id: string;
@@ -84,6 +92,12 @@ type TimelineClip = {
   sourceCharacterId?: string;
   sourceAnimationId?: string;
   sourceAudioId?: string;
+  sourceBlendshape?: string;
+  blendValue?: number;
+  bezierInX?: number;
+  bezierInY?: number;
+  bezierOutX?: number;
+  bezierOutY?: number;
   cameraPreset?: CameraPreset;
   cameraMode?: 'preset' | 'dollycurve';
   offsetFrame?: number;
@@ -115,6 +129,41 @@ type RenderSettings = {
   avatarEffectStrength: number;
   avatarEffectGranularity: number;
   avatarEffectColor: string;
+  postProcessingEnabled: boolean;
+  ppAvatarFxEnabled: boolean;
+  ppColorAdjustEnabled: boolean;
+  ppCurveLutEnabled: boolean;
+  ppImportedLutEnabled: boolean;
+  cssBrightness: number;
+  cssContrast: number;
+  cssSaturation: number;
+  cssHueRotate: number;
+  cssSepia: number;
+  ppHue: number;
+  ppSaturation: number;
+  ppBrightness: number;
+  ppContrast: number;
+  curveEnabled: boolean;
+  curveMaster: number;
+  curveR: number;
+  curveG: number;
+  curveB: number;
+  curveA: number;
+  curvePointsMaster: number[];
+  curvePointsR: number[];
+  curvePointsG: number[];
+  curvePointsB: number[];
+  liftX: number;
+  liftY: number;
+  liftStrength: number;
+  gammaX: number;
+  gammaY: number;
+  gammaStrength: number;
+  gainX: number;
+  gainY: number;
+  gainStrength: number;
+  lutEnabled: boolean;
+  lutTetrahedral: boolean;
 };
 
 type AvatarEffectMode = 'none' | 'outline' | 'poster' | 'bitmap' | 'ascii' | 'sprint';
@@ -174,9 +223,64 @@ type TransferJson = {
   };
 };
 
+type EchuuProjectPackage = {
+  kind: 'echuu-project-package';
+  version: 1;
+  schemaVersion: 'echuu.project.v1';
+  exportedAt: string;
+  fileExtension: '.echuu';
+  mimeType: 'application/vnd.echuu+json';
+  integrity?: {
+    algorithm: 'SHA-256';
+    hash: string;
+    covers: 'package-without-integrity';
+  };
+  manifest: {
+    app: 'echuu-ux-r3f-vite';
+    route: '/vrm-dressing-room';
+    rights: string;
+    title: string;
+    activeCharacterId: string | null;
+    activeAnimationId: string | null;
+    fps: number;
+    durationFrames: number;
+    clipCount: number;
+    effects: {
+      postProcessingEnabled: boolean;
+      curveEnabled: boolean;
+      importedLutEnabled: boolean;
+      avatarFxEnabled: boolean;
+    };
+    ecosystemTargets: Array<'echuu' | 'vite-r3f' | 'blender'>;
+  };
+  aiReconstruction: {
+    goal: string;
+    entryComponent: string;
+    rules: string[];
+    requiredRuntime: string[];
+    r3fReplayContract: {
+      canvas: Record<string, unknown>;
+      frameEvaluation: Record<string, string>;
+      avatar: Record<string, unknown>;
+      camera: Record<string, unknown>;
+      render: Record<string, unknown>;
+      postProcessing: Record<string, unknown>;
+    };
+  };
+  scene: {
+    transfer: TransferJson;
+    timeline: unknown;
+    migration: unknown;
+    blender: unknown;
+  };
+};
+
 const DEFAULT_VRM = publicUrl('assets/loading/corynorootbone.vrm');
 const DEFAULT_FBX = publicUrl('assets/loading/Running.fbx');
 const DEFAULT_HDR = publicUrl('assets/loading/HDR_IntoTheClouds__38_.HDR');
+const DRESSING_ROOM_TOUR_KEY = 'echuu-vrm-dressing-room-tour-v1';
+const ECHUU_PROJECT_KIND = 'echuu-project-package';
+const ECHUU_SCHEMA_VERSION = 'echuu.project.v1';
 
 const defaultAnimations: AnimationItem[] = [
   { id: 'running', name: 'Running.fbx', url: DEFAULT_FBX },
@@ -215,6 +319,19 @@ const defaultTimelineClips: TimelineClip[] = [
   },
 ];
 
+const defaultBlendshapeOptions = [
+  'aa',
+  'ih',
+  'ou',
+  'ee',
+  'oh',
+  'blink',
+  'happy',
+  'angry',
+  'sad',
+  'relaxed',
+] as const;
+
 const defaultRenderSettings: RenderSettings = {
   envIntensity: 1,
   ambient: 0.55,
@@ -237,7 +354,177 @@ const defaultRenderSettings: RenderSettings = {
   avatarEffectStrength: 0.65,
   avatarEffectGranularity: 18,
   avatarEffectColor: '#3d0bc4',
+  postProcessingEnabled: true,
+  ppAvatarFxEnabled: true,
+  ppColorAdjustEnabled: true,
+  ppCurveLutEnabled: true,
+  ppImportedLutEnabled: true,
+  cssBrightness: 100,
+  cssContrast: 100,
+  cssSaturation: 100,
+  cssHueRotate: 0,
+  cssSepia: 0,
+  ppHue: 0,
+  ppSaturation: 0,
+  ppBrightness: 0,
+  ppContrast: 0,
+  curveEnabled: false,
+  curveMaster: 1,
+  curveR: 1,
+  curveG: 1,
+  curveB: 1,
+  curveA: 1,
+  curvePointsMaster: [0, 0.25, 0.5, 0.75, 1],
+  curvePointsR: [0, 0.25, 0.5, 0.75, 1],
+  curvePointsG: [0, 0.25, 0.5, 0.75, 1],
+  curvePointsB: [0, 0.25, 0.5, 0.75, 1],
+  liftX: 0,
+  liftY: 0,
+  liftStrength: 0,
+  gammaX: 0,
+  gammaY: 0,
+  gammaStrength: 0,
+  gainX: 0,
+  gainY: 0,
+  gainStrength: 0,
+  lutEnabled: false,
+  lutTetrahedral: true,
 };
+
+function applyCurveGamma(value: number, gamma: number) {
+  const safe = Math.max(0.05, gamma);
+  return Math.pow(THREE.MathUtils.clamp(value, 0, 1), 1 / safe);
+}
+
+function sampleCurvePoints(points: number[], t: number) {
+  const safeT = THREE.MathUtils.clamp(t, 0, 1);
+  if (!Array.isArray(points) || points.length < 2) return safeT;
+  const maxIndex = points.length - 1;
+  const scaled = safeT * maxIndex;
+  const i = Math.floor(scaled);
+  const frac = scaled - i;
+  const i0 = Math.max(0, i - 1);
+  const i1 = Math.max(0, Math.min(i, maxIndex));
+  const i2 = Math.max(0, Math.min(i + 1, maxIndex));
+  const i3 = Math.max(0, Math.min(i + 2, maxIndex));
+  const p0 = THREE.MathUtils.clamp(points[i0] ?? safeT, 0, 1);
+  const p1 = THREE.MathUtils.clamp(points[i1] ?? safeT, 0, 1);
+  const p2 = THREE.MathUtils.clamp(points[i2] ?? safeT, 0, 1);
+  const p3 = THREE.MathUtils.clamp(points[i3] ?? safeT, 0, 1);
+  const frac2 = frac * frac;
+  const frac3 = frac2 * frac;
+  const out = 0.5 * (
+    (2 * p1)
+    + (-p0 + p2) * frac
+    + (2 * p0 - 5 * p1 + 4 * p2 - p3) * frac2
+    + (-p0 + 3 * p1 - 3 * p2 + p3) * frac3
+  );
+  return THREE.MathUtils.clamp(out, 0, 1);
+}
+
+function hsvToRgb01(h: number, s: number, v: number): [number, number, number] {
+  const hh = ((h % 1) + 1) % 1;
+  const c = v * s;
+  const x = c * (1 - Math.abs(((hh * 6) % 2) - 1));
+  const m = v - c;
+  let r = 0;
+  let g = 0;
+  let b = 0;
+  if (hh < 1 / 6) [r, g, b] = [c, x, 0];
+  else if (hh < 2 / 6) [r, g, b] = [x, c, 0];
+  else if (hh < 3 / 6) [r, g, b] = [0, c, x];
+  else if (hh < 4 / 6) [r, g, b] = [0, x, c];
+  else if (hh < 5 / 6) [r, g, b] = [x, 0, c];
+  else [r, g, b] = [c, 0, x];
+  return [r + m, g + m, b + m];
+}
+
+function wheelTint(x: number, y: number) {
+  const sat = THREE.MathUtils.clamp(Math.sqrt(x * x + y * y), 0, 1);
+  if (sat < 1e-4) return [1, 1, 1] as const;
+  const hue = ((Math.atan2(y, x) / (Math.PI * 2)) + 1) % 1;
+  const [r, g, b] = hsvToRgb01(hue, sat, 1);
+  return [r, g, b] as const;
+}
+
+function wheelXYToHex(x: number, y: number) {
+  const sat = THREE.MathUtils.clamp(Math.sqrt(x * x + y * y), 0, 1);
+  if (sat < 1e-4) return '#ffffff';
+  const hue = ((Math.atan2(y, x) / (Math.PI * 2)) + 1) % 1;
+  const [r, g, b] = hsvToRgb01(hue, sat, 1);
+  return `#${new THREE.Color(r, g, b).getHexString()}`;
+}
+
+function wheelHexToXY(hex: string): [number, number] {
+  const color = new THREE.Color(hex);
+  const hsl = { h: 0, s: 0, l: 0 };
+  color.getHSL(hsl);
+  const sat = THREE.MathUtils.clamp(hsl.s, 0, 1);
+  if (sat < 1e-4) return [0, 0];
+  const angle = hsl.h * Math.PI * 2;
+  return [Math.cos(angle) * sat, Math.sin(angle) * sat];
+}
+
+function createRgbaCurveLutTexture(settings: RenderSettings, size = 32) {
+  const total = size * size * size * 4;
+  const data = new Uint8Array(total);
+  const liftTint = wheelTint(settings.liftX, settings.liftY);
+  const gammaTint = wheelTint(settings.gammaX, settings.gammaY);
+  const gainTint = wheelTint(settings.gainX, settings.gainY);
+  let ptr = 0;
+  for (let b = 0; b < size; b += 1) {
+    for (let g = 0; g < size; g += 1) {
+      for (let r = 0; r < size; r += 1) {
+        const rf = r / (size - 1);
+        const gf = g / (size - 1);
+        const bf = b / (size - 1);
+        const af = 1;
+        const master = Math.max(0.05, settings.curveMaster);
+        const masterR = sampleCurvePoints(settings.curvePointsMaster, rf);
+        const masterG = sampleCurvePoints(settings.curvePointsMaster, gf);
+        const masterB = sampleCurvePoints(settings.curvePointsMaster, bf);
+        const curveR = sampleCurvePoints(settings.curvePointsR, masterR);
+        const curveG = sampleCurvePoints(settings.curvePointsG, masterG);
+        const curveB = sampleCurvePoints(settings.curvePointsB, masterB);
+        const outR = applyCurveGamma(applyCurveGamma(curveR, settings.curveR), master);
+        const outG = applyCurveGamma(applyCurveGamma(curveG, settings.curveG), master);
+        const outB = applyCurveGamma(applyCurveGamma(curveB, settings.curveB), master);
+        const outA = applyCurveGamma(af, settings.curveA);
+        let lggR = outR + (liftTint[0] - 1) * settings.liftStrength * 0.35;
+        let lggG = outG + (liftTint[1] - 1) * settings.liftStrength * 0.35;
+        let lggB = outB + (liftTint[2] - 1) * settings.liftStrength * 0.35;
+
+        const gammaR = THREE.MathUtils.clamp(1 + (gammaTint[0] - 1) * settings.gammaStrength * 0.7, 0.05, 8);
+        const gammaG = THREE.MathUtils.clamp(1 + (gammaTint[1] - 1) * settings.gammaStrength * 0.7, 0.05, 8);
+        const gammaB = THREE.MathUtils.clamp(1 + (gammaTint[2] - 1) * settings.gammaStrength * 0.7, 0.05, 8);
+        lggR = Math.pow(Math.max(lggR, 0.0001), 1 / gammaR);
+        lggG = Math.pow(Math.max(lggG, 0.0001), 1 / gammaG);
+        lggB = Math.pow(Math.max(lggB, 0.0001), 1 / gammaB);
+
+        const gainR = 1 + (gainTint[0] - 1) * settings.gainStrength * 0.7;
+        const gainG = 1 + (gainTint[1] - 1) * settings.gainStrength * 0.7;
+        const gainB = 1 + (gainTint[2] - 1) * settings.gainStrength * 0.7;
+        lggR *= gainR;
+        lggG *= gainG;
+        lggB *= gainB;
+
+        data[ptr] = Math.round(THREE.MathUtils.clamp(lggR, 0, 1) * 255);
+        data[ptr + 1] = Math.round(THREE.MathUtils.clamp(lggG, 0, 1) * 255);
+        data[ptr + 2] = Math.round(THREE.MathUtils.clamp(lggB, 0, 1) * 255);
+        data[ptr + 3] = Math.round(THREE.MathUtils.clamp(outA, 0, 1) * 255);
+        ptr += 4;
+      }
+    }
+  }
+  const texture = new THREE.Data3DTexture(data, size, size, size);
+  texture.format = THREE.RGBAFormat;
+  texture.type = THREE.UnsignedByteType;
+  texture.minFilter = THREE.LinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.unpackAlignment = 1;
+  texture.needsUpdate = true;
+  return texture;
+}
 
 function createDefaultCameraAction(): CameraAction {
   const action = makeCameraAction([], 30, {
@@ -283,6 +570,168 @@ function findActiveTimelineClip(clips: TimelineClip[], track: TimelineTrack, fra
     .sort((a, b) => b.startFrame - a.startFrame)[0] ?? null;
 }
 
+function evaluateBlendshapeValues(clips: TimelineClip[], frame: number) {
+  const blendshapeClips = clips
+    .filter((clip) => clip.enabled && clip.track === 'blendshape' && clip.sourceBlendshape)
+    .map((clip) => ({
+      frame: clip.startFrame,
+      end: clip.startFrame + clip.durationFrames,
+      name: clip.sourceBlendshape as string,
+      value: THREE.MathUtils.clamp(Number(clip.blendValue ?? 0), 0, 1),
+      bezierInX: THREE.MathUtils.clamp(Number(clip.bezierInX ?? 0.33), 0.05, 0.95),
+      bezierInY: THREE.MathUtils.clamp(Number(clip.bezierInY ?? 0), -1, 1),
+      bezierOutX: THREE.MathUtils.clamp(Number(clip.bezierOutX ?? 0.33), 0.05, 0.95),
+      bezierOutY: THREE.MathUtils.clamp(Number(clip.bezierOutY ?? 0), -1, 1),
+    }));
+
+  if (blendshapeClips.length === 0) return {} as Record<string, number>;
+
+  const groups = new Map<string, Array<{
+    frame: number;
+    end: number;
+    value: number;
+    bezierInX: number;
+    bezierInY: number;
+    bezierOutX: number;
+    bezierOutY: number;
+  }>>();
+  for (const item of blendshapeClips) {
+    const bucket = groups.get(item.name) ?? [];
+    bucket.push({
+      frame: item.frame,
+      end: item.end,
+      value: item.value,
+      bezierInX: item.bezierInX,
+      bezierInY: item.bezierInY,
+      bezierOutX: item.bezierOutX,
+      bezierOutY: item.bezierOutY,
+    });
+    groups.set(item.name, bucket);
+  }
+
+  const result: Record<string, number> = {};
+  for (const [name, points] of groups.entries()) {
+    points.sort((a, b) => a.frame - b.frame);
+    const active = points.find((item) => frame >= item.frame && frame < item.end);
+    if (active) {
+      result[name] = active.value;
+      continue;
+    }
+
+    const prev = [...points].reverse().find((item) => item.frame <= frame);
+    const next = points.find((item) => item.frame > frame);
+    if (prev && next && next.frame > prev.frame) {
+      const delta = next.frame - prev.frame;
+      const xTarget = frame - prev.frame;
+      const p0x = 0;
+      const p0y = prev.value;
+      const p1x = delta * prev.bezierOutX;
+      const p1y = THREE.MathUtils.clamp(prev.value + prev.bezierOutY, 0, 1);
+      const p2x = delta - (delta * next.bezierInX);
+      const p2y = THREE.MathUtils.clamp(next.value + next.bezierInY, 0, 1);
+      const p3x = delta;
+      const p3y = next.value;
+      let low = 0;
+      let high = 1;
+      for (let i = 0; i < 14; i += 1) {
+        const mid = (low + high) * 0.5;
+        const inv = 1 - mid;
+        const xAtMid = (
+          inv * inv * inv * p0x
+          + 3 * inv * inv * mid * p1x
+          + 3 * inv * mid * mid * p2x
+          + mid * mid * mid * p3x
+        );
+        if (xAtMid < xTarget) low = mid;
+        else high = mid;
+      }
+      const t = (low + high) * 0.5;
+      const inv = 1 - t;
+      const y = (
+        inv * inv * inv * p0y
+        + 3 * inv * inv * t * p1y
+        + 3 * inv * t * t * p2y
+        + t * t * t * p3y
+      );
+      result[name] = THREE.MathUtils.clamp(y, 0, 1);
+    } else if (prev) {
+      result[name] = prev.value;
+    }
+  }
+  return result;
+}
+
+function textToBlendshapeFrames(input: string, language: 'zh' | 'en' | 'ja') {
+  const text = input.trim();
+  if (!text) return [] as Array<{ blendshape: string; duration: number; value: number }>;
+  const languagePresets = {
+    zh: ['aa', 'oh', 'ee', 'ih', 'ou'],
+    en: ['aa', 'ih', 'ee', 'oh', 'ou'],
+    ja: ['aa', 'ih', 'ee', 'oh', 'ou'],
+  } as const;
+  const items: Array<{ blendshape: string; duration: number; value: number }> = [];
+  const cycle = languagePresets[language];
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    const lower = ch.toLowerCase();
+    let blendshape = cycle[i % cycle.length];
+    if (language === 'en') {
+      if (/[iiy]/.test(lower)) blendshape = 'ih';
+      else if (/[u]/.test(lower)) blendshape = 'ou';
+      else if (/[wo]/.test(lower)) blendshape = 'oh';
+      else if (/[e]/.test(lower)) blendshape = 'ee';
+      else if (/[a]/.test(lower)) blendshape = 'aa';
+      else if (/[mnbp]/.test(lower)) blendshape = 'ou';
+    } else if (language === 'zh') {
+      if (/[a]/.test(lower)) blendshape = 'aa';
+      else if (/[e]/.test(lower)) blendshape = 'ee';
+      else if (/[i]/.test(lower)) blendshape = 'ih';
+      else if (/[o]/.test(lower)) blendshape = 'oh';
+      else if (/[uüv]/.test(lower)) blendshape = 'ou';
+      else if (/[\u4e00-\u9fff]/.test(ch)) blendshape = cycle[i % cycle.length];
+    } else if (language === 'ja') {
+      if (/[あア]/.test(ch)) blendshape = 'aa';
+      else if (/[いイ]/.test(ch)) blendshape = 'ih';
+      else if (/[うウ]/.test(ch)) blendshape = 'ou';
+      else if (/[えエ]/.test(ch)) blendshape = 'ee';
+      else if (/[おオ]/.test(ch)) blendshape = 'oh';
+      else if (/[ぁぃぅぇぉゃゅょ]/.test(ch)) blendshape = cycle[(i + 1) % cycle.length];
+    }
+    items.push({ blendshape, duration: 4, value: 0.85 });
+  }
+  return items;
+}
+
+async function decodeAudioEnergyFrames(url: string, fps: number) {
+  const Ctx = window.AudioContext || (window as any).webkitAudioContext;
+  if (!Ctx) throw new Error('AudioContext is not supported');
+  const context = new Ctx();
+  try {
+    const response = await fetch(url);
+    const bufferRaw = await response.arrayBuffer();
+    const audioBuffer = await context.decodeAudioData(bufferRaw);
+    const channel = audioBuffer.getChannelData(0);
+    const samplesPerFrame = Math.max(1, Math.floor(audioBuffer.sampleRate / Math.max(1, fps)));
+    const energies: number[] = [];
+    for (let offset = 0; offset < channel.length; offset += samplesPerFrame) {
+      const end = Math.min(channel.length, offset + samplesPerFrame);
+      let sum = 0;
+      for (let i = offset; i < end; i += 1) {
+        const sample = channel[i];
+        sum += sample * sample;
+      }
+      const rms = Math.sqrt(sum / Math.max(1, end - offset));
+      energies.push(rms);
+    }
+    const sorted = [...energies].sort((a, b) => a - b);
+    const p95 = sorted[Math.max(0, Math.floor(sorted.length * 0.95) - 1)] ?? 1;
+    const safeScale = p95 > 1e-6 ? p95 : 1;
+    return energies.map((value) => THREE.MathUtils.clamp(value / safeScale, 0, 1));
+  } finally {
+    void context.close();
+  }
+}
+
 function normalizeTimelineClip(clip: TimelineClip): TimelineClip {
   return {
     ...clip,
@@ -292,18 +741,181 @@ function normalizeTimelineClip(clip: TimelineClip): TimelineClip {
     speed: Math.max(0.05, Number(clip.speed ?? 1)),
     blendIn: Math.max(0, Math.round(clip.blendIn ?? 0)),
     blendOut: Math.max(0, Math.round(clip.blendOut ?? 0)),
+    blendValue: THREE.MathUtils.clamp(Number(clip.blendValue ?? 0), 0, 1),
+    bezierInX: THREE.MathUtils.clamp(Number(clip.bezierInX ?? 0.33), 0.05, 0.95),
+    bezierInY: THREE.MathUtils.clamp(Number(clip.bezierInY ?? 0), -1, 1),
+    bezierOutX: THREE.MathUtils.clamp(Number(clip.bezierOutX ?? 0.33), 0.05, 0.95),
+    bezierOutY: THREE.MathUtils.clamp(Number(clip.bezierOutY ?? 0), -1, 1),
     enabled: clip.enabled !== false,
   };
 }
 
-function downloadJson(filename: string, payload: unknown) {
-  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement('a');
-  anchor.href = url;
-  anchor.download = filename;
-  anchor.click();
-  URL.revokeObjectURL(url);
+function downloadJson(filename: string, payload: unknown, mimeType = 'application/json') {
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: mimeType });
+  downloadBlob(filename, blob);
+}
+
+function downloadText(filename: string, source: string, type = 'text/plain') {
+  const blob = new Blob([source], { type });
+  downloadBlob(filename, blob);
+}
+
+async function sha256Hex(source: string) {
+  if (typeof crypto === 'undefined' || !crypto.subtle) return '';
+  const data = new TextEncoder().encode(source);
+  const digest = await crypto.subtle.digest('SHA-256', data);
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+function withoutIntegrity(payload: EchuuProjectPackage): EchuuProjectPackage {
+  const { integrity: _integrity, ...rest } = payload;
+  return rest as EchuuProjectPackage;
+}
+
+async function attachEchuuIntegrity(payload: EchuuProjectPackage): Promise<EchuuProjectPackage> {
+  const hash = await sha256Hex(JSON.stringify(withoutIntegrity(payload)));
+  if (!hash) return payload;
+  return {
+    ...payload,
+    integrity: {
+      algorithm: 'SHA-256',
+      hash,
+      covers: 'package-without-integrity',
+    },
+  };
+}
+
+async function verifyEchuuIntegrity(payload: EchuuProjectPackage) {
+  if (!payload.integrity?.hash) return true;
+  const hash = await sha256Hex(JSON.stringify(withoutIntegrity(payload)));
+  return !hash || hash === payload.integrity.hash;
+}
+
+function buildViteR3FCompositionSource() {
+  return `import { Canvas, useFrame } from '@react-three/fiber';
+import { Environment } from '@react-three/drei';
+import { VRMLoaderPlugin, VRMUtils, type VRM } from '@pixiv/three-vrm';
+import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { Suspense, useEffect, useMemo, useRef } from 'react';
+import * as THREE from 'three';
+
+type EchuuClip = {
+  track: 'avatar' | 'camera' | 'audio' | 'blendshape';
+  label: string;
+  startFrame: number;
+  durationFrames: number;
+  sourceCharacterId?: string;
+  sourceAnimationId?: string;
+  sourceBlendshape?: string;
+  blendValue?: number;
+  cameraMode?: 'preset' | 'dollycurve';
+  cameraPreset?: string;
+  offsetFrame?: number;
+  speed?: number;
+  enabled?: boolean;
+};
+
+export type EchuuCompositionConfig = {
+  fps: number;
+  durationFrames: number;
+  assets: {
+    activeCharacterId: string;
+    characters: Array<{ id: string; name: string; url: string }>;
+    animations: Array<{ id: string; name: string; url: string }>;
+    hdr: { url: string; backgroundRotation: [number, number, number] };
+  };
+  timeline: { clips: EchuuClip[] };
+  renderSettings: {
+    modelX: number;
+    modelY: number;
+    modelZ: number;
+    modelRotX: number;
+    modelRotY: number;
+    modelRotZ: number;
+    modelScale: number;
+    envIntensity: number;
+    ambient: number;
+    key: number;
+    rim: number;
+    exposure: number;
+  };
+};
+
+function useCurrentAvatarClip(config: EchuuCompositionConfig, frame: number) {
+  return useMemo(() => {
+    return [...config.timeline.clips]
+      .filter((clip) => clip.enabled !== false && clip.track === 'avatar' && frame >= clip.startFrame && frame < clip.startFrame + clip.durationFrames)
+      .sort((a, b) => b.startFrame - a.startFrame)[0] ?? null;
+  }, [config, frame]);
+}
+
+function Avatar({ config, frame }: { config: EchuuCompositionConfig; frame: number }) {
+  const group = useRef<THREE.Group>(null);
+  const mixer = useRef<THREE.AnimationMixer | null>(null);
+  const vrmRef = useRef<VRM | null>(null);
+  const clip = useCurrentAvatarClip(config, frame);
+  const character = config.assets.characters.find((item) => item.id === (clip?.sourceCharacterId ?? config.assets.activeCharacterId)) ?? config.assets.characters[0];
+  const motion = config.assets.animations.find((item) => item.id === clip?.sourceAnimationId) ?? config.assets.animations[0];
+
+  useEffect(() => {
+    let disposed = false;
+    const loader = new GLTFLoader();
+    loader.register((parser) => new VRMLoaderPlugin(parser));
+    loader.load(character.url, (gltf) => {
+      if (disposed) return;
+      const vrm = gltf.userData.vrm as VRM;
+      VRMUtils.rotateVRM0(vrm);
+      vrm.scene.position.set(config.renderSettings.modelX, config.renderSettings.modelY, config.renderSettings.modelZ);
+      vrm.scene.rotation.set(config.renderSettings.modelRotX, config.renderSettings.modelRotY, config.renderSettings.modelRotZ);
+      vrm.scene.scale.setScalar(config.renderSettings.modelScale);
+      group.current?.clear();
+      group.current?.add(vrm.scene);
+      vrmRef.current = vrm;
+      mixer.current = new THREE.AnimationMixer(vrm.scene);
+    });
+    return () => {
+      disposed = true;
+      mixer.current?.stopAllAction();
+      group.current?.clear();
+    };
+  }, [character.url, config.renderSettings]);
+
+  useEffect(() => {
+    if (!motion?.url || !mixer.current) return;
+    const loader = new FBXLoader();
+    loader.load(motion.url, (fbx) => {
+      const sourceClip = fbx.animations[0];
+      if (!sourceClip || !mixer.current) return;
+      mixer.current.stopAllAction();
+      mixer.current.clipAction(sourceClip).reset().play();
+    });
+  }, [motion?.url]);
+
+  useFrame((_, delta) => {
+    const localTime = clip ? ((frame - clip.startFrame + (clip.offsetFrame ?? 0)) / config.fps) * (clip.speed ?? 1) : frame / config.fps;
+    if (mixer.current) mixer.current.setTime(localTime);
+    vrmRef.current?.update(delta);
+  });
+
+  return <group ref={group} />;
+}
+
+export function EchuuVrmComposition({ config, frame }: { config: EchuuCompositionConfig; frame: number }) {
+  return (
+    <Canvas camera={{ position: [0, 1.45, 4.15], fov: 34 }} gl={{ alpha: true, antialias: true }}>
+      <color attach="background" args={['#dff7ff']} />
+      <ambientLight intensity={config.renderSettings.ambient} />
+      <directionalLight position={[2, 4, 3]} intensity={config.renderSettings.key} />
+      <directionalLight position={[-2, 2, -2]} intensity={config.renderSettings.rim} />
+      <Suspense fallback={null}>
+        <Environment files={config.assets.hdr.url} background backgroundRotation={config.assets.hdr.backgroundRotation} environmentIntensity={config.renderSettings.envIntensity} />
+        <Avatar config={config} frame={frame} />
+      </Suspense>
+    </Canvas>
+  );
+}
+`;
 }
 
 function downloadBlob(filename: string, blob: Blob) {
@@ -860,9 +1472,17 @@ function TimelineComposer({
   onAddAvatarClip,
   onAddCameraClip,
   onAddAudioClip,
+  onAddBlendshapeClip,
   onFrameChange,
   onExport,
   onImport,
+  activeCharacterId,
+  activeAnimationId,
+  setTimelineClips,
+  fps,
+  blendshapeOptions,
+  splitToolActive,
+  onSplitAtFrame,
 }: {
   clips: TimelineClip[];
   selectedClipId: string | null;
@@ -878,15 +1498,77 @@ function TimelineComposer({
   onAddAvatarClip: () => void;
   onAddCameraClip: () => void;
   onAddAudioClip: () => void;
+  onAddBlendshapeClip: () => void;
   onFrameChange: (frame: number) => void;
   onExport: () => void;
   onImport: (event: ChangeEvent<HTMLInputElement>) => void;
+  activeCharacterId: string;
+  activeAnimationId: string;
+  setTimelineClips: React.Dispatch<React.SetStateAction<TimelineClip[]>>;
+  fps: number;
+  blendshapeOptions: readonly string[];
+  splitToolActive: boolean;
+  onSplitAtFrame: (track: TimelineTrack, frame: number) => boolean;
 }) {
+  const { t } = useI18n();
   const selectedClip = clips.find((clip) => clip.id === selectedClipId) ?? null;
   const avatarClips = clips.filter((clip) => clip.track === 'avatar');
   const cameraClips = clips.filter((clip) => clip.track === 'camera');
   const audioClips = clips.filter((clip) => clip.track === 'audio');
-  const framePercent = `${(currentFrame / durationFrames) * 100}%`;
+  const blendshapeClips = clips.filter((clip) => clip.track === 'blendshape');
+  const framePercent = `${((currentFrame - 1) / durationFrames) * 100}%`;
+
+  const ticks = [];
+  const timelineFps = fps || 30;
+  for (let frame = 0; frame <= durationFrames; frame += 10) {
+    const leftPercent = `${(frame / durationFrames) * 100}%`;
+    const isSecond = frame % timelineFps === 0;
+    ticks.push(
+      <div
+        key={`tick-${frame}`}
+        className={`vrm-ruler-tick ${isSecond ? 'vrm-ruler-tick--second' : 'vrm-ruler-tick--sub'}`}
+        style={{ left: leftPercent }}
+      />
+    );
+    if (isSecond) {
+      ticks.push(
+        <div
+          key={`label-${frame}`}
+          className="vrm-ruler-tick-label"
+          style={{ left: leftPercent }}
+        >
+          {(frame / timelineFps).toFixed(0)}s
+        </div>
+      );
+    }
+  }
+
+  const handleRulerPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    const rect = event.currentTarget.getBoundingClientRect();
+    
+    const updateFrame = (clientX: number) => {
+      const px = clientX - rect.left;
+      const ratio = Math.max(0, Math.min(1, px / rect.width));
+      const frame = Math.max(1, Math.round(ratio * durationFrames));
+      onFrameChange(frame);
+    };
+
+    updateFrame(event.clientX);
+
+    const handlePointerMove = (moveEvent: PointerEvent) => {
+      updateFrame(moveEvent.clientX);
+    };
+
+    const handlePointerUp = () => {
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerup', handlePointerUp);
+    };
+
+    window.addEventListener('pointermove', handlePointerMove);
+    window.addEventListener('pointerup', handlePointerUp);
+  };
+
 
   const beginDrag = (
     event: React.PointerEvent<HTMLElement>,
@@ -964,74 +1646,245 @@ function TimelineComposer({
     window.addEventListener('pointerup', up);
   };
 
-  const renderTrack = (trackClips: TimelineClip[]) => (
-    <div className="vrm-edit-track">
-      {trackClips.map((clip) => {
-        const left = `${((clip.startFrame - 1) / durationFrames) * 100}%`;
-        const width = `${(clip.durationFrames / durationFrames) * 100}%`;
-        return (
-          <div
-            key={clip.id}
-            data-clip-id={clip.id}
-            className={`vrm-edit-clip vrm-edit-clip--${clip.track}${clip.id === selectedClipId ? ' active' : ''}${clip.enabled ? '' : ' muted'}`}
-            style={{ left, width }}
-            tabIndex={0}
-            title="拖动平移 · 左右边缘缩短/延长 · 按住 Cmd 关闭吸附"
-            onPointerDown={(event) => beginDrag(event, clip, 'move')}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter' || event.key === ' ') onSelectClip(clip.id);
-            }}
-          >
-            <span
-              className="vrm-edit-clip__handle vrm-edit-clip__handle--left"
-              onPointerDown={(event) => beginDrag(event, clip, 'trim-start')}
-              aria-hidden
-            />
-            <span className="vrm-edit-clip__label">{clip.label}</span>
-            <small className="vrm-edit-clip__sub">
-              F{clip.startFrame}-{clip.startFrame + clip.durationFrames}
-            </small>
-            <span
-              className="vrm-edit-clip__handle vrm-edit-clip__handle--right"
-              onPointerDown={(event) => beginDrag(event, clip, 'trim-end')}
-              aria-hidden
-            />
-          </div>
-        );
-      })}
-    </div>
-  );
+  const renderTrack = (trackClips: TimelineClip[], trackName: TimelineTrack) => {
+    const frameFromClientX = (clientX: number, element: HTMLElement) => {
+      const rect = element.getBoundingClientRect();
+      const px = clientX - rect.left;
+      const ratio = Math.max(0, Math.min(1, px / Math.max(1, rect.width)));
+      return Math.max(1, Math.round(ratio * durationFrames));
+    };
+
+    const handleScissorPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+      if (!splitToolActive) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const frame = frameFromClientX(event.clientX, event.currentTarget);
+      onFrameChange(frame);
+      onSplitAtFrame(trackName, frame);
+    };
+
+    const handleDragOver = (event: React.DragEvent<HTMLDivElement>) => {
+      if (event.dataTransfer.types.includes('application/x-echuu-asset')) {
+        event.preventDefault();
+        event.dataTransfer.dropEffect = 'copy';
+      }
+    };
+
+    const handleDrop = (event: React.DragEvent<HTMLDivElement>) => {
+      event.preventDefault();
+      const raw = event.dataTransfer.getData('application/x-echuu-asset');
+      if (!raw) return;
+      let payload: { kind: string; id: string };
+      try {
+        payload = JSON.parse(raw);
+      } catch {
+        return;
+      }
+
+      const rect = event.currentTarget.getBoundingClientRect();
+      const px = event.clientX - rect.left;
+      const ratio = Math.max(0, Math.min(1, px / rect.width));
+      const frame = Math.max(1, Math.round(ratio * durationFrames));
+
+      if (trackName === 'avatar') {
+        if (payload.kind === 'motion') {
+          const motion = animations.find((item) => item.id === payload.id) ?? animations[0];
+          const sourceCharacter = characters.find((item) => item.id === (selectedClip?.sourceCharacterId ?? activeCharacterId)) ?? characters[0];
+          const clip: TimelineClip = normalizeTimelineClip({
+            id: makeTimelineId('avatar'),
+            track: 'avatar',
+            label: `${sourceCharacter?.name.replace(/\.[^.]+$/, '') ?? 'Character'} / ${motion?.name.replace(/\.[^.]+$/, '') ?? 'Motion'}`,
+            sourceCharacterId: sourceCharacter?.id,
+            sourceAnimationId: payload.id,
+            startFrame: frame,
+            durationFrames: 72,
+            offsetFrame: 0,
+            speed: 1,
+            blendIn: 6,
+            blendOut: 6,
+            enabled: true,
+          });
+          setTimelineClips((current) => [...current, clip]);
+          onSelectClip(clip.id);
+        } else if (payload.kind === 'character') {
+          const char = characters.find((item) => item.id === payload.id) ?? characters[0];
+          const sourceAnimation = animations.find((item) => item.id === (selectedClip?.sourceAnimationId ?? activeAnimationId)) ?? animations[0];
+          const clip: TimelineClip = normalizeTimelineClip({
+            id: makeTimelineId('avatar'),
+            track: 'avatar',
+            label: `${char?.name.replace(/\.[^.]+$/, '') ?? 'Character'} / ${sourceAnimation?.name.replace(/\.[^.]+$/, '') ?? 'Motion'}`,
+            sourceCharacterId: payload.id,
+            sourceAnimationId: sourceAnimation?.id,
+            startFrame: frame,
+            durationFrames: 72,
+            offsetFrame: 0,
+            speed: 1,
+            blendIn: 6,
+            blendOut: 6,
+            enabled: true,
+          });
+          setTimelineClips((current) => [...current, clip]);
+          onSelectClip(clip.id);
+        }
+      } else if (trackName === 'camera') {
+        if (payload.kind === 'camera-preset') {
+          const preset = payload.id;
+          const clip: TimelineClip = normalizeTimelineClip({
+            id: makeTimelineId('camera'),
+            track: 'camera',
+            label: preset === 'dollycurve' ? 'Dollycurve move' : `${preset} camera`,
+            cameraMode: preset === 'dollycurve' ? 'dollycurve' : 'preset',
+            cameraPreset: preset as CameraPreset,
+            startFrame: frame,
+            durationFrames: 60,
+            blendIn: 8,
+            blendOut: 8,
+            enabled: true,
+          });
+          setTimelineClips((current) => [...current, clip]);
+          onSelectClip(clip.id);
+        }
+      } else if (trackName === 'audio') {
+        if (payload.kind === 'audio') {
+          const audio = audios.find((item) => item.id === payload.id);
+          const trackFps = fps || 30;
+          const durationFrames = audio?.durationSeconds
+            ? Math.max(1, Math.round(audio.durationSeconds * trackFps))
+            : 90;
+          const clip: TimelineClip = normalizeTimelineClip({
+            id: makeTimelineId('audio'),
+            track: 'audio',
+            label: audio?.name.replace(/\.[^.]+$/, '') ?? 'Audio clip',
+            sourceAudioId: payload.id,
+            startFrame: frame,
+            durationFrames,
+            offsetFrame: 0,
+            speed: 1,
+            volume: 1,
+            enabled: true,
+          });
+          setTimelineClips((current) => [...current, clip]);
+          onSelectClip(clip.id);
+        }
+      } else if (trackName === 'blendshape') {
+        if (payload.kind === 'blendshape') {
+          const clip: TimelineClip = normalizeTimelineClip({
+            id: makeTimelineId('blendshape'),
+            track: 'blendshape',
+            label: `${payload.id} Keyframe`,
+            sourceBlendshape: payload.id,
+            blendValue: 0.8,
+            bezierInX: 0.33,
+            bezierInY: 0,
+            bezierOutX: 0.33,
+            bezierOutY: 0,
+            startFrame: frame,
+            durationFrames: 4,
+            enabled: true,
+          });
+          setTimelineClips((current) => [...current, clip]);
+          onSelectClip(clip.id);
+        }
+      }
+    };
+
+    return (
+      <div
+        className={`vrm-edit-track${splitToolActive ? ' vrm-edit-track--scissor' : ''}`}
+        onPointerDownCapture={handleScissorPointerDown}
+        onDragOver={handleDragOver}
+        onDrop={handleDrop}
+      >
+        {trackClips.map((clip) => {
+          const left = `${((clip.startFrame - 1) / durationFrames) * 100}%`;
+          const width = `${(clip.durationFrames / durationFrames) * 100}%`;
+          return (
+            <div
+              key={clip.id}
+              data-clip-id={clip.id}
+              className={`vrm-edit-clip vrm-edit-clip--${clip.track}${clip.id === selectedClipId ? ' active' : ''}${clip.enabled ? '' : ' muted'}`}
+              style={{ left, width }}
+              tabIndex={0}
+              title={splitToolActive ? '剪刀工具：点击片段内任意位置裁剪' : '拖动平移 · 左右边缘缩短/延长 · 按住 Cmd 关闭吸附'}
+              onPointerDown={(event) => beginDrag(event, clip, 'move')}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') onSelectClip(clip.id);
+              }}
+            >
+              <span
+                className="vrm-edit-clip__handle vrm-edit-clip__handle--left"
+                onPointerDown={(event) => beginDrag(event, clip, 'trim-start')}
+                aria-hidden
+              />
+              <span className="vrm-edit-clip__label">{clip.label}</span>
+              <small className="vrm-edit-clip__sub">
+                F{clip.startFrame}-{clip.startFrame + clip.durationFrames}
+              </small>
+              <span
+                className="vrm-edit-clip__handle vrm-edit-clip__handle--right"
+                onPointerDown={(event) => beginDrag(event, clip, 'trim-end')}
+                aria-hidden
+              />
+            </div>
+          );
+        })}
+      </div>
+    );
+  };
 
   return (
-    <div className="vrm-composer">
+    <div className={`vrm-composer${splitToolActive ? ' vrm-composer--scissor' : ''}`}>
       <div className="vrm-editor-head">
         <span>Motion + Camera Timeline</span>
         <span>Frame {currentFrame.toFixed(1)} / {durationFrames}</span>
       </div>
-      <div className="vrm-composer-toolbar vrm-composer-toolbar--compact">
-        <button onClick={onAddAvatarClip} title="Add motion clip at playhead">+ 动作</button>
-        <button onClick={onAddCameraClip} title="Add camera clip at playhead">+ 镜头</button>
-        <button onClick={onAddAudioClip} title="Add audio clip at playhead">+ 音频</button>
-        <span className="vrm-composer-toolbar__sep" aria-hidden />
-        <button onClick={onExport} title="Export timeline JSON">Export</button>
-        <label className="vrm-mini-file" title="Import timeline JSON">
-          <input type="file" accept=".json,application/json" onChange={onImport} />
-          Import
-        </label>
+      <div className="vrm-composer-toolbar vrm-composer-toolbar--compact flex items-center justify-between">
+        <span className="text-[10.5px] text-[var(--vrm-muted)] font-futura tracking-wide mr-auto select-none font-bold">
+          {t('timeline_drag_hint')}
+        </span>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button onClick={onAddBlendshapeClip} title="Add blendshape keyframe">+ Keyframe</button>
+          <button onClick={onExport} title="Export timeline JSON">Export</button>
+          <label className="vrm-mini-file" title="Import timeline JSON">
+            <input type="file" accept=".json,application/json" onChange={onImport} />
+            Import
+          </label>
+        </div>
       </div>
       <div className="vrm-timeline-board">
-        <div className="vrm-playhead" style={{ left: framePercent }} />
+        <div className="vrm-playhead" style={{ left: framePercent }}>
+          <div className="vrm-playhead-handle" />
+        </div>
+        <div className="vrm-track-label select-none text-[8.5px] uppercase tracking-wider text-[var(--vrm-muted)] font-futura font-bold flex items-center gap-0.5">
+          <span>🕒</span> TIME
+        </div>
+        <div
+          className="vrm-timeline-ruler"
+          onPointerDown={handleRulerPointerDown}
+        >
+          {ticks}
+        </div>
         <div className="vrm-track-label">Avatar</div>
-        {renderTrack(avatarClips)}
+        {renderTrack(avatarClips, 'avatar')}
         <div className="vrm-track-label">Camera</div>
-        {renderTrack(cameraClips)}
+        {renderTrack(cameraClips, 'camera')}
         <div className="vrm-track-label">Audio</div>
-        {renderTrack(audioClips)}
+        {renderTrack(audioClips, 'audio')}
+        <div className="vrm-track-label">Blend</div>
+        {renderTrack(blendshapeClips, 'blendshape')}
       </div>
       {selectedClip ? (
         <div className="vrm-clip-inspector">
           <div className="vrm-editor-head">
-            <span>{selectedClip.track === 'avatar' ? 'Motion Clip' : selectedClip.track === 'audio' ? 'Audio Clip' : 'Camera Clip'}</span>
+            <span>
+              {selectedClip.track === 'avatar'
+                ? 'Motion Clip'
+                : selectedClip.track === 'audio'
+                  ? 'Audio Clip'
+                  : selectedClip.track === 'blendshape'
+                    ? 'Blendshape Clip'
+                    : 'Camera Clip'}
+            </span>
             <span>{selectedClip.label}</span>
           </div>
           <div className="vrm-clip-grid">
@@ -1040,26 +1893,36 @@ function TimelineComposer({
               <input value={selectedClip.label} onChange={(event) => onUpdateClip(selectedClip.id, { label: event.target.value })} />
             </label>
             {selectedClip.track === 'avatar' ? (
-              <>
-                <label>
-                  Character
-                  <select
-                    value={selectedClip.sourceCharacterId ?? characters[0]?.id ?? ''}
-                    onChange={(event) => onUpdateClip(selectedClip.id, { sourceCharacterId: event.target.value })}
-                  >
-                    {characters.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-                  </select>
-                </label>
-                <label>
-                  Motion
-                  <select
-                    value={selectedClip.sourceAnimationId ?? animations[0]?.id ?? ''}
-                    onChange={(event) => onUpdateClip(selectedClip.id, { sourceAnimationId: event.target.value })}
-                  >
-                    {animations.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-                  </select>
-                </label>
-              </>
+              <div className="col-span-2 flex flex-col gap-2 rounded-lg border border-[var(--vrm-border)] bg-[rgba(18,36,33,0.02)] p-2 mb-1">
+                <div className="text-[10px] text-[var(--vrm-accent-2)] font-bold font-futura uppercase tracking-wider flex items-center gap-1 mb-1 select-none">
+                  <span>✦</span> {t('motion_assignment')}
+                </div>
+                <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+                  <label className="flex flex-col gap-1">
+                    <span className="text-[10px] text-[var(--vrm-muted)] font-medium">{t('target_character')}</span>
+                    <select
+                      value={selectedClip.sourceCharacterId ?? characters[0]?.id ?? ''}
+                      onChange={(event) => onUpdateClip(selectedClip.id, { sourceCharacterId: event.target.value })}
+                      className="w-full"
+                    >
+                      {characters.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                    </select>
+                  </label>
+                  <div className="text-[var(--vrm-accent-2)] font-bold text-center self-end pb-1.5 text-xs select-none" aria-hidden>
+                    ◄───
+                  </div>
+                  <label className="flex flex-col gap-1">
+                    <span className="text-[10px] text-[var(--vrm-muted)] font-medium">{t('assigned_motion')}</span>
+                    <select
+                      value={selectedClip.sourceAnimationId ?? animations[0]?.id ?? ''}
+                      onChange={(event) => onUpdateClip(selectedClip.id, { sourceAnimationId: event.target.value })}
+                      className="w-full"
+                    >
+                      {animations.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                    </select>
+                  </label>
+                </div>
+              </div>
             ) : selectedClip.track === 'audio' ? (
               <>
                 <label>
@@ -1073,6 +1936,51 @@ function TimelineComposer({
                   </select>
                 </label>
                 <NumberField label="Volume" value={selectedClip.volume ?? 1} step={0.05} onChange={(value) => onUpdateClip(selectedClip.id, { volume: Math.max(0, Math.min(1, value)) })} />
+              </>
+            ) : selectedClip.track === 'blendshape' ? (
+              <>
+                <label>
+                  BlendShape
+                  <select
+                    value={selectedClip.sourceBlendshape ?? blendshapeOptions[0]}
+                    onChange={(event) => onUpdateClip(selectedClip.id, {
+                      sourceBlendshape: event.target.value,
+                      label: `${event.target.value} Keyframe`,
+                    })}
+                  >
+                    {blendshapeOptions.map((name) => <option key={name} value={name}>{name}</option>)}
+                  </select>
+                </label>
+                <NumberField
+                  label="Value"
+                  value={selectedClip.blendValue ?? 0.8}
+                  step={0.01}
+                  onChange={(value) => onUpdateClip(selectedClip.id, { blendValue: THREE.MathUtils.clamp(value, 0, 1) })}
+                />
+                <NumberField
+                  label="In X"
+                  value={selectedClip.bezierInX ?? 0.33}
+                  step={0.01}
+                  onChange={(value) => onUpdateClip(selectedClip.id, { bezierInX: value })}
+                />
+                <NumberField
+                  label="In Y"
+                  value={selectedClip.bezierInY ?? 0}
+                  step={0.01}
+                  onChange={(value) => onUpdateClip(selectedClip.id, { bezierInY: value })}
+                />
+                <NumberField
+                  label="Out X"
+                  value={selectedClip.bezierOutX ?? 0.33}
+                  step={0.01}
+                  onChange={(value) => onUpdateClip(selectedClip.id, { bezierOutX: value })}
+                />
+                <NumberField
+                  label="Out Y"
+                  value={selectedClip.bezierOutY ?? 0}
+                  step={0.01}
+                  onChange={(value) => onUpdateClip(selectedClip.id, { bezierOutY: value })}
+                />
               </>
             ) : (
               <label>
@@ -1113,8 +2021,433 @@ function TimelineComposer({
           </div>
         </div>
       ) : (
-        <p className="vrm-panel-note">选择一个片段后可以编辑起始帧、长度、动作源、镜头 preset 或 dollycurve。</p>
+        <p className="vrm-panel-note">{t('timeline_note')}</p>
       )}
+    </div>
+  );
+}
+
+function ColorWheelControl({
+  label,
+  x,
+  y,
+  strength,
+  onChangeXY,
+  onChangeStrength,
+  onReset,
+}: {
+  label: string;
+  x: number;
+  y: number;
+  strength: number;
+  onChangeXY: (x: number, y: number) => void;
+  onChangeStrength: (value: number) => void;
+  onReset: () => void;
+}) {
+  const [wheelHex, setWheelHex] = useState(() => wheelXYToHex(x, y));
+  useEffect(() => {
+    setWheelHex(wheelXYToHex(x, y));
+  }, [x, y]);
+
+  const handleWheelChange = useCallback((nextHex: string) => {
+    setWheelHex(nextHex);
+    const [nextX, nextY] = wheelHexToXY(nextHex);
+    onChangeXY(nextX, nextY);
+  }, [onChangeXY]);
+
+  return (
+    <div className="vrm-color-wheel-card">
+      <div className="vrm-color-wheel-head">
+        <span className="vrm-color-wheel-title">{label}</span>
+        <button type="button" className="vrm-color-wheel-reset" onClick={onReset}>Reset</button>
+      </div>
+      <div className="vrm-color-wheel-shell">
+        <ColorWheel.Root value={wheelHex} onValueChange={handleWheelChange}>
+          <ColorWheel.Wheel size={116} ringWidth={16} className="vrm-hsv-wheel">
+            <ColorWheel.HueRing />
+            <ColorWheel.HueThumb />
+            <ColorWheel.Area />
+            <ColorWheel.AreaThumb />
+          </ColorWheel.Wheel>
+        </ColorWheel.Root>
+        <div className="vrm-color-wheel-chip-row">
+          <span className="vrm-color-wheel-chip" style={{ backgroundColor: wheelHex }} />
+          <code>{wheelHex.toUpperCase()}</code>
+        </div>
+      </div>
+      <ControlRow label="Strength" value={strength} min={-1} max={1} step={0.01} onChange={onChangeStrength} />
+    </div>
+  );
+}
+
+function CurveEditor({
+  label,
+  color,
+  points,
+  onChange,
+  onReset,
+}: {
+  label: string;
+  color: string;
+  points: number[];
+  onChange: (next: number[]) => void;
+  onReset: () => void;
+}) {
+  const hostRef = useRef<HTMLDivElement | null>(null);
+  const [dragIndex, setDragIndex] = useState<number | null>(null);
+  const [hoverIndex, setHoverIndex] = useState<number | null>(null);
+  const safePoints = (points?.length ?? 0) >= 2 ? points : [0, 0.25, 0.5, 0.75, 1];
+  const pointCount = safePoints.length;
+
+  const updateByClientY = useCallback((clientY: number, index: number) => {
+    const rect = hostRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const y = THREE.MathUtils.clamp((clientY - rect.top) / rect.height, 0, 1);
+    const nextValue = 1 - y;
+    const next = [...safePoints];
+    next[index] = THREE.MathUtils.clamp(nextValue, 0, 1);
+    onChange(next);
+  }, [onChange, safePoints]);
+
+  const startDrag = (event: React.PointerEvent<HTMLButtonElement>, index: number) => {
+    event.preventDefault();
+    setDragIndex(index);
+    updateByClientY(event.clientY, index);
+  };
+
+  const nudgePoint = useCallback((index: number, delta: number) => {
+    const next = [...safePoints];
+    next[index] = THREE.MathUtils.clamp(next[index] + delta, 0, 1);
+    onChange(next);
+  }, [onChange, safePoints]);
+
+  useEffect(() => {
+    if (dragIndex === null) return;
+    const handleMove = (event: PointerEvent) => {
+      updateByClientY(event.clientY, dragIndex);
+    };
+    const handleUp = () => {
+      setDragIndex(null);
+    };
+    window.addEventListener('pointermove', handleMove);
+    window.addEventListener('pointerup', handleUp);
+    return () => {
+      window.removeEventListener('pointermove', handleMove);
+      window.removeEventListener('pointerup', handleUp);
+    };
+  }, [dragIndex, updateByClientY]);
+
+  const sampledPolyline = Array.from({ length: 49 }, (_, sampleIndex) => {
+    const t = sampleIndex / 48;
+    const x = t * 100;
+    const y = (1 - sampleCurvePoints(safePoints, t)) * 100;
+    return `${x},${y}`;
+  }).join(' ');
+
+  const anchorPolyline = safePoints
+    .map((value, idx) => {
+      const x = (idx / (pointCount - 1)) * 100;
+      const y = (1 - THREE.MathUtils.clamp(value, 0, 1)) * 100;
+      return `${x},${y}`;
+    })
+    .join(' ');
+
+  return (
+    <div className="vrm-curve-editor">
+      <div className="vrm-curve-editor__head">
+        <span className="vrm-curve-editor__title" style={{ color }}>{label}</span>
+        <button className="vrm-curve-editor__reset" onClick={onReset} type="button">Reset</button>
+      </div>
+      <div ref={hostRef} className="vrm-curve-editor__canvas">
+        <svg className="absolute inset-0 h-full w-full" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
+          {Array.from({ length: 5 }, (_, idx) => {
+            const p = idx * 25;
+            return (
+              <g key={`${label}-grid-${idx}`}>
+                <line x1="0" y1={p} x2="100" y2={p} stroke="rgba(18,36,33,0.08)" strokeWidth={idx === 2 ? 0.85 : 0.45} />
+                <line x1={p} y1="0" x2={p} y2="100" stroke="rgba(18,36,33,0.08)" strokeWidth={idx === 2 ? 0.85 : 0.45} />
+              </g>
+            );
+          })}
+          <line x1="0" y1="100" x2="100" y2="0" stroke="rgba(18,36,33,0.12)" strokeDasharray="2 2" strokeWidth="0.8" />
+          <polyline
+            points={sampledPolyline}
+            fill="none"
+            stroke={color}
+            strokeWidth="2.2"
+            strokeLinejoin="round"
+            strokeLinecap="round"
+            filter="drop-shadow(0 0 4px rgba(0,0,0,0.1))"
+          />
+          <polyline points={anchorPolyline} fill="none" stroke="rgba(18,36,33,0.2)" strokeWidth="0.7" strokeDasharray="2 2" />
+        </svg>
+        {safePoints.map((value, idx) => {
+          const left = `${(idx / (pointCount - 1)) * 100}%`;
+          const top = `${(1 - THREE.MathUtils.clamp(value, 0, 1)) * 100}%`;
+          const isActive = dragIndex === idx || hoverIndex === idx;
+          return (
+            <button
+              key={`${label}-${idx}`}
+              type="button"
+              className="vrm-curve-editor__point"
+              style={{ left, top, background: color }}
+              onPointerDown={(event) => startDrag(event, idx)}
+              onPointerEnter={() => setHoverIndex(idx)}
+              onPointerLeave={() => setHoverIndex((current) => (current === idx ? null : current))}
+              onFocus={() => setHoverIndex(idx)}
+              onBlur={() => setHoverIndex((current) => (current === idx ? null : current))}
+              onKeyDown={(event) => {
+                if (event.key === 'ArrowUp' || event.key === 'ArrowRight') {
+                  event.preventDefault();
+                  nudgePoint(idx, event.shiftKey ? 0.05 : 0.01);
+                }
+                if (event.key === 'ArrowDown' || event.key === 'ArrowLeft') {
+                  event.preventDefault();
+                  nudgePoint(idx, event.shiftKey ? -0.05 : -0.01);
+                }
+              }}
+              aria-label={`${label} point ${idx + 1}`}
+              aria-valuemin={0}
+              aria-valuemax={1}
+              aria-valuenow={Number(value.toFixed(3))}
+              aria-valuetext={`${Math.round(value * 100)}%`}
+              title={`${label} P${idx + 1}: ${(value * 100).toFixed(0)}%`}
+            >
+              {isActive ? (
+                <span className="vrm-curve-editor__tooltip">
+                  {(value * 100).toFixed(0)}%
+                </span>
+              ) : null}
+            </button>
+          );
+        })}
+      </div>
+      <div className="vrm-curve-editor__legend">
+        {safePoints.map((value, idx) => (
+          <button
+            key={`${label}-legend-${idx}`}
+            type="button"
+            className="vrm-curve-editor__legend-chip"
+            onClick={() => nudgePoint(idx, 0)}
+            onFocus={() => setHoverIndex(idx)}
+            onBlur={() => setHoverIndex((current) => (current === idx ? null : current))}
+            title={`P${idx + 1}: ${(value * 100).toFixed(0)}%`}
+          >
+            <span>P{idx + 1}</span>
+            <b>{(value * 100).toFixed(0)}</b>
+            <small>%</small>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function BlendshapeBezierEditor({
+  clips,
+  selectedClipId,
+  onSelectClip,
+  onUpdateClip,
+  durationFrames,
+  currentFrame,
+  onFrameChange,
+}: {
+  clips: TimelineClip[];
+  selectedClipId: string | null;
+  onSelectClip: (id: string) => void;
+  onUpdateClip: (id: string, patch: Partial<TimelineClip>) => void;
+  durationFrames: number;
+  currentFrame: number;
+  onFrameChange: (frame: number) => void;
+}) {
+  const selected = clips.find((clip) => clip.id === selectedClipId && clip.track === 'blendshape');
+  const selectedName = selected?.sourceBlendshape ?? clips.find((clip) => clip.track === 'blendshape')?.sourceBlendshape;
+  const points = clips
+    .filter((clip) => clip.track === 'blendshape' && clip.sourceBlendshape === selectedName)
+    .map(normalizeTimelineClip)
+    .sort((a, b) => a.startFrame - b.startFrame);
+
+  if (!selectedName || points.length === 0) {
+    return <div className="vrm-panel-block"><p className="vrm-panel-note">先选中一个 Blendshape 片段，再切到曲线编辑器。</p></div>;
+  }
+
+  const toX = (frame: number) => THREE.MathUtils.clamp((frame / Math.max(1, durationFrames)) * 100, 0, 100);
+  const toY = (value: number) => THREE.MathUtils.clamp((1 - value) * 100, 0, 100);
+  const toFrame = (x: number) => Math.max(1, Math.round((x / 100) * durationFrames));
+  const toValue = (y: number) => THREE.MathUtils.clamp(1 - (y / 100), 0, 1);
+
+  const paths: JSX.Element[] = [];
+  const handles: JSX.Element[] = [];
+  const keyNodes: JSX.Element[] = [];
+
+  points.forEach((point, idx) => {
+    const x = toX(point.startFrame);
+    const y = toY(point.blendValue ?? 0);
+    const prev = points[idx - 1];
+    const next = points[idx + 1];
+    const inX = point.bezierInX ?? 0.33;
+    const inY = point.bezierInY ?? 0;
+    const outX = point.bezierOutX ?? 0.33;
+    const outY = point.bezierOutY ?? 0;
+
+    if (next) {
+      const nx = toX(next.startFrame);
+      const ny = toY(next.blendValue ?? 0);
+      const c1x = x + (nx - x) * outX;
+      const c1y = toY(THREE.MathUtils.clamp((point.blendValue ?? 0) + outY, 0, 1));
+      const c2x = nx - (nx - x) * (next.bezierInX ?? 0.33);
+      const c2y = toY(THREE.MathUtils.clamp((next.blendValue ?? 0) + (next.bezierInY ?? 0), 0, 1));
+      paths.push(
+        <path
+          key={`curve-${point.id}-${next.id}`}
+          d={`M ${x} ${y} C ${c1x} ${c1y}, ${c2x} ${c2y}, ${nx} ${ny}`}
+          fill="none"
+          stroke="rgba(21,153,245,0.85)"
+          strokeWidth="2"
+        />,
+      );
+    }
+
+    if (prev) {
+      const px = toX(prev.startFrame);
+      const hx = x - (x - px) * inX;
+      const hy = toY(THREE.MathUtils.clamp((point.blendValue ?? 0) + inY, 0, 1));
+      handles.push(
+        <g key={`in-${point.id}`}>
+          <line x1={x} y1={y} x2={hx} y2={hy} stroke="rgba(18,36,33,0.35)" strokeWidth="0.8" />
+          <circle
+            cx={hx}
+            cy={hy}
+            r="1.9"
+            fill="#fff"
+            stroke="rgba(18,36,33,0.65)"
+            strokeWidth="0.7"
+            onPointerDown={(event) => {
+              event.preventDefault();
+              const rect = (event.currentTarget.ownerSVGElement as SVGElement).getBoundingClientRect();
+              const move = (e: PointerEvent) => {
+                const nx = ((e.clientX - rect.left) / rect.width) * 100;
+                const ny = ((e.clientY - rect.top) / rect.height) * 100;
+                const dx = THREE.MathUtils.clamp((x - nx) / Math.max(1, (x - px)), 0.05, 0.95);
+                const dy = THREE.MathUtils.clamp(toValue(ny) - (point.blendValue ?? 0), -1, 1);
+                onUpdateClip(point.id, { bezierInX: dx, bezierInY: dy });
+              };
+              const up = () => {
+                window.removeEventListener('pointermove', move);
+                window.removeEventListener('pointerup', up);
+              };
+              window.addEventListener('pointermove', move);
+              window.addEventListener('pointerup', up);
+            }}
+          />
+        </g>,
+      );
+    }
+
+    if (next) {
+      const nx = toX(next.startFrame);
+      const hx = x + (nx - x) * outX;
+      const hy = toY(THREE.MathUtils.clamp((point.blendValue ?? 0) + outY, 0, 1));
+      handles.push(
+        <g key={`out-${point.id}`}>
+          <line x1={x} y1={y} x2={hx} y2={hy} stroke="rgba(18,36,33,0.35)" strokeWidth="0.8" />
+          <circle
+            cx={hx}
+            cy={hy}
+            r="1.9"
+            fill="#fff"
+            stroke="rgba(18,36,33,0.65)"
+            strokeWidth="0.7"
+            onPointerDown={(event) => {
+              event.preventDefault();
+              const rect = (event.currentTarget.ownerSVGElement as SVGElement).getBoundingClientRect();
+              const move = (e: PointerEvent) => {
+                const nx2 = ((e.clientX - rect.left) / rect.width) * 100;
+                const ny2 = ((e.clientY - rect.top) / rect.height) * 100;
+                const dx = THREE.MathUtils.clamp((nx2 - x) / Math.max(1, (nx - x)), 0.05, 0.95);
+                const dy = THREE.MathUtils.clamp(toValue(ny2) - (point.blendValue ?? 0), -1, 1);
+                onUpdateClip(point.id, { bezierOutX: dx, bezierOutY: dy });
+              };
+              const up = () => {
+                window.removeEventListener('pointermove', move);
+                window.removeEventListener('pointerup', up);
+              };
+              window.addEventListener('pointermove', move);
+              window.addEventListener('pointerup', up);
+            }}
+          />
+        </g>,
+      );
+    }
+
+    keyNodes.push(
+      <circle
+        key={`key-${point.id}`}
+        cx={x}
+        cy={y}
+        r={selectedClipId === point.id ? '2.7' : '2.2'}
+        fill={selectedClipId === point.id ? '#1599f5' : '#123'}
+        stroke="#fff"
+        strokeWidth="0.9"
+        onClick={() => {
+          onSelectClip(point.id);
+          onFrameChange(point.startFrame);
+        }}
+        onPointerDown={(event) => {
+          event.preventDefault();
+          onSelectClip(point.id);
+          const rect = (event.currentTarget.ownerSVGElement as SVGElement).getBoundingClientRect();
+          const prevFrame = prev?.startFrame ?? 1;
+          const nextFrame = next?.startFrame ?? durationFrames;
+          const move = (e: PointerEvent) => {
+            const nx3 = ((e.clientX - rect.left) / rect.width) * 100;
+            const ny3 = ((e.clientY - rect.top) / rect.height) * 100;
+            const frame = THREE.MathUtils.clamp(toFrame(nx3), prevFrame + 1, nextFrame - 1);
+            const value = toValue(ny3);
+            onUpdateClip(point.id, { startFrame: frame, blendValue: value });
+          };
+          const up = () => {
+            window.removeEventListener('pointermove', move);
+            window.removeEventListener('pointerup', up);
+          };
+          window.addEventListener('pointermove', move);
+          window.addEventListener('pointerup', up);
+        }}
+      />,
+    );
+  });
+
+  const playheadX = toX(currentFrame);
+
+  return (
+    <div className="vrm-panel-block">
+      <h2>Blendshape Bezier Curves</h2>
+      <p className="vrm-panel-note">当前通道：{selectedName}。可拖动关键帧点和左右手柄，形成真实 Bezier 口型曲线。</p>
+      <div className="relative h-[240px] rounded-md border border-[var(--vrm-border)] bg-[rgba(255,255,255,0.58)]">
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 h-full w-full">
+          {Array.from({ length: 5 }, (_, i) => {
+            const p = i * 25;
+            return (
+              <g key={`grid-${p}`}>
+                <line x1="0" y1={p} x2="100" y2={p} stroke="rgba(18,36,33,0.08)" strokeWidth="0.5" />
+                <line x1={p} y1="0" x2={p} y2="100" stroke="rgba(18,36,33,0.08)" strokeWidth="0.5" />
+              </g>
+            );
+          })}
+          <line x1={playheadX} y1="0" x2={playheadX} y2="100" stroke="rgba(21,153,245,0.4)" strokeWidth="0.8" />
+          {paths}
+          {handles}
+          {keyNodes}
+        </svg>
+      </div>
+      {selected ? (
+        <div className="grid grid-cols-4 gap-2 mt-2">
+          <NumberField label="In X" value={selected.bezierInX ?? 0.33} step={0.01} onChange={(value) => onUpdateClip(selected.id, { bezierInX: value })} />
+          <NumberField label="In Y" value={selected.bezierInY ?? 0} step={0.01} onChange={(value) => onUpdateClip(selected.id, { bezierInY: value })} />
+          <NumberField label="Out X" value={selected.bezierOutX ?? 0.33} step={0.01} onChange={(value) => onUpdateClip(selected.id, { bezierOutX: value })} />
+          <NumberField label="Out Y" value={selected.bezierOutY ?? 0} step={0.01} onChange={(value) => onUpdateClip(selected.id, { bezierOutY: value })} />
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -1174,13 +2507,91 @@ function generateLissajousPath() {
   return path;
 }
 
+function RemotionPreviewComposition({ modelUrl, animation, settings }: { modelUrl: string; animation: any; settings: any }) {
+  return (
+    <div style={{
+      width: '100%',
+      height: '100%',
+      background: 'linear-gradient(135deg, #f0f6f6 0%, #e3eff0 50%, #eff5f6 100%)',
+      display: 'flex',
+      flexDirection: 'column',
+      alignItems: 'center',
+      justifyContent: 'center',
+      color: '#122421',
+      fontFamily: 'Futura PT Book, FZLanTingHei, sans-serif',
+      position: 'relative',
+      overflow: 'hidden',
+    }}>
+      {/* Radiant glows */}
+      <div style={{
+        position: 'absolute',
+        width: '500px',
+        height: '500px',
+        background: 'radial-gradient(circle, rgba(139, 255, 234, 0.4) 0%, transparent 70%)',
+        top: '-10%',
+        left: '20%',
+        pointerEvents: 'none',
+      }} />
+
+      {/* Floating Y2K Star */}
+      <div style={{
+        fontSize: '40px',
+        color: '#0b4d3e',
+        marginBottom: '16px',
+      }}>✦</div>
+
+      <h1 style={{
+        fontSize: '20px',
+        letterSpacing: '0.2em',
+        fontWeight: 'bold',
+        margin: '0 0 8px',
+        textTransform: 'uppercase',
+      }}>ECHUU PREVIEW PLAYER</h1>
+      
+      <p style={{
+        fontSize: '9.5px',
+        color: '#7a8e89',
+        margin: '0 0 24px',
+        fontFamily: 'monospace',
+        letterSpacing: '0.08em',
+      }}>REMOTION_COMPOSITION_ACTIVE // FPS_30 // TIMELINE_SYNC</p>
+
+      {/* Glass Panel overlay */}
+      <div style={{
+        width: '80%',
+        maxWidth: '480px',
+        padding: '20px',
+        borderRadius: '16px',
+        background: 'rgba(255, 255, 255, 0.55)',
+        border: '1px solid rgba(18, 36, 33, 0.08)',
+        backdropFilter: 'blur(32px)',
+        textAlign: 'center',
+        boxShadow: '0 8px 32px rgba(18, 36, 33, 0.04)',
+      }}>
+        <div style={{ fontSize: '12px', fontWeight: 'bold', marginBottom: '6px' }}>
+          Active Character: {modelUrl?.split('/').pop() || 'corynorootbone.vrm'}
+        </div>
+        <div style={{ fontSize: '11px', color: '#425651' }}>
+          Motion Target: {animation?.name || 'Running.fbx'}
+        </div>
+        <div style={{ fontSize: '10px', color: '#7a8e89', marginTop: '12px', fontFamily: 'monospace' }}>
+          FX Mode: {settings?.avatarEffectMode || 'none'}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function VRMDressingRoom() {
+  const { locale, t } = useI18n();
   const revokeBag = useRef<string[]>([]);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const recordedChunksRef = useRef<BlobPart[]>([]);
   const timelineRecordingRef = useRef(false);
   useApplyLabTheme();
+  const libraryCharacters = useLibraryStore((state) => state.characters);
+  const libraryAnimations = useLibraryStore((state) => state.animations);
   const audios = useLibraryStore((state) => state.audios);
   const [characters, setCharacters] = useState<CharacterItem[]>(defaultCharacters);
   const [activeCharacterId, setActiveCharacterId] = useState(defaultCharacters[0].id);
@@ -1207,8 +2618,100 @@ export default function VRMDressingRoom() {
   const [timelineZoom, setTimelineZoom] = useState(1);
   const [gizmoMode, setGizmoMode] = useState<'translate' | 'rotate' | 'scale' | null>(null);
   const [timelineTab, setTimelineTab] = useState<TimelineTab>('timeline');
+  const [splitToolActive, setSplitToolActive] = useState(false);
+  const [preferencesDialogOpen, setPreferencesDialogOpen] = useState(false);
+  const [aboutDialogOpen, setAboutDialogOpen] = useState(false);
   const [isIntroActive, setIsIntroActive] = useState(true);
   const [introFadeOut, setIntroFadeOut] = useState(false);
+  const [previewMode, setPreviewMode] = useState<'realtime' | 'remotion'>('realtime');
+  const [lutTexture, setLutTexture] = useState<THREE.Data3DTexture | null>(null);
+  const [lutName, setLutName] = useState<string>('');
+  const [blendshapeName, setBlendshapeName] = useState<string>('aa');
+  const [blendshapeValue, setBlendshapeValue] = useState<number>(0.8);
+  const [characterBlendshapeOptions, setCharacterBlendshapeOptions] = useState<string[]>([...defaultBlendshapeOptions]);
+  const [lipsyncText, setLipsyncText] = useState<string>('');
+  const [lipsyncLanguage, setLipsyncLanguage] = useState<'zh' | 'en' | 'ja'>('zh');
+  const [speechListening, setSpeechListening] = useState(false);
+  const [audioLipsyncBusy, setAudioLipsyncBusy] = useState(false);
+  const timelineContentRef = useRef<HTMLDivElement | null>(null);
+  const [showTimelineScrollHint, setShowTimelineScrollHint] = useState(false);
+  const curveLutTexture = useMemo(() => createRgbaCurveLutTexture(settings), [
+    settings.curveMaster,
+    settings.curveR,
+    settings.curveG,
+    settings.curveB,
+    settings.curveA,
+    settings.curvePointsMaster,
+    settings.curvePointsR,
+    settings.curvePointsG,
+    settings.curvePointsB,
+    settings.liftX,
+    settings.liftY,
+    settings.liftStrength,
+    settings.gammaX,
+    settings.gammaY,
+    settings.gammaStrength,
+    settings.gainX,
+    settings.gainY,
+    settings.gainStrength,
+  ]);
+
+  const startQuickGuide = useCallback((force = false) => {
+    if (typeof window === 'undefined') return;
+    if (!force && window.localStorage.getItem(DRESSING_ROOM_TOUR_KEY) === 'done') return;
+
+    const selectors = ['[data-tour="library"]', '[data-tour="viewport"]', '[data-tour="inspector"]', '[data-tour="timeline"]'];
+    const ready = selectors.every((selector) => document.querySelector(selector));
+    if (!ready) return;
+
+    window.localStorage.setItem(DRESSING_ROOM_TOUR_KEY, 'done');
+    const tour = driver({
+      showProgress: true,
+      allowClose: true,
+      nextBtnText: '下一步',
+      prevBtnText: '上一步',
+      doneBtnText: '开始使用',
+      steps: [
+        {
+          element: '[data-tour="library"]',
+          popover: {
+            title: '第 1 步：选素材',
+            description: '先在左侧选角色、动作、音频。要排片时，把素材拖到下方时间线。',
+            side: 'right',
+            align: 'start',
+          },
+        },
+        {
+          element: '[data-tour="viewport"]',
+          popover: {
+            title: '第 2 步：看预览',
+            description: '中间就是预览区。点播放看效果，拖进度条可快速定位到任意帧。',
+            side: 'bottom',
+            align: 'center',
+          },
+        },
+        {
+          element: '[data-tour="inspector"]',
+          popover: {
+            title: '第 3 步：做微调',
+            description: '右侧用于调镜头、模型和特效。改完会立刻看到结果。',
+            side: 'left',
+            align: 'start',
+          },
+        },
+        {
+          element: '[data-tour="timeline"]',
+          popover: {
+            title: '第 4 步：排时间线并导出',
+            description: '在底部安排片段顺序和时长，确认后点击导出，保存你的成片设置。',
+            side: 'top',
+            align: 'center',
+          },
+        },
+      ],
+    });
+    tour.drive();
+  }, []);
 
   const timelineDuration = getTimelineDuration(timelineClips);
   const activeAvatarClip = findActiveTimelineClip(timelineClips, 'avatar', currentFrame);
@@ -1226,25 +2729,96 @@ export default function VRMDressingRoom() {
   const dollyTime = currentFrame / cameraAction.fps;
   const cameraJson = exportCameraActionToJson(cameraAction);
   const activeClipLabel = activeAvatarClip?.label ?? 'No active motion clip';
+  const activeBlendshapeValues = useMemo(
+    () => evaluateBlendshapeValues(timelineClips, Math.round(currentFrame)),
+    [currentFrame, timelineClips],
+  );
+  const activeBlendshapeEntries = useMemo(
+    () => Object.entries(activeBlendshapeValues).sort((a, b) => b[1] - a[1]),
+    [activeBlendshapeValues],
+  );
+  const selectedTimelineClip = useMemo(
+    () => timelineClips.find((clip) => clip.id === selectedTimelineClipId) ?? null,
+    [selectedTimelineClipId, timelineClips],
+  );
+  const effectiveBlendshapeOptions = useMemo(
+    () => (characterBlendshapeOptions.length > 0 ? characterBlendshapeOptions : [...defaultBlendshapeOptions]),
+    [characterBlendshapeOptions],
+  );
+  const previewCssFilter = [
+    `brightness(${settings.cssBrightness}%)`,
+    `contrast(${settings.cssContrast}%)`,
+    `saturate(${settings.cssSaturation}%)`,
+    `hue-rotate(${settings.cssHueRotate}deg)`,
+    `sepia(${settings.cssSepia}%)`,
+  ].join(' ');
+
+  const handleVrmLoaded = useCallback((vrm: VRM | null) => {
+    if (!vrm) {
+      setCharacterBlendshapeOptions([...defaultBlendshapeOptions]);
+      return;
+    }
+    const manager = (vrm as unknown as {
+      expressionManager?: {
+        expressionMap?: Record<string, unknown>;
+        expressions?: Array<{ expressionName?: string; presetName?: string; name?: string }>;
+      };
+    }).expressionManager;
+    const expressionNames = new Set<string>();
+    const mapKeys = manager?.expressionMap ? Object.keys(manager.expressionMap) : [];
+    mapKeys.forEach((key) => expressionNames.add(key));
+    (manager?.expressions ?? []).forEach((expression) => {
+      const name = expression.expressionName ?? expression.presetName ?? expression.name;
+      if (name) expressionNames.add(name);
+    });
+    const next = [...expressionNames].filter(Boolean).sort((a, b) => a.localeCompare(b));
+    if (next.length > 0) {
+      setCharacterBlendshapeOptions(next);
+    } else {
+      setCharacterBlendshapeOptions([...defaultBlendshapeOptions]);
+    }
+  }, []);
+
+  const importLutFile = useCallback(async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    const lutUrl = fileToObjectUrl(file, revokeBag);
+    const ext = file.name.toLowerCase();
+
+    try {
+      if (ext.endsWith('.cube')) {
+        const result = await new LUTCubeLoader().loadAsync(lutUrl);
+        setLutTexture(result.texture3D);
+      } else if (ext.endsWith('.3dl')) {
+        const result = await new LUT3dlLoader().loadAsync(lutUrl);
+        setLutTexture(result.texture3D);
+      } else {
+        console.warn('Unsupported LUT format:', file.name);
+        return;
+      }
+      setLutName(file.name);
+      setSettings((current) => ({ ...current, lutEnabled: true }));
+    } catch (error) {
+      console.error('Failed to import LUT file', error);
+    } finally {
+      event.target.value = '';
+    }
+  }, []);
   const inspectorTabs: { id: InspectorTab; label: string }[] = [
-    { id: 'camera', label: 'Camera' },
-    { id: 'model', label: 'Model' },
-    { id: 'render', label: 'Render' },
+    { id: 'camera', label: t('camera') },
+    { id: 'model', label: t('character') },
+    { id: 'render', label: t('hdr') },
     { id: 'fx', label: 'FX' },
-    { id: 'export', label: 'Export' },
-    { id: 'retarget', label: 'Rig' },
-  ];
-  const timelineTabs: { id: TimelineTab; label: string }[] = [
-    { id: 'timeline', label: 'Timeline' },
-    { id: 'curves', label: 'Camera Curves' },
+    { id: 'export', label: t('export_btn') },
+    { id: 'retarget', label: t('rig') },
   ];
   const sixViewPresets: { preset: CameraPreset; label: string }[] = [
-    { preset: 'front', label: '正面 Front' },
-    { preset: 'back', label: '背面 Back' },
-    { preset: 'left', label: '左侧 Left' },
-    { preset: 'right', label: '右侧 Right' },
-    { preset: 'top', label: '俯视 Top' },
-    { preset: 'bottom', label: '仰视 Bottom' },
+    { preset: 'front', label: t('cam_front') },
+    { preset: 'back', label: t('cam_back') },
+    { preset: 'left', label: t('cam_left') },
+    { preset: 'right', label: t('cam_right') },
+    { preset: 'top', label: t('cam_top') },
+    { preset: 'bottom', label: t('cam_bottom') },
   ];
 
   useEffect(() => {
@@ -1259,11 +2833,65 @@ export default function VRMDressingRoom() {
   }, []);
 
   useEffect(() => {
+    if (isIntroActive) return;
+    if (typeof window === 'undefined') return;
+
+    const timer = window.setTimeout(() => {
+      if (window.localStorage.getItem(DRESSING_ROOM_TOUR_KEY) === 'done') return;
+      const selectors = ['[data-tour="library"]', '[data-tour="viewport"]', '[data-tour="inspector"]', '[data-tour="timeline"]'];
+      const ready = selectors.every((selector) => document.querySelector(selector));
+      if (ready) {
+        startQuickGuide(false);
+        return;
+      }
+      window.setTimeout(() => {
+        startQuickGuide(false);
+      }, 500);
+    }, 240);
+
+    return () => window.clearTimeout(timer);
+  }, [isIntroActive, startQuickGuide]);
+
+  useEffect(() => {
     return () => {
       for (const url of revokeBag.current) URL.revokeObjectURL(url);
       recorderRef.current?.stop();
     };
   }, []);
+
+  useEffect(() => {
+    setCharacters(libraryCharacters);
+    setActiveCharacterId((current) => (
+      libraryCharacters.some((item) => item.id === current)
+        ? current
+        : libraryCharacters[0]?.id ?? current
+    ));
+  }, [libraryCharacters]);
+
+  useEffect(() => {
+    setAnimations(libraryAnimations);
+    setActiveAnimationId((current) => (
+      libraryAnimations.some((item) => item.id === current)
+        ? current
+        : libraryAnimations[0]?.id ?? current
+    ));
+  }, [libraryAnimations]);
+
+  useEffect(() => {
+    setCharacterBlendshapeOptions([...defaultBlendshapeOptions]);
+  }, [activeCharacterId]);
+
+  useEffect(() => {
+    if (!effectiveBlendshapeOptions.includes(blendshapeName)) {
+      setBlendshapeName(effectiveBlendshapeOptions[0] ?? 'aa');
+    }
+  }, [blendshapeName, effectiveBlendshapeOptions]);
+
+  useEffect(() => {
+    return () => {
+      curveLutTexture.dispose();
+    };
+  }, [curveLutTexture]);
 
   const finishRecording = useCallback((mode: 'manual' | 'timeline') => {
     const mimeType = getSupportedVideoMimeType() || 'video/webm';
@@ -1356,6 +2984,29 @@ export default function VRMDressingRoom() {
     }
   }, [currentFrame, recording, recordingMode, stopRecording, timelineDuration]);
 
+  useEffect(() => {
+    const container = timelineContentRef.current;
+    if (!container) return;
+    // Timeline tab scrolls inside board, curves tab may scroll on wrapper.
+    const target = (container.querySelector('.vrm-timeline-board') as HTMLElement | null) ?? container;
+    const refresh = () => {
+      const hasOverflow = target.scrollHeight - target.clientHeight > 12;
+      const nearBottom = target.scrollTop + target.clientHeight >= target.scrollHeight - 8;
+      setShowTimelineScrollHint(hasOverflow && !nearBottom);
+    };
+    const onResize = () => refresh();
+
+    refresh();
+    target.addEventListener('scroll', refresh, { passive: true });
+    window.addEventListener('resize', onResize);
+    const raf = window.requestAnimationFrame(refresh);
+    return () => {
+      window.cancelAnimationFrame(raf);
+      target.removeEventListener('scroll', refresh);
+      window.removeEventListener('resize', onResize);
+    };
+  }, [timelineTab, selectedTimelineClipId, timelineClips.length, timelineDuration, timelineZoom]);
+
   const updateSetting = useCallback(<K extends keyof RenderSettings>(key: K, value: RenderSettings[K]) => {
     setSettings((current) => ({ ...current, [key]: value }));
   }, []);
@@ -1368,6 +3019,7 @@ export default function VRMDressingRoom() {
       name: file.name,
       url: fileToObjectUrl(file, revokeBag),
     }));
+    useLibraryStore.setState((state) => ({ characters: [...state.characters, ...next] }));
     setCharacters((current) => [...current, ...next]);
     setActiveCharacterId(next[0].id);
     event.target.value = '';
@@ -1381,6 +3033,7 @@ export default function VRMDressingRoom() {
       name: file.name,
       url: fileToObjectUrl(file, revokeBag),
     }));
+    useLibraryStore.setState((state) => ({ animations: [...state.animations, ...next] }));
     setAnimations((current) => [...current, ...next]);
     setActiveAnimationId(next[0].id);
     event.target.value = '';
@@ -1420,6 +3073,79 @@ export default function VRMDressingRoom() {
       clip.id === id ? normalizeTimelineClip({ ...clip, ...patch }) : clip
     )));
   };
+
+  const splitTimelineClip = useCallback((target: TimelineClip, frame: number) => {
+    const leftDuration = frame - target.startFrame;
+    const rightDuration = target.durationFrames - leftDuration;
+    if (leftDuration < 1 || rightDuration < 1) return false;
+
+    const rightClip = normalizeTimelineClip({
+      ...target,
+      id: makeTimelineId(target.track),
+      label: `${target.label} B`,
+      startFrame: frame,
+      durationFrames: rightDuration,
+      offsetFrame: (target.offsetFrame ?? 0) + leftDuration,
+    });
+    const leftClip = normalizeTimelineClip({
+      ...target,
+      label: `${target.label} A`,
+      durationFrames: leftDuration,
+    });
+
+    setTimelineClips((current) => current.flatMap((clip) => (clip.id === target.id ? [leftClip, rightClip] : [clip])));
+    setSelectedTimelineClipId(rightClip.id);
+    return true;
+  }, []);
+
+  const splitTimelineClipAtFrame = useCallback((track: TimelineTrack | null, frameInput: number) => {
+    const frame = Math.round(frameInput);
+    const selected = selectedTimelineClipId
+      ? timelineClips.find((clip) => clip.id === selectedTimelineClipId)
+      : null;
+    const selectedContainsFrame = selected
+      && (!track || selected.track === track)
+      && frame > selected.startFrame
+      && frame < selected.startFrame + selected.durationFrames;
+    const fallback = [...timelineClips]
+      .filter((clip) => (
+        clip.enabled
+        && (!track || clip.track === track)
+        && frame > clip.startFrame
+        && frame < clip.startFrame + clip.durationFrames
+      ))
+      .sort((a, b) => b.startFrame - a.startFrame)[0];
+    const target = selectedContainsFrame ? selected : fallback;
+    return target ? splitTimelineClip(target, frame) : false;
+  }, [selectedTimelineClipId, splitTimelineClip, timelineClips]);
+
+  const toggleSplitTool = useCallback(() => {
+    setTimelineTab('timeline');
+    setSplitToolActive((value) => !value);
+  }, []);
+
+  useEffect(() => {
+    if (!splitToolActive) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setSplitToolActive(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [splitToolActive]);
+
+  const createNewProject = useCallback(() => {
+    setTimelineClips(defaultTimelineClips.map(normalizeTimelineClip));
+    setSelectedTimelineClipId(defaultTimelineClips[0]?.id ?? null);
+    setCurrentFrame(1);
+    setPlaying(true);
+    setLoop(true);
+    setTimeScale(1);
+    setSettings(defaultRenderSettings);
+    setLutTexture(null);
+    setLutName('');
+    setInspectorTab('camera');
+    setTimelineTab('timeline');
+  }, []);
 
   const addAvatarClip = () => {
     const sourceAnimation = animations.find((item) => item.id === activeAnimationId) ?? animations[0];
@@ -1480,6 +3206,157 @@ export default function VRMDressingRoom() {
     setTimelineClips((current) => [...current, clip]);
     setSelectedTimelineClipId(clip.id);
   };
+
+  const addBlendshapeClip = useCallback((name = blendshapeName, value = blendshapeValue, startFrame = Math.round(currentFrame)) => {
+    const clip: TimelineClip = normalizeTimelineClip({
+      id: makeTimelineId('blendshape'),
+      track: 'blendshape',
+      label: `${name} Keyframe`,
+      sourceBlendshape: name,
+      blendValue: THREE.MathUtils.clamp(value, 0, 1),
+      bezierInX: 0.33,
+      bezierInY: 0,
+      bezierOutX: 0.33,
+      bezierOutY: 0,
+      startFrame,
+      durationFrames: 2,
+      enabled: true,
+    });
+    setTimelineClips((current) => [...current, clip]);
+    setSelectedTimelineClipId(clip.id);
+  }, [blendshapeName, blendshapeValue, currentFrame]);
+
+  const generateTextLipsyncClips = useCallback((input: string) => {
+    const frames = textToBlendshapeFrames(input, lipsyncLanguage);
+    if (!frames.length) return;
+    let cursor = Math.round(currentFrame);
+    const clips = frames.map((entry) => {
+      const clip: TimelineClip = normalizeTimelineClip({
+        id: makeTimelineId('blendshape'),
+        track: 'blendshape',
+        label: `${entry.blendshape} lip`,
+        sourceBlendshape: entry.blendshape,
+        blendValue: entry.value,
+        bezierInX: 0.33,
+        bezierInY: 0,
+        bezierOutX: 0.33,
+        bezierOutY: 0,
+        startFrame: cursor,
+        durationFrames: entry.duration,
+        enabled: true,
+      });
+      cursor += entry.duration;
+      return clip;
+    });
+    setTimelineClips((current) => [...current, ...clips]);
+    setSelectedTimelineClipId(clips[0]?.id ?? null);
+  }, [currentFrame, lipsyncLanguage]);
+
+  const generateAudioLipsyncClips = useCallback(async () => {
+    if (audioLipsyncBusy) return;
+    const preferred = timelineClips.find((clip) => clip.track === 'audio' && clip.enabled && currentFrame >= clip.startFrame && currentFrame < clip.startFrame + clip.durationFrames)
+      ?? timelineClips.find((clip) => clip.track === 'audio' && clip.enabled)
+      ?? null;
+    if (!preferred?.sourceAudioId) {
+      window.alert('请先在时间线里放一个音频片段。');
+      return;
+    }
+    const audio = audios.find((item) => item.id === preferred.sourceAudioId);
+    if (!audio?.url) {
+      window.alert('未找到音频资源，无法生成口型。');
+      return;
+    }
+    setAudioLipsyncBusy(true);
+    try {
+      const fps = Math.max(1, cameraAction.fps || 30);
+      const energies = await decodeAudioEnergyFrames(audio.url, fps);
+      const textSeeds = textToBlendshapeFrames(lipsyncText || audio.name.replace(/\.[^.]+$/, ''), lipsyncLanguage);
+      const seed = textSeeds.map((item) => item.blendshape);
+      const fallback = lipsyncLanguage === 'en'
+        ? ['aa', 'ih', 'ee', 'oh', 'ou']
+        : lipsyncLanguage === 'ja'
+          ? ['aa', 'ih', 'ee', 'oh', 'ou']
+          : ['aa', 'oh', 'ee', 'ih', 'ou'];
+      const stride = 2;
+      const gate = 0.1;
+      const generated: TimelineClip[] = [];
+      for (let i = 0; i < energies.length; i += stride) {
+        const energy = energies[i];
+        if (energy < gate) continue;
+        const blendshape = seed.length ? seed[i % seed.length] : fallback[i % fallback.length];
+        const clip = normalizeTimelineClip({
+          id: makeTimelineId('blendshape'),
+          track: 'blendshape',
+          label: `${blendshape} auto`,
+          sourceBlendshape: blendshape,
+          blendValue: THREE.MathUtils.clamp((energy - gate) / (1 - gate), 0, 1),
+          bezierInX: 0.28,
+          bezierInY: 0,
+          bezierOutX: 0.28,
+          bezierOutY: 0,
+          startFrame: preferred.startFrame + i,
+          durationFrames: stride,
+          enabled: true,
+        });
+        generated.push(clip);
+      }
+      if (!generated.length) {
+        window.alert('音频能量过低，未生成有效口型关键帧。');
+        return;
+      }
+      setTimelineClips((current) => [...current, ...generated]);
+      setSelectedTimelineClipId(generated[0]?.id ?? null);
+      setTimelineTab('curves');
+    } catch (error) {
+      console.error('Failed to generate audio lipsync', error);
+      window.alert('音频口型生成失败，请检查音频格式。');
+    } finally {
+      setAudioLipsyncBusy(false);
+    }
+  }, [audioLipsyncBusy, audios, cameraAction.fps, currentFrame, lipsyncLanguage, lipsyncText, timelineClips]);
+
+  const startSpeechLipsync = useCallback(() => {
+    if (typeof window === 'undefined') return;
+    const SpeechCtor = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechCtor) {
+      window.alert('当前浏览器不支持语音识别，请先用文本生成 lipsync。');
+      return;
+    }
+    const recognition = new SpeechCtor();
+    recognition.lang = lipsyncLanguage === 'zh' ? 'zh-CN' : lipsyncLanguage === 'ja' ? 'ja-JP' : 'en-US';
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+    setSpeechListening(true);
+    recognition.onresult = (event: any) => {
+      const transcript = event?.results?.[0]?.[0]?.transcript ?? '';
+      if (transcript) {
+        setLipsyncText(transcript);
+        generateTextLipsyncClips(transcript);
+      }
+    };
+    recognition.onerror = () => {
+      setSpeechListening(false);
+    };
+    recognition.onend = () => {
+      setSpeechListening(false);
+    };
+    recognition.start();
+  }, [generateTextLipsyncClips, lipsyncLanguage]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.repeat) return;
+      if (event.key.toLowerCase() !== 'k') return;
+      const target = event.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
+      event.preventDefault();
+      addBlendshapeClip();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [addBlendshapeClip]);
 
   const deleteTimelineClip = (id: string) => {
     setTimelineClips((current) => current.filter((clip) => clip.id !== id));
@@ -1545,11 +3422,23 @@ export default function VRMDressingRoom() {
       dollycurve: cameraJson,
       fallbackPreset: cameraPreset,
     },
+    render: {
+      settings,
+      previewCssFilter,
+      lut: {
+        enabled: settings.lutEnabled,
+        name: lutName || null,
+        note: 'Imported LUT texture is runtime-generated from .cube/.3dl; preserve the original LUT asset beside this package for exact external replay.',
+      },
+      blendshapeOptions: effectiveBlendshapeOptions,
+    },
     runtimeContract: {
       frameUnit: 'integer frame at fps',
       avatarSelection: 'Use the last enabled avatar clip whose [startFrame, startFrame + durationFrames) contains current frame.',
       cameraSelection: 'Use dollycurve when cameraMode is dollycurve; otherwise use cameraPreset.',
       clipLocalTime: '(currentFrame - startFrame + offsetFrame) / fps * speed',
+      blendshapeEvaluation: 'Evaluate enabled blendshape clips by sourceBlendshape; use bezierIn/Out handles between adjacent clips for the same expression.',
+      renderParity: 'Apply model transform, camera dollycurve/preset, lights, Environment HDR, CSS filter, then R3F postprocessing modules in SceneEffects order.',
     },
   });
 
@@ -1564,10 +3453,12 @@ export default function VRMDressingRoom() {
       const raw = JSON.parse(await file.text());
       const importedClips = Array.isArray(raw?.clips) ? raw.clips.map(normalizeTimelineClip) : [];
       if (Array.isArray(raw?.assets?.characters)) {
+        useLibraryStore.setState({ characters: raw.assets.characters });
         setCharacters(raw.assets.characters);
         if (raw.assets.activeCharacterId) setActiveCharacterId(raw.assets.activeCharacterId);
       }
       if (Array.isArray(raw?.assets?.animations)) {
+        useLibraryStore.setState({ animations: raw.assets.animations });
         setAnimations(raw.assets.animations);
         if (raw.assets.animations[0]?.id) setActiveAnimationId(raw.assets.animations[0].id);
       }
@@ -1596,6 +3487,28 @@ export default function VRMDressingRoom() {
         'VRM0 is normalized with VRMUtils.rotateVRM0; runtime expects avatar forward to be +Z.',
         'Keep vrm.update(delta) in the render loop after mixer.update(delta).',
         'Object URLs from uploaded files are session-local; copy the original assets into public assets before migration.',
+      ],
+    },
+    viteR3F: {
+      entryFile: 'src/components/EchuuVrmComposition.tsx',
+      configFile: 'src/data/echuu-composition.json',
+      usage: 'Import EchuuVrmComposition, pass this JSON payload as config, and drive the frame prop from your Vite/Remotion timeline.',
+      generatedFiles: [
+        {
+          path: 'src/components/EchuuVrmComposition.tsx',
+          language: 'tsx',
+          source: buildViteR3FCompositionSource(),
+        },
+        {
+          path: 'src/data/echuu-composition.json',
+          language: 'json',
+          source: '__THIS_EXPORT_JSON__',
+        },
+      ],
+      resourcesToCopy: [
+        ...characters.map((item) => ({ kind: 'vrm', id: item.id, from: item.url, recommendedPublicPath: `/assets/characters/${item.name}` })),
+        ...animations.map((item) => ({ kind: 'motion', id: item.id, from: item.url, recommendedPublicPath: `/assets/motions/${item.name}` })),
+        { kind: 'hdr', id: 'sky-hdr', from: DEFAULT_HDR, recommendedPublicPath: '/assets/hdr/HDR_IntoTheClouds__38_.HDR' },
       ],
     },
     assets: {
@@ -1715,6 +3628,147 @@ export default function VRMDressingRoom() {
     },
   });
 
+  const buildTransferPayload = (): TransferJson => ({
+    kind: ECHUU_PROJECT_KIND,
+    assets: {
+      activeCharacterId,
+      characters: characters.map((item) => ({ id: item.id, name: item.name, url: item.url })),
+      animations: animations.map((item) => ({ id: item.id, name: item.name, url: item.url })),
+    },
+    renderSettings: settings,
+    playback: {
+      activeAnimationId,
+      loop,
+      timeScale,
+    },
+    camera: {
+      preset: cameraPreset,
+      dollyEnabled,
+      currentFrame,
+      dollycurve: cameraJson,
+    },
+    timeline: {
+      durationFrames: timelineDuration,
+      clips: timelineClips.map(normalizeTimelineClip),
+    },
+    model: {
+      transform: {
+        modelX: settings.modelX,
+        modelY: settings.modelY,
+        modelZ: settings.modelZ,
+        modelRotX: settings.modelRotX,
+        modelRotY: settings.modelRotY,
+        modelRotZ: settings.modelRotZ,
+        modelScale: settings.modelScale,
+      },
+    },
+  });
+
+  const buildEchuuProjectPayload = (): EchuuProjectPackage => {
+    const timelinePayload = buildTimelinePayload();
+    const migrationPayload = buildMigrationPayload();
+    const blenderPayload = buildBlenderPayload();
+    const transferPayload = buildTransferPayload();
+    return {
+      kind: ECHUU_PROJECT_KIND,
+      version: 1,
+      schemaVersion: ECHUU_SCHEMA_VERSION,
+      exportedAt: new Date().toISOString(),
+      fileExtension: '.echuu',
+      mimeType: 'application/vnd.echuu+json',
+      manifest: {
+        app: 'echuu-ux-r3f-vite',
+        route: '/vrm-dressing-room',
+        rights: 'Copyrights belongs to Anngel LLC & Echuu.',
+        title: `${activeCharacter?.name ?? 'Untitled'} · ${activeAnimation?.name ?? 'NoMotion'}`,
+        activeCharacterId: activeCharacterId ?? null,
+        activeAnimationId: activeAnimationId ?? null,
+        fps: cameraAction.fps,
+        durationFrames: timelineDuration,
+        clipCount: timelineClips.length,
+        effects: {
+          postProcessingEnabled: settings.postProcessingEnabled,
+          curveEnabled: settings.curveEnabled,
+          importedLutEnabled: settings.lutEnabled,
+          avatarFxEnabled: settings.avatarEffectMode !== 'none',
+        },
+        ecosystemTargets: ['echuu', 'vite-r3f', 'blender'],
+      },
+      aiReconstruction: {
+        goal: 'Recreate this Echuu scene as a React Three Fiber composition with frame-accurate timeline, camera, avatar transform, lighting, CSS color filter, postprocessing, LUT metadata, and blendshape animation.',
+        entryComponent: 'EchuuVrmComposition',
+        rules: [
+          'Use scene.timeline as the source of truth for clip timing.',
+          'Use scene.transfer.renderSettings for visual parity; do not invent missing colors, camera values, or effect strengths.',
+          'Use scene.timeline.runtimeContract for avatar/camera/blendshape frame evaluation.',
+          'If an asset url is blob: or object URL, ask the user for the original VRM/FBX/audio/LUT file before claiming exact restoration.',
+          'Preserve VRMUtils.rotateVRM0(vrm), then apply model transform from renderSettings.',
+          'Apply postprocessing only when postProcessingEnabled and the specific pp* module switch are enabled.',
+        ],
+        requiredRuntime: [
+          'react',
+          '@react-three/fiber',
+          '@react-three/drei',
+          '@react-three/postprocessing',
+          'three',
+          '@pixiv/three-vrm',
+          'dollycurve camera JSON importer or equivalent FCurve evaluator',
+        ],
+        r3fReplayContract: {
+          canvas: {
+            camera: { fov: 34, alpha: true, antialias: true },
+            background: settings.transparentBackground ? 'transparent' : '#dff7ff',
+            environment: { hdr: DEFAULT_HDR, backgroundRotation: [0, Math.PI / 2, 0], intensity: settings.envIntensity },
+          },
+          frameEvaluation: {
+            fps: 'manifest.fps',
+            durationFrames: 'manifest.durationFrames',
+            avatarClip: 'last enabled avatar clip containing frame',
+            cameraClip: 'last enabled camera clip containing frame; dollycurve clips read scene.camera.dollycurve',
+            localTime: '(frame - clip.startFrame + (clip.offsetFrame ?? 0)) / fps * (clip.speed ?? 1)',
+          },
+          avatar: {
+            activeCharacterId,
+            transform: {
+              position: [settings.modelX, settings.modelY, settings.modelZ],
+              rotationEuler: [settings.modelRotX, settings.modelRotY, settings.modelRotZ],
+              scale: settings.modelScale,
+            },
+            expressionManager: 'Apply evaluated blendshape values with setValue(name, value), then update().',
+          },
+          camera: {
+            fallbackPreset: cameraPreset,
+            dollyEnabled,
+            dollycurve: cameraJson,
+            viewAnchorY: settings.viewAnchorY,
+            viewDistance: settings.viewDistance,
+          },
+          render: {
+            lighting: { ambient: settings.ambient, key: settings.key, rim: settings.rim, exposure: settings.exposure },
+            cssFilter: previewCssFilter,
+            fullSettings: settings,
+          },
+          postProcessing: {
+            enabled: settings.postProcessingEnabled,
+            modules: {
+              avatarFx: settings.ppAvatarFxEnabled,
+              colorAdjust: settings.ppColorAdjustEnabled,
+              curveLut: settings.ppCurveLutEnabled,
+              importedLut: settings.ppImportedLutEnabled,
+            },
+            lut: { enabled: settings.lutEnabled, name: lutName || null },
+          },
+        },
+      },
+      scene: {
+        transfer: transferPayload,
+        timeline: timelinePayload,
+        migration: migrationPayload,
+        blender: blenderPayload,
+      },
+    };
+  };
+
   const applyTransferJson = (raw: TransferJson) => {
     const nextSettings = Object.fromEntries(
       Object.entries({
@@ -1731,10 +3785,12 @@ export default function VRMDressingRoom() {
     if (typeof raw.camera?.currentFrame === 'number') setCurrentFrame(raw.camera.currentFrame);
     if (raw.camera?.dollycurve) setCameraAction(importCameraActionFromJson(raw.camera.dollycurve));
     if (Array.isArray(raw.assets?.characters)) {
+      useLibraryStore.setState({ characters: raw.assets.characters });
       setCharacters(raw.assets.characters);
       if (raw.assets.activeCharacterId) setActiveCharacterId(raw.assets.activeCharacterId);
     }
     if (Array.isArray(raw.assets?.animations)) {
+      useLibraryStore.setState({ animations: raw.assets.animations });
       setAnimations(raw.assets.animations);
       if (raw.playback?.activeAnimationId) setActiveAnimationId(raw.playback.activeAnimationId);
     }
@@ -1750,7 +3806,21 @@ export default function VRMDressingRoom() {
     if (!file) return;
     try {
       const raw = JSON.parse(await file.text());
-      if (raw?.kind === 'echuu-blender-transfer') {
+      if (raw?.kind === ECHUU_PROJECT_KIND) {
+        if (raw.schemaVersion && raw.schemaVersion !== ECHUU_SCHEMA_VERSION) {
+          console.warn(`Unsupported .echuu schema ${raw.schemaVersion}; attempting best-effort import.`);
+        }
+        const verified = await verifyEchuuIntegrity(raw as EchuuProjectPackage);
+        if (!verified) {
+          window.alert('.echuu 文件校验失败：内容可能被修改。将继续尝试导入可恢复部分。');
+        }
+        const transfer = raw?.scene?.transfer ?? raw?.scene?.migration;
+        if (transfer) {
+          applyTransferJson(transfer);
+        } else {
+          console.warn('Invalid .echuu package: missing scene.transfer');
+        }
+      } else if (raw?.kind === 'echuu-blender-transfer') {
         applyTransferJson({
           camera: {
             dollycurve: raw.cameraAction?.rawDollycurve,
@@ -1800,12 +3870,156 @@ export default function VRMDressingRoom() {
   };
 
   const exportMigrationJson = () => {
-    downloadJson('echuu-vrm-dressing-room-migration.json', buildMigrationPayload());
+    const payload = buildMigrationPayload();
+    downloadJson('echuu-vrm-dressing-room-migration.json', payload);
+    downloadText('EchuuVrmComposition.tsx', buildViteR3FCompositionSource(), 'text/typescript');
   };
 
   const exportBlenderJson = () => {
     downloadJson('echuu-blender-transfer.json', buildBlenderPayload());
   };
+
+  const exportEchuuProject = async () => {
+    const payload = await attachEchuuIntegrity(buildEchuuProjectPayload());
+    const safeName = (activeCharacter?.name ?? 'echuu-project').replace(/\.[^/.]+$/, '').replace(/[^a-zA-Z0-9-_]+/g, '-');
+    downloadJson(`${safeName || 'echuu-project'}.echuu`, payload, 'application/vnd.echuu+json');
+  };
+
+  const fxLutControls = (
+    <>
+      <div className="vrm-button-row">
+        <button
+          className={settings.lutEnabled ? 'active' : ''}
+          onClick={() => updateSetting('lutEnabled', !settings.lutEnabled)}
+          disabled={!lutTexture}
+        >
+          {settings.lutEnabled ? 'LUT On' : 'LUT Off'}
+        </button>
+        <button onClick={() => { setLutTexture(null); setLutName(''); }} disabled={!lutTexture}>
+          Clear LUT
+        </button>
+        <label className="vrm-mini-file">
+          <input type="file" accept=".cube,.3dl,text/plain" onChange={importLutFile} />
+          Import LUT
+        </label>
+      </div>
+      <p className="vrm-panel-note">
+        {lutTexture ? `LUT: ${lutName || 'Loaded'}` : '未加载 LUT（支持 .cube / .3dl）'}
+      </p>
+      <div className="vrm-button-row">
+        <button
+          className={settings.lutTetrahedral ? 'active' : ''}
+          onClick={() => updateSetting('lutTetrahedral', !settings.lutTetrahedral)}
+          disabled={!lutTexture}
+        >
+          {settings.lutTetrahedral ? 'Tetrahedral' : 'Trilinear'}
+        </button>
+      </div>
+    </>
+  );
+
+  const fxCurveControls = (
+    <>
+      <div className="vrm-button-row">
+        <button
+          className={settings.curveEnabled ? 'active' : ''}
+          onClick={() => updateSetting('curveEnabled', !settings.curveEnabled)}
+        >
+          {settings.curveEnabled ? 'RGBA Curve On' : 'RGBA Curve Off'}
+        </button>
+      </div>
+      <p className="vrm-panel-note">DaVinci 风格：拖动控制点直接改 RGB 曲线响应。</p>
+      <div className="space-y-2">
+        <CurveEditor
+          label="Master Curve"
+          color="#e5e7eb"
+          points={settings.curvePointsMaster}
+          onChange={(next) => updateSetting('curvePointsMaster', next)}
+          onReset={() => updateSetting('curvePointsMaster', [0, 0.25, 0.5, 0.75, 1])}
+        />
+        <CurveEditor
+          label="Red Curve"
+          color="#ef4444"
+          points={settings.curvePointsR}
+          onChange={(next) => updateSetting('curvePointsR', next)}
+          onReset={() => updateSetting('curvePointsR', [0, 0.25, 0.5, 0.75, 1])}
+        />
+        <CurveEditor
+          label="Green Curve"
+          color="#22c55e"
+          points={settings.curvePointsG}
+          onChange={(next) => updateSetting('curvePointsG', next)}
+          onReset={() => updateSetting('curvePointsG', [0, 0.25, 0.5, 0.75, 1])}
+        />
+        <CurveEditor
+          label="Blue Curve"
+          color="#3b82f6"
+          points={settings.curvePointsB}
+          onChange={(next) => updateSetting('curvePointsB', next)}
+          onReset={() => updateSetting('curvePointsB', [0, 0.25, 0.5, 0.75, 1])}
+        />
+      </div>
+      <ControlRow label="Curve Master Gamma" value={settings.curveMaster} min={0.2} max={2.5} step={0.01} onChange={(value) => updateSetting('curveMaster', value)} />
+      <ControlRow label="Curve A" value={settings.curveA} min={0.2} max={2.5} step={0.01} onChange={(value) => updateSetting('curveA', value)} />
+      <p className="vrm-panel-note">注：A 曲线主要影响透明通道，当前不透明背景场景里视觉影响较弱。</p>
+      <div className="grid grid-cols-3 gap-2">
+        <ColorWheelControl
+          label="Lift"
+          x={settings.liftX}
+          y={settings.liftY}
+          strength={settings.liftStrength}
+          onChangeXY={(x, y) => setSettings((current) => ({ ...current, liftX: x, liftY: y }))}
+          onChangeStrength={(value) => updateSetting('liftStrength', value)}
+          onReset={() => setSettings((current) => ({ ...current, liftX: 0, liftY: 0, liftStrength: 0 }))}
+        />
+        <ColorWheelControl
+          label="Gamma"
+          x={settings.gammaX}
+          y={settings.gammaY}
+          strength={settings.gammaStrength}
+          onChangeXY={(x, y) => setSettings((current) => ({ ...current, gammaX: x, gammaY: y }))}
+          onChangeStrength={(value) => updateSetting('gammaStrength', value)}
+          onReset={() => setSettings((current) => ({ ...current, gammaX: 0, gammaY: 0, gammaStrength: 0 }))}
+        />
+        <ColorWheelControl
+          label="Gain"
+          x={settings.gainX}
+          y={settings.gainY}
+          strength={settings.gainStrength}
+          onChangeXY={(x, y) => setSettings((current) => ({ ...current, gainX: x, gainY: y }))}
+          onChangeStrength={(value) => updateSetting('gainStrength', value)}
+          onReset={() => setSettings((current) => ({ ...current, gainX: 0, gainY: 0, gainStrength: 0 }))}
+        />
+      </div>
+      <div className="vrm-button-row">
+        <button
+          onClick={() => setSettings((current) => ({
+            ...current,
+            curveMaster: 1,
+            curveR: 1,
+            curveG: 1,
+            curveB: 1,
+            curveA: 1,
+            liftX: 0,
+            liftY: 0,
+            liftStrength: 0,
+            gammaX: 0,
+            gammaY: 0,
+            gammaStrength: 0,
+            gainX: 0,
+            gainY: 0,
+            gainStrength: 0,
+            curvePointsMaster: [0, 0.25, 0.5, 0.75, 1],
+            curvePointsR: [0, 0.25, 0.5, 0.75, 1],
+            curvePointsG: [0, 0.25, 0.5, 0.75, 1],
+            curvePointsB: [0, 0.25, 0.5, 0.75, 1],
+          }))}
+        >
+          Reset RGBA Curve
+        </button>
+      </div>
+    </>
+  );
 
   return (
     <>
@@ -1823,18 +4037,16 @@ export default function VRMDressingRoom() {
               <div className="vrm-splash-star font-puntino">✦</div>
             </div>
             
-            <h2 className="vrm-splash-title font-futura">ECHUU // DRESSING_ROOM</h2>
-            <span className="vrm-splash-version font-mondwest">SYSTEM BOOT v2.04 // BONE_MATRIX_ACTIVE</span>
+            <h2 className="vrm-splash-title font-futura">ECHUU LAB</h2>
+            <span className="vrm-splash-version font-mondwest">VTUBER CREATION STUDIO</span>
             
             <div className="vrm-splash-progress-bar">
                <div className="vrm-splash-progress-fill" />
             </div>
             
             <div className="vrm-splash-logs font-mondwest">
-              <span className="animate-pulse">LOADING CORE VRM RESOURCES... SUCCESS</span>
-              <span>MAPPING SKELETON WITH MIXAMO RETARGETING... SUCCESS</span>
-              <span>SYNCHRONIZING AUDIO CHANNELS WITH MOSS FREQUENCY... OK</span>
-              <span className="text-[#8bffea] font-semibold">SYSTEM SECURE // CLICK TO ENTER DRESSING STUDIO</span>
+              <span className="animate-pulse">READY FOR CHARACTER MOTION</span>
+              <span className="text-[#8bffea] font-semibold">Copyrights belongs to Anngel LLC & Echuu.</span>
             </div>
 
             <button
@@ -1845,11 +4057,23 @@ export default function VRMDressingRoom() {
                 setTimeout(() => setIsIntroActive(false), 800);
               }}
             >
-              ENTER STUDIO →
+              ENTER →
             </button>
           </div>
         </div>
       )}
+
+      <LabProductDialogs
+        preferencesOpen={preferencesDialogOpen}
+        aboutOpen={aboutDialogOpen}
+        onPreferencesOpenChange={setPreferencesDialogOpen}
+        onAboutOpenChange={setAboutDialogOpen}
+        onOpenModel={() => setInspectorTab('model')}
+        onOpenRender={() => setInspectorTab('render')}
+        onOpenFx={() => setInspectorTab('fx')}
+        onOpenExport={() => setInspectorTab('export')}
+        onReplayGuide={() => startQuickGuide(true)}
+      />
 
       <LabShell
         className="vrm-room"
@@ -1859,11 +4083,24 @@ export default function VRMDressingRoom() {
           clipLabel={activeClipLabel}
           currentFrame={currentFrame}
           totalFrames={timelineDuration}
-          onExportQuick={exportTimelineJson}
+          onExportQuick={exportEchuuProject}
+          onNewProject={createNewProject}
+          onOpenProject={importTransferJson}
+          onPreferences={() => setPreferencesDialogOpen(true)}
+          onAbout={() => setAboutDialogOpen(true)}
+          onReplayGuide={() => startQuickGuide(true)}
         />
       )}
 
-      library={<LibraryRail />}
+      library={(
+        <LibraryRail
+          activeCharacterId={activeCharacterId}
+          onSelectCharacter={(id) => {
+            setActiveCharacterId(id);
+            setAnimationRevision((value) => value + 1);
+          }}
+        />
+      )}
 
       viewport={(
         <>
@@ -1898,36 +4135,65 @@ export default function VRMDressingRoom() {
             setCurrentFrame(frame);
             setPlaying(false);
           }}
-          overlays={<GizmoToolbar mode={gizmoMode} onChange={setGizmoMode} />}
+          overlays={previewMode === 'realtime' ? <GizmoToolbar mode={gizmoMode} onChange={setGizmoMode} /> : null}
+          previewMode={previewMode}
+          onPreviewModeChange={setPreviewMode}
+          previewCssFilter={previewCssFilter}
         >
-          <ViewportCanvas
-            canvasRef={canvasRef}
-            modelUrl={activeCharacter?.url ?? DEFAULT_VRM}
-            animation={activeAnimation}
-            playing={playing}
-            timeScale={activeTimelineSpeed}
-            loop={loop}
-            animationTimeSeconds={activeAnimationTimeSeconds}
-            settings={settings}
-            cameraAction={cameraAction}
-            cameraPreset={effectiveCameraPreset}
-            dollyEnabled={effectiveDollyEnabled}
-            dollyTime={dollyTime}
-            restartSignal={animationRevision + (activeAvatarClip ? activeAvatarClip.startFrame + activeAvatarClip.durationFrames : 0)}
-            bounds={bounds}
-            hdrUrl={DEFAULT_HDR}
-            overlayTitle=""
-            overlaySubtitle=""
-            gizmoMode={gizmoMode}
-            onVrmLoaded={() => undefined}
-            onModelInfo={setModelInfo}
-            onBounds={setBounds}
-            onReport={setReport}
-            onSelectActor={() => setGizmoMode((mode) => mode ?? 'translate')}
-            onTransformChange={(patch) => {
-              setSettings((current) => ({ ...current, ...patch }));
-            }}
-          />
+          {previewMode === 'remotion' ? (
+            <RemotionPlayer
+              component={RemotionPreviewComposition}
+              inputProps={{
+                modelUrl: activeCharacter?.url || DEFAULT_VRM,
+                animation: activeAnimation,
+                settings: settings,
+              }}
+              durationInFrames={timelineDuration}
+              fps={cameraAction.fps}
+              compositionWidth={1280}
+              compositionHeight={720}
+              style={{
+                width: '100%',
+                height: '100%',
+                background: '#f5faf9',
+              }}
+              controls
+              loop
+              autoPlay
+            />
+          ) : (
+            <ViewportCanvas
+              canvasRef={canvasRef}
+              modelUrl={activeCharacter?.url ?? DEFAULT_VRM}
+              animation={activeAnimation}
+              playing={playing}
+              timeScale={activeTimelineSpeed}
+              loop={loop}
+              animationTimeSeconds={activeAnimationTimeSeconds}
+              settings={settings}
+              cameraAction={cameraAction}
+              cameraPreset={effectiveCameraPreset}
+              dollyEnabled={effectiveDollyEnabled}
+              dollyTime={dollyTime}
+              restartSignal={animationRevision + (activeAvatarClip ? activeAvatarClip.startFrame + activeAvatarClip.durationFrames : 0)}
+              bounds={bounds}
+              hdrUrl={DEFAULT_HDR}
+              lutTexture={lutTexture}
+              curveLutTexture={curveLutTexture}
+              blendshapeValues={activeBlendshapeValues}
+              overlayTitle=""
+              overlaySubtitle=""
+              gizmoMode={gizmoMode}
+              onVrmLoaded={handleVrmLoaded}
+              onModelInfo={setModelInfo}
+              onBounds={setBounds}
+              onReport={setReport}
+              onSelectActor={() => setGizmoMode((mode) => mode ?? 'translate')}
+              onTransformChange={(patch) => {
+                setSettings((current) => ({ ...current, ...patch }));
+              }}
+            />
+          )}
         </PlayerFrame>
         </>
       )}
@@ -1938,8 +4204,8 @@ export default function VRMDressingRoom() {
         onChange={(next) => setInspectorTab(next as InspectorTab)}
         camera={(
             <div className="vrm-panel-block">
-              <h2>Camera</h2>
-              <p className="vrm-panel-note">6 view keeps the avatar centered from current model transform.</p>
+              <h2>{t('camera')}</h2>
+              <p className="vrm-panel-note">{t('camera_note')}</p>
               <div className="vrm-camera-grid vrm-camera-grid--six">
                 {sixViewPresets.map(({ preset, label }) => (
                   <button
@@ -1964,20 +4230,20 @@ export default function VRMDressingRoom() {
                       setCameraPreset(preset);
                     }}
                   >
-                    {preset === 'free' ? 'Free Observe' : 'Orbit 3/4'}
+                    {preset === 'free' ? t('cam_free') : t('cam_orbit')}
                   </button>
                 ))}
               </div>
-              <ControlRow label="View Y" value={settings.viewAnchorY} min={-0.65} max={0.18} step={0.01} onChange={(value) => updateSetting('viewAnchorY', value)} />
-              <ControlRow label="View dist" value={settings.viewDistance} min={1.8} max={4.4} step={0.05} onChange={(value) => updateSetting('viewDistance', value)} />
+              <ControlRow label={t('view_y')} value={settings.viewAnchorY} min={-0.65} max={0.18} step={0.01} onChange={(value) => updateSetting('viewAnchorY', value)} />
+              <ControlRow label={t('view_dist')} value={settings.viewDistance} min={1.8} max={4.4} step={0.05} onChange={(value) => updateSetting('viewDistance', value)} />
               <div className="vrm-button-row">
                 <button className={dollyEnabled ? 'active' : ''} onClick={() => { setDollyEnabled((value) => !value); setCameraPreset('dollycurve'); }}>
-                  Dollycurve
+                  {t('dollycurve')}
                 </button>
-                <button onClick={exportCameraJson}>Export JSON</button>
+                <button onClick={exportCameraJson}>{t('export_json')}</button>
                 <label className="vrm-mini-file">
                   <input type="file" accept=".json,application/json" onChange={importCameraJson} />
-                  Import
+                  {t('import_json')}
                 </label>
               </div>
               <div className="vrm-key-row">
@@ -1987,10 +4253,10 @@ export default function VRMDressingRoom() {
         )}
         model={(
             <div className="vrm-panel-block">
-              <h2>Model</h2>
-              <ControlRow label="Scale" value={settings.modelScale} min={0.45} max={1.8} step={0.01} onChange={(value) => updateSetting('modelScale', value)} />
-              <ControlRow label="Y offset" value={settings.modelY} min={-2} max={2} step={0.01} onChange={(value) => updateSetting('modelY', value)} />
-              <ControlRow label="Rotate Y" value={settings.modelRotY} min={-Math.PI} max={Math.PI} step={0.01} onChange={(value) => updateSetting('modelRotY', value)} />
+              <h2>{t('character')}</h2>
+              <ControlRow label={t('scale')} value={settings.modelScale} min={0.45} max={1.8} step={0.01} onChange={(value) => updateSetting('modelScale', value)} />
+              <ControlRow label={t('y_offset')} value={settings.modelY} min={-2} max={2} step={0.01} onChange={(value) => updateSetting('modelY', value)} />
+              <ControlRow label={t('rotate_y')} value={settings.modelRotY} min={-Math.PI} max={Math.PI} step={0.01} onChange={(value) => updateSetting('modelRotY', value)} />
               <div className="vrm-coordinate-grid">
                 <NumberField label="X" value={settings.modelX} onChange={(value) => updateSetting('modelX', value)} />
                 <NumberField label="Y" value={settings.modelY} onChange={(value) => updateSetting('modelY', value)} />
@@ -2001,104 +4267,270 @@ export default function VRMDressingRoom() {
                 <NumberField label="Scale" value={settings.modelScale} onChange={(value) => updateSetting('modelScale', value)} />
               </div>
               <div className="vrm-model-meta">
-                <span>VRM {modelInfo?.version ?? 'loading'}</span>
-                <span>Facing normalized to {modelInfo?.normalizedFacing ?? '+Z'}</span>
+                <span>{t('model_version')} {modelInfo?.version ?? 'loading'}</span>
+                <span>{t('model_facing')} {modelInfo?.normalizedFacing ?? '+Z'}</span>
               </div>
               <div className="vrm-button-row">
-                <button className={settings.showGrid ? 'active' : ''} onClick={() => updateSetting('showGrid', !settings.showGrid)}>Grid</button>
-                <button className={settings.showStats ? 'active' : ''} onClick={() => updateSetting('showStats', !settings.showStats)}>Stats</button>
-                <button className={settings.transparentBackground ? 'active' : ''} onClick={() => updateSetting('transparentBackground', !settings.transparentBackground)}>Alpha BG</button>
+                <button className={settings.showGrid ? 'active' : ''} onClick={() => updateSetting('showGrid', !settings.showGrid)}>{t('grid')}</button>
+                <button className={settings.showStats ? 'active' : ''} onClick={() => updateSetting('showStats', !settings.showStats)}>{t('stats')}</button>
+                <button className={settings.transparentBackground ? 'active' : ''} onClick={() => updateSetting('transparentBackground', !settings.transparentBackground)}>{t('alpha_bg')}</button>
+              </div>
+              <h2>Property / BlendShape</h2>
+              <p className="vrm-panel-note">BlendShape 是角色属性：在这里做属性查看、口型生成和关键帧录入。</p>
+              <div className="vrm-model-meta">
+                {activeBlendshapeEntries.length > 0
+                  ? activeBlendshapeEntries.slice(0, 8).map(([name, value]) => (
+                    <span key={name}>{name}: {value.toFixed(2)}</span>
+                  ))
+                  : <span>当前帧无激活 BlendShape（值为 0）</span>}
+              </div>
+              <p className="vrm-panel-note">可直接拖拽下面任意 BlendShape 到时间线 Blend 轨道，生成触发关键帧。</p>
+              <div className="vrm-button-row">
+                {effectiveBlendshapeOptions.slice(0, 12).map((name) => (
+                  <button
+                    key={`blendshape-dnd-${name}`}
+                    draggable
+                    onDragStart={(event) => {
+                      event.dataTransfer.setData('application/x-echuu-asset', JSON.stringify({ kind: 'blendshape', id: name }));
+                      event.dataTransfer.effectAllowed = 'copy';
+                    }}
+                    onClick={() => setBlendshapeName(name)}
+                    className={blendshapeName === name ? 'active' : ''}
+                    title={`拖拽到时间线 Blend 轨道: ${name}`}
+                  >
+                    {name}
+                  </button>
+                ))}
+              </div>
+              <label>
+                BlendShape
+                <select value={blendshapeName} onChange={(event) => setBlendshapeName(event.target.value)}>
+                  {effectiveBlendshapeOptions.map((name) => <option key={name} value={name}>{name}</option>)}
+                </select>
+              </label>
+              <ControlRow label="Blend Value" value={blendshapeValue} min={0} max={1} step={0.01} onChange={setBlendshapeValue} />
+              <div className="vrm-button-row">
+                <button onClick={() => addBlendshapeClip()} title="快捷键 K">添加关键帧 (K)</button>
+                <button onClick={() => setTimelineTab('timeline')}>打开时间线轨道</button>
+              </div>
+              <label>
+                LipSync 文本
+                <textarea
+                  value={lipsyncText}
+                  onChange={(event) => setLipsyncText(event.target.value)}
+                  rows={3}
+                  placeholder="输入台词后生成口型轨道，例如：你好，欢迎来到 Echuu"
+                />
+              </label>
+              <label>
+                字典语言
+                <select
+                  value={lipsyncLanguage}
+                  onChange={(event) => setLipsyncLanguage(event.target.value as 'zh' | 'en' | 'ja')}
+                >
+                  <option value="zh">中文</option>
+                  <option value="en">English</option>
+                  <option value="ja">日本語</option>
+                </select>
+              </label>
+              <div className="vrm-button-row">
+                <button onClick={() => generateTextLipsyncClips(lipsyncText)}>文本生成口型</button>
+                <button onClick={() => { void generateAudioLipsyncClips(); }} disabled={audioLipsyncBusy}>
+                  {audioLipsyncBusy ? '音频分析中...' : '按音频能量生成口型'}
+                </button>
+                <button onClick={startSpeechLipsync} className={speechListening ? 'active' : ''}>
+                  {speechListening ? '语音识别中...' : '语音生成口型'}
+                </button>
               </div>
             </div>
         )}
         render={(
             <div className="vrm-panel-block">
-              <h2>Render</h2>
-              <ControlRow label="Exposure" value={settings.exposure} min={0.4} max={1.8} step={0.05} onChange={(value) => updateSetting('exposure', value)} />
-              <ControlRow label="HDR light" value={settings.envIntensity} min={0} max={3} step={0.05} onChange={(value) => updateSetting('envIntensity', value)} />
-              <ControlRow label="Ambient" value={settings.ambient} min={0} max={2} step={0.05} onChange={(value) => updateSetting('ambient', value)} />
-              <ControlRow label="Key light" value={settings.key} min={0} max={4} step={0.05} onChange={(value) => updateSetting('key', value)} />
-              <ControlRow label="Rim light" value={settings.rim} min={0} max={3} step={0.05} onChange={(value) => updateSetting('rim', value)} />
+              <h2>{t('hdr')}</h2>
+              <ControlRow label={t('exposure')} value={settings.exposure} min={0.4} max={1.8} step={0.05} onChange={(value) => updateSetting('exposure', value)} />
+              <ControlRow label={t('hdr_light')} value={settings.envIntensity} min={0} max={3} step={0.05} onChange={(value) => updateSetting('envIntensity', value)} />
+              <ControlRow label={t('ambient')} value={settings.ambient} min={0} max={2} step={0.05} onChange={(value) => updateSetting('ambient', value)} />
+              <ControlRow label={t('key_light')} value={settings.key} min={0} max={4} step={0.05} onChange={(value) => updateSetting('key', value)} />
+              <ControlRow label={t('rim_light')} value={settings.rim} min={0} max={3} step={0.05} onChange={(value) => updateSetting('rim', value)} />
+              <h2>CSS Filter (预览层)</h2>
+              <p className="vrm-panel-note">零依赖，实时调色；仅全局预览，不做 shadows/highlights 分离。</p>
+              <ControlRow label="Brightness" value={settings.cssBrightness} min={50} max={150} step={1} onChange={(value) => updateSetting('cssBrightness', value)} />
+              <ControlRow label="Contrast" value={settings.cssContrast} min={50} max={150} step={1} onChange={(value) => updateSetting('cssContrast', value)} />
+              <ControlRow label="Saturation" value={settings.cssSaturation} min={0} max={200} step={1} onChange={(value) => updateSetting('cssSaturation', value)} />
+              <ControlRow label="Hue Rotate" value={settings.cssHueRotate} min={-180} max={180} step={1} onChange={(value) => updateSetting('cssHueRotate', value)} />
+              <ControlRow label="Sepia" value={settings.cssSepia} min={0} max={100} step={1} onChange={(value) => updateSetting('cssSepia', value)} />
+              <div className="vrm-button-row">
+                <button
+                  onClick={() => setSettings((current) => ({
+                    ...current,
+                    cssBrightness: 100,
+                    cssContrast: 100,
+                    cssSaturation: 100,
+                    cssHueRotate: 0,
+                    cssSepia: 0,
+                  }))}
+                >
+                  Reset CSS Filter
+                </button>
+              </div>
+              <details open className="mt-2 rounded-md border border-[var(--vrm-border)] bg-[rgba(255,255,255,0.45)] px-2 py-1">
+                <summary className="cursor-pointer text-[11px] font-semibold">调色区 / Curves & Wheels</summary>
+                {fxCurveControls}
+              </details>
             </div>
         )}
         fx={(
             <div className="vrm-panel-block">
-              <h2>Visual FX</h2>
-              <select
-                value={settings.avatarEffectMode}
-                onChange={(event) => updateSetting('avatarEffectMode', event.target.value as AvatarEffectMode)}
-              >
-                <option value="none">Original render</option>
-                <option value="outline">Outer outline</option>
-                <option value="poster">Purple poster silhouette</option>
-                <option value="bitmap">Blue bitmap blocks</option>
-                <option value="ascii">ASCII monitor</option>
-                <option value="sprint">Sprint halftone</option>
-              </select>
-              <div className="vrm-color-field">
-                <span>Color</span>
-                <input
-                  type="color"
-                  value={settings.avatarEffectColor}
-                  onChange={(event) => updateSetting('avatarEffectColor', event.target.value)}
-                />
-                <b>{settings.avatarEffectColor}</b>
-              </div>
-              <ControlRow label="Strength" value={settings.avatarEffectStrength} min={0} max={1} step={0.01} onChange={(value) => updateSetting('avatarEffectStrength', value)} />
-              <ControlRow label="Granular" value={settings.avatarEffectGranularity} min={6} max={36} step={1} onChange={(value) => updateSetting('avatarEffectGranularity', value)} />
-              <div className="vrm-effect-presets">
-                <button
-                  className={settings.avatarEffectMode === 'outline' ? 'active' : ''}
-                  onClick={() => setSettings((current) => ({ ...current, avatarEffectMode: 'outline', avatarEffectColor: '#8bffea', avatarEffectStrength: 0.72, avatarEffectGranularity: 14 }))}
+              <h2>{t('fx')}</h2>
+              <details open className="rounded-md border border-[var(--vrm-border)] bg-[rgba(255,255,255,0.45)] px-2 py-1">
+                <summary className="cursor-pointer text-[11px] font-semibold">Post</summary>
+                <p className="vrm-panel-note">统一管理 @react-three/postprocessing 的总开关和模块开关。</p>
+                <div className="vrm-button-row">
+                  <button
+                    className={settings.postProcessingEnabled ? 'active' : ''}
+                    onClick={() => updateSetting('postProcessingEnabled', !settings.postProcessingEnabled)}
+                  >
+                    {settings.postProcessingEnabled ? 'Post ON' : 'Post OFF'}
+                  </button>
+                  <button
+                    className={settings.ppAvatarFxEnabled ? 'active' : ''}
+                    onClick={() => updateSetting('ppAvatarFxEnabled', !settings.ppAvatarFxEnabled)}
+                    disabled={!settings.postProcessingEnabled}
+                  >
+                    {settings.ppAvatarFxEnabled ? 'Avatar FX ON' : 'Avatar FX OFF'}
+                  </button>
+                  <button
+                    className={settings.ppColorAdjustEnabled ? 'active' : ''}
+                    onClick={() => updateSetting('ppColorAdjustEnabled', !settings.ppColorAdjustEnabled)}
+                    disabled={!settings.postProcessingEnabled}
+                  >
+                    {settings.ppColorAdjustEnabled ? 'Color Adjust ON' : 'Color Adjust OFF'}
+                  </button>
+                </div>
+                <div className="vrm-button-row">
+                  <button
+                    className={settings.ppCurveLutEnabled ? 'active' : ''}
+                    onClick={() => updateSetting('ppCurveLutEnabled', !settings.ppCurveLutEnabled)}
+                    disabled={!settings.postProcessingEnabled}
+                  >
+                    {settings.ppCurveLutEnabled ? 'Curve LUT ON' : 'Curve LUT OFF'}
+                  </button>
+                  <button
+                    className={settings.ppImportedLutEnabled ? 'active' : ''}
+                    onClick={() => updateSetting('ppImportedLutEnabled', !settings.ppImportedLutEnabled)}
+                    disabled={!settings.postProcessingEnabled}
+                  >
+                    {settings.ppImportedLutEnabled ? 'Imported LUT ON' : 'Imported LUT OFF'}
+                  </button>
+                </div>
+                <ControlRow label="PP Hue" value={settings.ppHue} min={-1} max={1} step={0.01} onChange={(value) => updateSetting('ppHue', value)} />
+                <ControlRow label="PP Saturation" value={settings.ppSaturation} min={-1} max={1} step={0.01} onChange={(value) => updateSetting('ppSaturation', value)} />
+                <ControlRow label="PP Brightness" value={settings.ppBrightness} min={-1} max={1} step={0.01} onChange={(value) => updateSetting('ppBrightness', value)} />
+                <ControlRow label="PP Contrast" value={settings.ppContrast} min={-1} max={1} step={0.01} onChange={(value) => updateSetting('ppContrast', value)} />
+                <div className="vrm-button-row">
+                  <button
+                    onClick={() => setSettings((current) => ({
+                      ...current,
+                      ppHue: 0,
+                      ppSaturation: 0,
+                      ppBrightness: 0,
+                      ppContrast: 0,
+                    }))}
+                  >
+                    Reset PP Color
+                  </button>
+                </div>
+                <p className="vrm-panel-note">
+                  Composer：{settings.postProcessingEnabled ? '开' : '关'} / AvatarFX：{settings.ppAvatarFxEnabled ? '开' : '关'} /
+                  ColorAdjust：{settings.ppColorAdjustEnabled ? '开' : '关'} / CurveLUT：{settings.ppCurveLutEnabled ? '开' : '关'} /
+                  LUT：{settings.ppImportedLutEnabled ? '开' : '关'}
+                </p>
+              </details>
+              <details open className="mt-2 rounded-md border border-[var(--vrm-border)] bg-[rgba(255,255,255,0.45)] px-2 py-1">
+                <summary className="cursor-pointer text-[11px] font-semibold">AvatarFX</summary>
+                <select
+                  value={settings.avatarEffectMode}
+                  onChange={(event) => updateSetting('avatarEffectMode', event.target.value as AvatarEffectMode)}
+                  disabled={!settings.postProcessingEnabled || !settings.ppAvatarFxEnabled}
                 >
-                  Neon Edge
-                </button>
-                <button
-                  className={settings.avatarEffectMode === 'sprint' ? 'active' : ''}
-                  onClick={() => setSettings((current) => ({ ...current, avatarEffectMode: 'sprint', avatarEffectColor: '#3d0bc4', avatarEffectStrength: 0.82, avatarEffectGranularity: 24 }))}
-                >
-                  Sprint
-                </button>
-                <button
-                  className={settings.avatarEffectMode === 'bitmap' ? 'active' : ''}
-                  onClick={() => setSettings((current) => ({ ...current, avatarEffectMode: 'bitmap', avatarEffectColor: '#1599f5', avatarEffectStrength: 0.68, avatarEffectGranularity: 20 }))}
-                >
-                  Bitmap
-                </button>
-              </div>
+                  <option value="none">{t('original_render')}</option>
+                  <option value="outline">{t('outer_outline')}</option>
+                  <option value="poster">{t('poster_silhouette')}</option>
+                  <option value="bitmap">{t('bitmap_blocks')}</option>
+                  <option value="ascii">{t('ascii_monitor')}</option>
+                  <option value="sprint">{t('sprint_halftone')}</option>
+                </select>
+                <div className="vrm-color-field">
+                  <span>{t('color')}</span>
+                  <input
+                    type="color"
+                    value={settings.avatarEffectColor}
+                    onChange={(event) => updateSetting('avatarEffectColor', event.target.value)}
+                    disabled={!settings.postProcessingEnabled || !settings.ppAvatarFxEnabled}
+                  />
+                  <b>{settings.avatarEffectColor}</b>
+                </div>
+                <ControlRow label={t('strength')} value={settings.avatarEffectStrength} min={0} max={1} step={0.01} onChange={(value) => updateSetting('avatarEffectStrength', value)} />
+                <ControlRow label={t('granular')} value={settings.avatarEffectGranularity} min={6} max={36} step={1} onChange={(value) => updateSetting('avatarEffectGranularity', value)} />
+                <div className="vrm-effect-presets">
+                  <button
+                    className={settings.avatarEffectMode === 'outline' ? 'active' : ''}
+                    onClick={() => setSettings((current) => ({ ...current, avatarEffectMode: 'outline', avatarEffectColor: '#8bffea', avatarEffectStrength: 0.72, avatarEffectGranularity: 14 }))}
+                  >
+                    {t('preset_neon')}
+                  </button>
+                  <button
+                    className={settings.avatarEffectMode === 'sprint' ? 'active' : ''}
+                    onClick={() => setSettings((current) => ({ ...current, avatarEffectMode: 'sprint', avatarEffectColor: '#3d0bc4', avatarEffectStrength: 0.82, avatarEffectGranularity: 24 }))}
+                  >
+                    {t('preset_sprint')}
+                  </button>
+                  <button
+                    className={settings.avatarEffectMode === 'bitmap' ? 'active' : ''}
+                    onClick={() => setSettings((current) => ({ ...current, avatarEffectMode: 'bitmap', avatarEffectColor: '#1599f5', avatarEffectStrength: 0.68, avatarEffectGranularity: 20 }))}
+                  >
+                    {t('preset_bitmap')}
+                  </button>
+                </div>
+              </details>
+              <details open className="mt-2 rounded-md border border-[var(--vrm-border)] bg-[rgba(255,255,255,0.45)] px-2 py-1">
+                <summary className="cursor-pointer text-[11px] font-semibold">LUT</summary>
+                {fxLutControls}
+              </details>
             </div>
         )}
         exportPanel={(
             <div className="vrm-panel-block">
-              <h2>Export / Transfer</h2>
+              <h2>{t('export_btn')} / Transfer</h2>
               <div className="vrm-transfer-grid">
                 <button className={recording ? 'active' : ''} onClick={toggleManualRecording}>
-                  {recording ? 'Stop Recording' : 'Record Preview'}
+                  {recording ? t('stop_recording') : t('record_preview')}
                 </button>
-                <button onClick={recordTimeline} disabled={recording}>Record Timeline</button>
-                <button onClick={exportMigrationJson}>Export Vite Config</button>
-                <button onClick={exportBlenderJson}>Export Blender JSON</button>
+                <button onClick={recordTimeline} disabled={recording}>{t('record_timeline')}</button>
+                <button onClick={exportEchuuProject}>Export .echuu</button>
+                <button onClick={exportMigrationJson}>{t('export_vite')}</button>
+                <button onClick={exportBlenderJson}>{t('export_blender')}</button>
                 <label className="vrm-mini-file">
-                  <input type="file" accept=".json,application/json" onChange={importTransferJson} />
-                  Import Transfer
+                  <input type="file" accept=".echuu,.json,application/json" onChange={importTransferJson} />
+                  {t('import_transfer')}
                 </label>
               </div>
-              <p className="vrm-room-copy">导出包含模型坐标、镜头曲线、动画队列、HDR/光照和 retarget 结果。视频拍摄会保存当前 canvas 为 WebM。</p>
-              <p className="vrm-recording-status">{recordingStatus}</p>
+              <p className="vrm-room-copy">{t('transfer_note')}</p>
+              <p className="vrm-recording-status">{recordingStatus === 'Ready' ? t('ready') : recordingStatus}</p>
             </div>
         )}
         retarget={(
             <div className="vrm-panel-block">
-              <h2>Retarget</h2>
+              <h2>{t('report_title')}</h2>
               {report ? (
                 <dl className="vrm-report">
-                  <div><dt>Clip</dt><dd>{report.clipName}</dd></div>
-                  <div><dt>Raw tracks</dt><dd>{report.rawTracks}</dd></div>
-                  <div><dt>Mapped</dt><dd>{report.mappedTracks}</dd></div>
-                  <div><dt>Duration</dt><dd>{report.duration.toFixed(2)}s</dd></div>
+                  <div><dt>{t('report_clip')}</dt><dd>{report.clipName}</dd></div>
+                  <div><dt>{t('report_raw_tracks')}</dt><dd>{report.rawTracks}</dd></div>
+                  <div><dt>{t('report_mapped')}</dt><dd>{report.mappedTracks}</dd></div>
+                  <div><dt>{t('report_duration')}</dt><dd>{report.duration.toFixed(2)}s</dd></div>
                   {report.error ? <p>{report.error}</p> : null}
                 </dl>
-              ) : <p className="vrm-room-copy">等待 VRM 与 FBX 加载。</p>}
+              ) : <p className="vrm-room-copy">{t('report_waiting')}</p>}
             </div>
         )}
       />
@@ -2107,6 +4539,13 @@ export default function VRMDressingRoom() {
       timeline={(
       <div className="vrm-bottom-dock">
         <TimelineToolbar
+          timelineTab={timelineTab}
+          onTimelineTabChange={setTimelineTab}
+          timelineLabel={t('timeline')}
+          curvesLabel={t('camera_curves')}
+          clipsLabel={t('clips')}
+          clipCount={timelineClips.length}
+          cameraSummary={effectiveDollyEnabled ? t('dolly_active') : `${t('view')} ${effectiveCameraPreset}`}
           playing={playing}
           loop={loop}
           timeScale={timeScale}
@@ -2122,6 +4561,9 @@ export default function VRMDressingRoom() {
           onStepFrame={(delta) => setCurrentFrame((frame) => Math.max(1, Math.min(timelineDuration, frame + delta)))}
           onManualRecord={toggleManualRecording}
           onTimelineRecord={recordTimeline}
+          onSplitClip={toggleSplitTool}
+          splitToolActive={splitToolActive}
+          onExportProject={exportEchuuProject}
           onExportTimeline={exportTimelineJson}
           onExportCamera={exportCameraJson}
           onExportBlender={exportBlenderJson}
@@ -2132,26 +4574,7 @@ export default function VRMDressingRoom() {
           zoom={timelineZoom}
           onZoomChange={setTimelineZoom}
         />
-        <div className="vrm-bottom-head vrm-bottom-head--compact">
-          <div className="vrm-tabs vrm-tabs--compact" role="tablist" aria-label="Timeline editors">
-            {timelineTabs.map((tab) => (
-              <button
-                key={tab.id}
-                className={timelineTab === tab.id ? 'active' : ''}
-                onClick={() => setTimelineTab(tab.id)}
-                role="tab"
-                aria-selected={timelineTab === tab.id}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-          <div className="vrm-bottom-meta">
-            <span>{timelineClips.length} clips</span>
-            <span>{effectiveDollyEnabled ? 'Dolly active' : `View ${effectiveCameraPreset}`}</span>
-          </div>
-        </div>
-        <div className="vrm-bottom-content">
+        <div ref={timelineContentRef} className="vrm-bottom-content">
           {timelineTab === 'timeline' ? (
             <TimelineComposer
               clips={timelineClips}
@@ -2167,6 +4590,7 @@ export default function VRMDressingRoom() {
               onAddAvatarClip={addAvatarClip}
               onAddCameraClip={addCameraClip}
               onAddAudioClip={addAudioClip}
+              onAddBlendshapeClip={addBlendshapeClip}
               audios={audios}
               onFrameChange={(frame) => {
                 setCurrentFrame(frame);
@@ -2174,16 +4598,43 @@ export default function VRMDressingRoom() {
               }}
               onExport={exportTimelineJson}
               onImport={importTimelineJson}
+              activeCharacterId={activeCharacterId}
+              activeAnimationId={activeAnimationId}
+              setTimelineClips={setTimelineClips}
+              fps={cameraAction.fps}
+              blendshapeOptions={effectiveBlendshapeOptions}
+              splitToolActive={splitToolActive}
+              onSplitAtFrame={splitTimelineClipAtFrame}
             />
           ) : (
-            <DollyCurveEditors
-              action={cameraAction}
-              currentFrame={currentFrame}
-              setCurrentFrame={setCurrentFrame}
-              onChanged={() => undefined}
-            />
+            <div className="grid grid-cols-1 gap-2 p-2">
+              {selectedTimelineClip?.track === 'blendshape' ? (
+                <BlendshapeBezierEditor
+                  clips={timelineClips}
+                  selectedClipId={selectedTimelineClipId}
+                  onSelectClip={setSelectedTimelineClipId}
+                  onUpdateClip={updateTimelineClip}
+                  durationFrames={timelineDuration}
+                  currentFrame={currentFrame}
+                  onFrameChange={setCurrentFrame}
+                />
+              ) : (
+                <p className="vrm-panel-note px-2">提示：先在时间线选中一个 Blendshape 片段，可进入 Bezier 口型曲线编辑。</p>
+              )}
+              <DollyCurveEditors
+                action={cameraAction}
+                currentFrame={currentFrame}
+                setCurrentFrame={setCurrentFrame}
+                onChanged={() => undefined}
+              />
+            </div>
           )}
         </div>
+        {showTimelineScrollHint ? (
+          <div className="vrm-timeline-scroll-indicator" aria-hidden>
+            ↓ 下滑查看更多
+          </div>
+        ) : null}
       </div>
       )}
     />

@@ -69,48 +69,54 @@ export function LabShell({ topbar, library, viewport, inspector, timeline, class
     <main
       className={cn(
         'relative grid h-screen w-screen overflow-hidden bg-[var(--lab-bg)] text-[var(--lab-text)]',
-        '[grid-template-areas:"topbar_topbar_topbar""library_viewport_inspector""timeline_timeline_timeline"]',
+        '[grid-template-areas:"topbar_topbar_topbar_topbar_topbar""library_resize-left_viewport_resize-right_inspector""timeline-resize_timeline-resize_timeline-resize_timeline-resize_timeline-resize""timeline_timeline_timeline_timeline_timeline"]',
         className,
       )}
       style={{
-        gridTemplateColumns: `${leftWidth}px minmax(0, 1fr) ${rightWidth}px`,
-        gridTemplateRows: `44px minmax(0, 1fr) ${timelineHeight}px`,
+        gridTemplateColumns: `${leftWidth}px 8px minmax(0, 1fr) 8px ${rightWidth}px`,
+        gridTemplateRows: `44px minmax(0, 1fr) 8px ${timelineHeight}px`,
       }}
     >
-      <header className="lab-glass [grid-area:topbar] border-b border-[var(--lab-border)]">
+      <header data-tour="topbar" className="lab-glass [grid-area:topbar] border-b border-[var(--lab-border)]">
         {topbar}
       </header>
-      <aside className="lab-glass [grid-area:library] overflow-hidden border-r border-[var(--lab-border)]">
+      <aside data-tour="library" className="lab-glass [grid-area:library] overflow-hidden border-r border-[var(--lab-border)]">
         {library}
       </aside>
-      <section className="relative min-h-0 overflow-hidden bg-transparent [grid-area:viewport]">{viewport}</section>
-      <aside className="lab-glass [grid-area:inspector] overflow-hidden border-l border-[var(--lab-border)]">
+      <section data-tour="viewport" className="relative min-h-0 overflow-hidden bg-transparent [grid-area:viewport]">{viewport}</section>
+      <aside data-tour="inspector" className="lab-glass [grid-area:inspector] overflow-hidden border-l border-[var(--lab-border)]">
         {inspector}
       </aside>
-      <section className="lab-glass min-h-0 overflow-hidden border-t border-[var(--lab-border)] [grid-area:timeline]">
+      <div
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Resize library panel"
+        className="group [grid-area:resize-left] cursor-col-resize bg-transparent"
+        onPointerDown={() => startResize('left')}
+      >
+        <div className="h-full w-full bg-[var(--lab-border)] opacity-45 transition group-hover:opacity-90" />
+      </div>
+      <div
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Resize inspector panel"
+        className="group [grid-area:resize-right] cursor-col-resize bg-transparent"
+        onPointerDown={() => startResize('right')}
+      >
+        <div className="h-full w-full bg-[var(--lab-border)] opacity-45 transition group-hover:opacity-90" />
+      </div>
+      <div
+        role="separator"
+        aria-orientation="horizontal"
+        aria-label="Resize timeline panel"
+        className="group [grid-area:timeline-resize] cursor-row-resize bg-transparent"
+        onPointerDown={() => startResize('timeline')}
+      >
+        <div className="h-full w-full bg-[var(--lab-border)] opacity-45 transition group-hover:opacity-90" />
+      </div>
+      <section data-tour="timeline" className="lab-glass min-h-0 overflow-hidden border-t border-[var(--lab-border)] [grid-area:timeline]">
         {timeline}
       </section>
-      <button
-        type="button"
-        className="absolute bottom-0 top-11 z-20 w-3 -translate-x-1/2 cursor-col-resize bg-transparent focus:outline-none"
-        style={{ left: leftWidth }}
-        aria-label="Resize library panel"
-        onPointerDown={() => startResize('left')}
-      />
-      <button
-        type="button"
-        className="absolute bottom-0 top-11 z-20 w-3 translate-x-1/2 cursor-col-resize bg-transparent focus:outline-none"
-        style={{ right: rightWidth }}
-        aria-label="Resize inspector panel"
-        onPointerDown={() => startResize('right')}
-      />
-      <button
-        type="button"
-        className="absolute left-0 right-0 z-20 h-3 translate-y-1/2 cursor-row-resize bg-transparent focus:outline-none"
-        style={{ bottom: timelineHeight }}
-        aria-label="Resize timeline panel"
-        onPointerDown={() => startResize('timeline')}
-      />
     </main>
   );
 }

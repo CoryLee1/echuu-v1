@@ -2,7 +2,7 @@
 name = "echuu-lab"
 version = "0.1.0"
 description = "Echuu VRM dressing room lab"
-authors = ["Echuu"]
+authors = ["Anngel LLC & Echuu"]
 license = "MIT"
 repository = ""
 edition = "2021"

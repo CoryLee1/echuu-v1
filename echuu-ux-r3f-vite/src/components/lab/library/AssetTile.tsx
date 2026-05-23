@@ -9,6 +9,7 @@ export type AssetTileProps = {
   name: string;
   kind: AssetTileKind;
   thumbnail?: string;
+  badge?: string;
   selected?: boolean;
   draggable?: boolean;
   onSelect?: () => void;
@@ -30,6 +31,7 @@ export function AssetTile({
   name,
   kind,
   thumbnail,
+  badge,
   selected,
   draggable = true,
   onSelect,
@@ -58,8 +60,16 @@ export function AssetTile({
         selected && 'border-[var(--lab-cyan)] ring-1 ring-[var(--lab-cyan)]',
       )}
     >
-      <div className="flex aspect-square w-full items-center justify-center overflow-hidden rounded-sm bg-[var(--lab-bg)] text-[var(--lab-text-mute)]">
+      <div className="relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-sm bg-[var(--lab-bg)] text-[var(--lab-text-mute)]">
         {thumbnail ? <img src={thumbnail} alt="" className="h-full w-full object-cover" /> : <Icon aria-hidden size={28} />}
+        {badge ? (
+          <span
+            className="absolute left-1 top-1 rounded bg-[var(--lab-cyan)] px-1 py-px font-mono text-[8px] font-bold tracking-wide text-white"
+            aria-hidden
+          >
+            {badge}
+          </span>
+        ) : null}
       </div>
       <span className="truncate text-xs text-[var(--lab-text)]">{name}</span>
       {onRemove ? (

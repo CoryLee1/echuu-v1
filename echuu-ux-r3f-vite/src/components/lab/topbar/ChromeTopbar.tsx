@@ -1,4 +1,5 @@
-import { Check, ChevronDown, Moon, Sun } from 'lucide-react';
+import { Check, ChevronDown, Moon, Sun, Globe, RotateCcw } from 'lucide-react';
+import type { ChangeEvent } from 'react';
 import { Button } from '../ui/button';
 import {
   DropdownMenu,
@@ -9,6 +10,7 @@ import {
   DropdownMenuTrigger,
 } from '../ui/dropdown-menu';
 import { useThemeStore } from '../store/useThemeStore';
+import { useI18n } from '../../../hooks/use-i18n';
 
 type Props = {
   characterName: string;
@@ -16,17 +18,48 @@ type Props = {
   currentFrame: number;
   totalFrames: number;
   onExportQuick: () => void;
+  onNewProject: () => void;
+  onOpenProject: (event: ChangeEvent<HTMLInputElement>) => void;
+  onPreferences: () => void;
+  onAbout: () => void;
+  onReplayGuide: () => void;
 };
 
-export function ChromeTopbar({ characterName, clipLabel, currentFrame, totalFrames, onExportQuick }: Props) {
+export function ChromeTopbar({
+  characterName,
+  clipLabel,
+  currentFrame,
+  totalFrames,
+  onExportQuick,
+  onNewProject,
+  onOpenProject,
+  onPreferences,
+  onAbout,
+  onReplayGuide,
+}: Props) {
   const now = new Date();
   const mm = (now.getMonth() + 1).toString().padStart(2, '0');
   const dd = now.getDate().toString().padStart(2, '0');
   const theme = useThemeStore((s) => s.theme);
   const toggleTheme = useThemeStore((s) => s.toggle);
+  const { locale, setLocale, t } = useI18n();
+
+  const getFormattedDate = () => {
+    if (locale === 'en') return `${mm}/${dd}`;
+    if (locale === 'ja') return `${mm}月${dd}日`;
+    if (locale === 'ko') return `${mm}월 ${dd}일`;
+    return `${mm}月${dd}日`;
+  };
+
+  const getTranslatedClipLabel = () => {
+    if (clipLabel === 'No active motion clip') {
+      return t('no_animation');
+    }
+    return clipLabel;
+  };
 
   return (
-    <div className="flex h-full w-full items-center gap-4 px-3 text-xs">
+    <div className="flex h-full w-full items-center gap-4 px-3 text-xs font-futura">
       <div className="flex items-center gap-2">
         <span className="text-base font-bold text-[var(--lab-cyan)]" aria-hidden>
           ✦
@@ -34,29 +67,39 @@ export function ChromeTopbar({ characterName, clipLabel, currentFrame, totalFram
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" size="sm" className="h-7 gap-1 px-2 text-xs">
-              菜单
+              {t('menu')}
               <ChevronDown size={12} />
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="start">
-            <DropdownMenuLabel>项目</DropdownMenuLabel>
-            <DropdownMenuItem>新建</DropdownMenuItem>
-            <DropdownMenuItem>打开…</DropdownMenuItem>
+          <DropdownMenuContent align="start" className="font-futura">
+            <DropdownMenuLabel>{t('menu_project')}</DropdownMenuLabel>
+            <DropdownMenuItem onClick={onNewProject}>{t('menu_new')}</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => window.setTimeout(() => document.getElementById('echuu-open-project-input')?.click(), 0)}>
+              {t('menu_open')}
+            </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem>偏好设置</DropdownMenuItem>
-            <DropdownMenuItem>关于 ECHUU Lab</DropdownMenuItem>
+            <DropdownMenuItem onClick={onPreferences}>{t('menu_preferences')}</DropdownMenuItem>
+            <DropdownMenuItem onClick={onReplayGuide}>4-step quick start</DropdownMenuItem>
+            <DropdownMenuItem onClick={onAbout}>{t('menu_about')}</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+        <input
+          id="echuu-open-project-input"
+          type="file"
+          accept=".echuu,.json,application/json"
+          hidden
+          onChange={onOpenProject}
+        />
         <span className="flex items-center gap-1 rounded bg-[var(--lab-panel-2)] px-2 py-0.5 text-[10px] text-[var(--lab-text-mute)]">
           <Check size={10} className="text-[var(--lab-cyan)]" />
-          自动保存本地
+          {t('auto_save')}
         </span>
       </div>
 
-      <div className="min-w-0 flex-1 truncate text-center text-[var(--lab-text-mute)]">
+      <div className="min-w-0 flex-1 truncate text-center text-[var(--lab-text-mute)] font-futura">
         <span className="truncate">{characterName}</span>
         <span className="mx-2 text-[var(--lab-text-dim)]">·</span>
-        <span className="truncate">{clipLabel}</span>
+        <span className="truncate">{getTranslatedClipLabel()}</span>
         <span className="mx-2 text-[var(--lab-text-dim)]">·</span>
         <span className="font-mono tabular-nums text-[var(--lab-text)]">
           F{currentFrame.toFixed(0)} / {totalFrames}
@@ -64,19 +107,45 @@ export function ChromeTopbar({ characterName, clipLabel, currentFrame, totalFram
       </div>
 
       <div className="flex items-center gap-2 text-[10px] text-[var(--lab-text-dim)]">
-        <span>{mm}月{dd}日</span>
+        <span>{getFormattedDate()}</span>
+        
+        {/* Language Selector Dropdown */}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="icon" className="h-7 w-7" title="Change Language / 切换语言">
+              <Globe size={14} className="text-[var(--lab-text-mute)]" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="font-futura text-xs">
+            <DropdownMenuItem onClick={() => setLocale('zh')}>简体中文 (ZH)</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => setLocale('en')}>English (EN)</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => setLocale('ja')}>日本語 (JA)</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => setLocale('ko')}>한국어 (KO)</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+
         <Button
           variant="ghost"
           size="icon"
           className="h-7 w-7"
           onClick={toggleTheme}
-          title={theme === 'night' ? '切换到日间 Liquid Glass' : '切换到夜间'}
+          title={theme === 'night' ? 'Light Theme' : 'Dark Theme'}
           aria-label="Toggle theme"
         >
           {theme === 'night' ? <Sun size={14} /> : <Moon size={14} />}
         </Button>
-        <Button variant="default" size="sm" className="h-7 px-3 text-xs" onClick={onExportQuick}>
-          导出
+        <Button
+          variant="secondary"
+          size="sm"
+          className="h-7 gap-1.5 px-3 text-xs whitespace-nowrap"
+          onClick={onReplayGuide}
+          title="重播新手引导"
+        >
+          <RotateCcw size={14} />
+          <span>重播引导</span>
+        </Button>
+        <Button variant="default" size="sm" className="h-7 px-3 text-xs whitespace-nowrap" onClick={onExportQuick}>
+          {t('export_btn')}
         </Button>
       </div>
     </div>

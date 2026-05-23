@@ -17,11 +17,17 @@ const rail: { key: RailKey; label: string; icon: ReactNode; subtitle: string }[]
   { key: 'hdr', label: '环境', icon: <ImageIcon size={20} />, subtitle: 'HDR / IBL' },
 ];
 
-export function LibraryRail() {
+export function LibraryRail({
+  activeCharacterId,
+  onSelectCharacter,
+}: {
+  activeCharacterId?: string;
+  onSelectCharacter?: (id: string) => void;
+}) {
   const [active, setActive] = useState<RailKey>('character');
 
   return (
-    <div className="flex h-full min-h-0 w-full">
+    <div className="flex h-full min-h-0 w-full" data-tour="asset-library">
       <nav
         className="flex w-[68px] shrink-0 flex-col items-stretch gap-1 border-r border-[var(--lab-border)] bg-[var(--lab-bg)] py-2"
         aria-label="Library sections"
@@ -62,7 +68,9 @@ export function LibraryRail() {
           </div>
         </header>
         <div className="flex-1 overflow-y-auto bg-[var(--lab-panel)] p-3">
-          {active === 'character' ? <CharacterLibrary /> : null}
+          {active === 'character' ? (
+            <CharacterLibrary activeCharacterId={activeCharacterId} onSelectCharacter={onSelectCharacter} />
+          ) : null}
           {active === 'motion' ? <MotionLibrary /> : null}
           {active === 'audio' ? <AudioLibrary /> : null}
           {active === 'camera' ? <CameraLibrary /> : null}

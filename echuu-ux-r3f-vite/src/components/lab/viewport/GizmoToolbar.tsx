@@ -44,7 +44,7 @@ export function GizmoToolbar({ mode, onChange }: Props) {
   );
 
   return (
-    <div className="pointer-events-auto absolute right-3 top-3 z-10 flex items-center gap-1 rounded-md border border-[var(--lab-border)] bg-[rgba(8,12,18,0.7)] p-1 backdrop-blur">
+    <div className="pointer-events-auto absolute right-3 top-3 z-10 flex items-center gap-1 rounded-md border border-[var(--lab-border)] bg-[rgba(255,255,255,0.55)] p-1 backdrop-blur-md shadow-sm">
       {button('translate', <Move3d size={14} />, '移动 (W)', 'W')}
       {button('rotate', <Rotate3d size={14} />, '旋转 (E)', 'E')}
       {button('scale', <Scale3d size={14} />, '缩放 (R)', 'R')}

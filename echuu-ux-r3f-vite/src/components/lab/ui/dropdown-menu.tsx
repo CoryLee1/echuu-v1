@@ -31,7 +31,7 @@ const DropdownMenuSubContent = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DropdownMenuPrimitive.SubContent
     ref={ref}
-    className={cn('z-50 min-w-32 overflow-hidden rounded-md border border-[var(--lab-border)] bg-[var(--lab-panel)] p-1 text-[var(--lab-text)] shadow-lg', className)}
+    className={cn('z-50 min-w-32 overflow-hidden rounded-md border border-white/80 bg-[rgba(255,255,255,0.96)] backdrop-blur-2xl p-1 text-[var(--lab-text)] shadow-[0_10px_30px_rgba(18,36,33,0.08)]', className)}
     {...props}
   />
 ));
@@ -45,7 +45,7 @@ const DropdownMenuContent = React.forwardRef<
     <DropdownMenuPrimitive.Content
       ref={ref}
       sideOffset={sideOffset}
-      className={cn('z-50 min-w-36 overflow-hidden rounded-md border border-[var(--lab-border)] bg-[var(--lab-panel)] p-1 text-[var(--lab-text)] shadow-md', className)}
+      className={cn('z-50 min-w-36 overflow-hidden rounded-md border border-white/80 bg-[rgba(255,255,255,0.96)] backdrop-blur-2xl p-1 text-[var(--lab-text)] shadow-[0_10px_30px_rgba(18,36,33,0.08)]', className)}
       {...props}
     />
   </DropdownMenuPrimitive.Portal>

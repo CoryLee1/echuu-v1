@@ -4,7 +4,13 @@ import { makeObjectUrlAsset } from './fileAssets';
 import { useLibraryStore } from '../store/useLibraryStore';
 import { EmptyState } from '../ui/empty-state';
 
-export function CharacterLibrary() {
+export function CharacterLibrary({
+  activeCharacterId,
+  onSelectCharacter,
+}: {
+  activeCharacterId?: string;
+  onSelectCharacter?: (id: string) => void;
+}) {
   const characters = useLibraryStore((state) => state.characters);
   const addCharacter = useLibraryStore((state) => state.addCharacter);
   const removeCharacter = useLibraryStore((state) => state.removeCharacter);
@@ -24,6 +30,8 @@ export function CharacterLibrary() {
               id={character.id}
               name={character.name}
               kind="character"
+              selected={character.id === activeCharacterId}
+              onSelect={() => onSelectCharacter?.(character.id)}
               onRemove={characters.length > 1 ? () => removeCharacter(character.id) : undefined}
               onDragStart={(event) => {
                 event.dataTransfer.setData('application/x-echuu-asset', JSON.stringify({ kind: 'character', id: character.id }));

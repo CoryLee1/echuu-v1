@@ -78,6 +78,36 @@ export type RenderSettings = {
   avatarEffectStrength: number;
   avatarEffectGranularity: number;
   avatarEffectColor: string;
+  postProcessingEnabled: boolean;
+  ppAvatarFxEnabled: boolean;
+  ppColorAdjustEnabled: boolean;
+  ppCurveLutEnabled: boolean;
+  ppImportedLutEnabled: boolean;
+  ppHue: number;
+  ppSaturation: number;
+  ppBrightness: number;
+  ppContrast: number;
+  curveEnabled: boolean;
+  curveMaster: number;
+  curveR: number;
+  curveG: number;
+  curveB: number;
+  curveA: number;
+  curvePointsMaster: number[];
+  curvePointsR: number[];
+  curvePointsG: number[];
+  curvePointsB: number[];
+  liftX: number;
+  liftY: number;
+  liftStrength: number;
+  gammaX: number;
+  gammaY: number;
+  gammaStrength: number;
+  gainX: number;
+  gainY: number;
+  gainStrength: number;
+  lutEnabled: boolean;
+  lutTetrahedral: boolean;
 };
 
 export type RetargetReport = {

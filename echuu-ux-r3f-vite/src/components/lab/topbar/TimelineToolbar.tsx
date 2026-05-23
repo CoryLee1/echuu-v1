@@ -16,6 +16,13 @@ import { Button } from '../ui/button';
 import { ExportMenu } from './ExportMenu';
 
 type Props = {
+  timelineTab: 'timeline' | 'curves';
+  onTimelineTabChange: (next: 'timeline' | 'curves') => void;
+  timelineLabel: string;
+  curvesLabel: string;
+  clipsLabel: string;
+  clipCount: number;
+  cameraSummary: string;
   playing: boolean;
   loop: boolean;
   timeScale: number;
@@ -24,6 +31,7 @@ type Props = {
   fps: number;
   recording: boolean;
   recordingStatus: string;
+  splitToolActive: boolean;
   onPlayToggle: () => void;
   onRestart: () => void;
   onLoopToggle: () => void;
@@ -31,6 +39,8 @@ type Props = {
   onStepFrame: (delta: number) => void;
   onManualRecord: () => void;
   onTimelineRecord: () => void;
+  onSplitClip: () => void;
+  onExportProject: () => void;
   onExportTimeline: () => void;
   onExportCamera: () => void;
   onExportBlender: () => void;
@@ -55,30 +65,61 @@ export function TimelineToolbar(props: Props) {
 
   return (
     <div className="flex items-center justify-between gap-3 border-b border-[var(--lab-border)] bg-[var(--lab-panel)] px-3 py-1.5">
-      {/* Left: edit tools (placeholder for future split/blade/etc) */}
-      <div className="flex items-center gap-1">
-        <Button variant="ghost" size="icon" title="Split (S)" aria-label="Split clip">
+      <div className="flex min-w-0 items-center gap-1">
+        <div className="mr-2 flex items-center gap-1 rounded-md border border-[var(--lab-border)] bg-[var(--lab-bg)] p-0.5">
+          <Button
+            variant={props.timelineTab === 'timeline' ? 'secondary' : 'ghost'}
+            size="sm"
+            className="h-7 whitespace-nowrap px-2 text-[11px]"
+            onClick={() => props.onTimelineTabChange('timeline')}
+          >
+            {props.timelineLabel}
+          </Button>
+          <Button
+            variant={props.timelineTab === 'curves' ? 'secondary' : 'ghost'}
+            size="sm"
+            className="h-7 whitespace-nowrap px-2 text-[11px]"
+            onClick={() => props.onTimelineTabChange('curves')}
+          >
+            {props.curvesLabel}
+          </Button>
+        </div>
+        <Button
+          variant={props.splitToolActive ? 'default' : 'ghost'}
+          size="icon"
+          title={props.splitToolActive ? 'Scissor tool active · Esc to exit' : 'Scissor tool'}
+          aria-label="Toggle scissor tool"
+          aria-pressed={props.splitToolActive}
+          onClick={props.onSplitClip}
+        >
           <Scissors size={14} />
         </Button>
         <span className="mx-1 h-5 w-px bg-[var(--lab-border)]" aria-hidden />
+        <span className="truncate text-[10px] text-[var(--lab-text-mute)]">
+          {props.clipCount} {props.clipsLabel} · {props.cameraSummary}
+        </span>
+      </div>
+
+      <div className="flex min-w-0 items-center gap-1 overflow-hidden">
         <Button
           variant={props.recording ? 'destructive' : 'secondary'}
           size="sm"
+          className="h-7 whitespace-nowrap"
           onClick={props.onManualRecord}
         >
           {props.recording ? <Square size={12} fill="currentColor" /> : <Circle size={12} className="text-[var(--lab-red)]" />}
           <span className="ml-1">{props.recording ? '停止' : '录制'}</span>
         </Button>
-        <Button variant="secondary" size="sm" onClick={props.onTimelineRecord} disabled={props.recording}>
-          时间线
+        <Button
+          variant="secondary"
+          size="sm"
+          className="h-7 whitespace-nowrap"
+          onClick={props.onTimelineRecord}
+          disabled={props.recording}
+        >
+          时间线录制
         </Button>
-        <span className="max-w-40 truncate text-[10px] text-[var(--lab-text-mute)]">
-          {props.recordingStatus}
-        </span>
-      </div>
-
-      {/* Center: transport */}
-      <div className="flex items-center gap-1">
+        <span className="mx-1 h-5 w-px bg-[var(--lab-border)]" aria-hidden />
         <Button
           variant="ghost"
           size="icon"
@@ -119,9 +160,10 @@ export function TimelineToolbar(props: Props) {
           <ChevronsRight size={16} />
         </Button>
 
-        <div className="ml-2 flex items-baseline gap-1 font-mono text-xs tabular-nums">
-          <span className="text-[var(--lab-cyan)]">{formatFrames(props.currentFrame, props.fps)}</span>
-          <span className="text-[var(--lab-text-dim)]">/ {formatFrames(props.totalFrames, props.fps)}</span>
+        <div className="ml-2 shrink-0 whitespace-nowrap font-mono text-xs tabular-nums leading-none">
+          <span className="text-[var(--lab-cyan)]">
+            {formatFrames(props.currentFrame, props.fps)} / {formatFrames(props.totalFrames, props.fps)}
+          </span>
         </div>
 
         <select
@@ -136,6 +178,12 @@ export function TimelineToolbar(props: Props) {
             </option>
           ))}
         </select>
+        <span
+          className="hidden w-24 shrink-0 truncate text-[10px] text-[var(--lab-text-mute)] md:inline-block"
+          title={props.recordingStatus}
+        >
+          {props.recordingStatus}
+        </span>
       </div>
 
       {/* Right: zoom + export */}
@@ -164,6 +212,7 @@ export function TimelineToolbar(props: Props) {
           </Button>
         </div>
         <ExportMenu
+          onExportProject={props.onExportProject}
           onExportTimeline={props.onExportTimeline}
           onExportCamera={props.onExportCamera}
           onExportBlender={props.onExportBlender}

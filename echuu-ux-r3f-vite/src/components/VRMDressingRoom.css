@@ -32,7 +32,7 @@
 }
 @font-face {
   font-family: 'FZLanTingHei';
-  src: url('/fonts/方正兰亭黑.ttf') format('truetype');
+  src: local('Microsoft YaHei'), local('PingFang SC'), local('Noto Sans CJK SC'), local('Noto Sans SC');
   font-weight: normal;
   font-style: normal;
 }
@@ -78,8 +78,9 @@
   min-width: 0;
   overflow: hidden;
   background:
-    radial-gradient(circle at 50% -15%, rgba(139, 255, 234, 0.42), transparent 48%),
-    linear-gradient(135deg, #f0f6f6 0%, #e3eff0 50%, #eff5f6 100%);
+    radial-gradient(circle at 50% -15%, rgba(139, 255, 234, 0.22), transparent 48%),
+    url('/assets/Pinterest_1779202035168.jpeg') no-repeat center center;
+  background-size: cover;
   color: var(--vrm-text);
   font-family: 'Futura PT Book', 'FZLanTingHei', -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-size: 10px;
@@ -594,6 +595,176 @@
   text-align: right;
 }
 
+.vrm-color-wheel-card {
+  margin-top: 8px;
+  border: 1px solid var(--vrm-border);
+  border-radius: 10px;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.65), rgba(232, 243, 240, 0.58));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  padding: 8px;
+}
+
+.vrm-color-wheel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.vrm-color-wheel-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--vrm-text);
+}
+
+.vrm-color-wheel-reset {
+  border: 1px solid var(--vrm-border);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.45);
+  color: var(--vrm-dim);
+  font-size: 10px;
+  line-height: 1;
+  padding: 3px 8px;
+}
+
+.vrm-color-wheel-shell {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+
+.vrm-hsv-wheel {
+  filter: drop-shadow(0 4px 10px rgba(18, 36, 33, 0.12));
+}
+
+.vrm-color-wheel-chip-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--vrm-border);
+  background: rgba(255, 255, 255, 0.55);
+}
+
+.vrm-color-wheel-chip-row code {
+  font-family: 'PP NeueBit', monospace;
+  font-size: 12px;
+  color: var(--vrm-text);
+}
+
+.vrm-color-wheel-chip {
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(18, 36, 33, 0.22);
+}
+
+.vrm-curve-editor {
+  margin-top: 8px;
+  border: 1px solid var(--vrm-border);
+  border-radius: 10px;
+  padding: 8px;
+  background: linear-gradient(165deg, rgba(255, 255, 255, 0.66), rgba(228, 240, 237, 0.56));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
+.vrm-curve-editor__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.vrm-curve-editor__title {
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.vrm-curve-editor__reset {
+  border: 1px solid var(--vrm-border);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.45);
+  color: var(--vrm-dim);
+  font-size: 10px;
+  line-height: 1;
+  padding: 3px 8px;
+}
+
+.vrm-curve-editor__canvas {
+  position: relative;
+  height: 112px;
+  border-radius: 10px;
+  border: 1px solid rgba(18, 36, 33, 0.16);
+  background:
+    radial-gradient(circle at 25% 15%, rgba(139, 255, 234, 0.22), transparent 46%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.85), rgba(227, 239, 236, 0.65));
+  overflow: hidden;
+}
+
+.vrm-curve-editor__point {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  transform: translate(-50%, -50%);
+  box-shadow: 0 1px 6px rgba(18, 36, 33, 0.2);
+}
+
+.vrm-curve-editor__point:focus-visible {
+  outline: 2px solid rgba(21, 153, 245, 0.6);
+  outline-offset: 1px;
+}
+
+.vrm-curve-editor__tooltip {
+  position: absolute;
+  inset-block-end: calc(100% + 4px);
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  border: 1px solid rgba(18, 36, 33, 0.16);
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--vrm-text);
+  font-family: 'PP NeueBit', monospace;
+  font-size: 11px;
+  line-height: 1;
+  padding: 3px 6px;
+  pointer-events: none;
+}
+
+.vrm-curve-editor__legend {
+  margin-top: 7px;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.vrm-curve-editor__legend-chip {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 2px;
+  border: 1px solid var(--vrm-border);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.55);
+  color: var(--vrm-dim);
+  font-size: 10px;
+  min-height: 21px;
+  padding: 0 4px;
+}
+
+.vrm-curve-editor__legend-chip b {
+  font-family: 'PP NeueBit', monospace;
+  color: var(--vrm-text);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.vrm-curve-editor__legend-chip small {
+  font-size: 9px;
+}
+
 .vrm-color-field {
   display: grid;
   grid-template-columns: 70px 36px minmax(0, 1fr);
@@ -679,7 +850,7 @@
 }
 
 .vrm-stage-wrap--transparent {
-  background-color: #f0f5f4;
+  background-color: transparent;
   background-image:
     linear-gradient(45deg, rgba(18, 36, 33, 0.03) 25%, transparent 25%),
     linear-gradient(-45deg, rgba(18, 36, 33, 0.03) 25%, transparent 25%),
@@ -736,11 +907,14 @@
 /* Timeline & Composer */
 .vrm-bottom-dock {
   grid-area: timeline;
+  position: relative;
   z-index: 4;
   display: flex;
   flex-direction: column;
+  height: 100%;
   min-width: 0;
   min-height: 0;
+  overflow: hidden;
   border-top: 1px solid var(--vrm-border);
   background: rgba(255, 255, 255, 0.65);
   backdrop-filter: blur(32px) saturate(130%);
@@ -780,10 +954,33 @@
 .vrm-bottom-content {
   flex: 1;
   min-height: 0;
-  overflow: hidden;
-  padding: 8px 12px 10px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 8px 12px 0;
   display: flex;
   flex-direction: column;
+}
+
+.vrm-bottom-content > .vrm-composer {
+  flex: 1;
+  min-height: 0;
+}
+
+.vrm-timeline-scroll-indicator {
+  position: absolute;
+  right: 14px;
+  bottom: 10px;
+  z-index: 6;
+  pointer-events: none;
+  border: 1px solid var(--vrm-border);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.82);
+  color: var(--vrm-muted);
+  font-family: 'FZLanTingHei', sans-serif;
+  font-size: 10px;
+  line-height: 1;
+  padding: 6px 10px;
+  box-shadow: 0 4px 12px rgba(18, 36, 33, 0.08);
 }
 
 .vrm-report {
@@ -904,6 +1101,20 @@
   border-radius: 6px;
   background: rgba(18, 36, 33, 0.03);
   overflow: hidden;
+}
+
+.vrm-edit-track--scissor,
+.vrm-edit-track--scissor .vrm-edit-clip,
+.vrm-composer--scissor .vrm-timeline-board {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Ctext x='1' y='18' font-size='18'%3E%E2%9C%82%3C/text%3E%3C/svg%3E") 6 18, crosshair;
+}
+
+.vrm-edit-track--scissor {
+  outline: 1px dashed rgba(11, 77, 62, 0.35);
+  outline-offset: -2px;
+  background:
+    repeating-linear-gradient(90deg, rgba(11, 77, 62, 0.08) 0 1px, transparent 1px 18px),
+    rgba(18, 36, 33, 0.04);
 }
 
 .vrm-track-label {
@@ -1036,7 +1247,10 @@
   display: grid;
   align-content: start;
   gap: 8px;
+  height: 100%;
+  min-height: 0;
   min-width: 0;
+  overflow: auto;
   padding: 8px;
   border: 1px solid var(--vrm-border);
   border-radius: 10px;
@@ -1422,3 +1636,59 @@
     max-width: none;
   }
 }
+
+/* Interactive timeline ruler & playhead enhancements */
+.vrm-timeline-ruler {
+  position: relative;
+  height: 28px;
+  border-bottom: 1px solid var(--vrm-border-strong);
+  background: rgba(18, 36, 33, 0.015);
+  cursor: ew-resize;
+  user-select: none;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.vrm-ruler-tick {
+  position: absolute;
+  bottom: 0;
+  width: 1px;
+  background: var(--vrm-border-strong);
+}
+
+.vrm-ruler-tick--second {
+  height: 8px;
+  background: var(--vrm-muted);
+}
+
+.vrm-ruler-tick--sub {
+  height: 4px;
+  opacity: 0.55;
+}
+
+.vrm-ruler-tick-label {
+  position: absolute;
+  bottom: 10px;
+  font-family: 'PP NeueBit', monospace;
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--vrm-muted);
+  transform: translateX(-50%);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.vrm-playhead-handle {
+  position: absolute;
+  top: -4px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 10px;
+  height: 12px;
+  background: var(--vrm-accent);
+  clip-path: polygon(0% 0%, 100% 0%, 100% 60%, 50% 100%, 0% 60%);
+  box-shadow: 0 1px 3px rgba(18, 36, 33, 0.35);
+  pointer-events: all;
+  cursor: ew-resize;
+}
+
