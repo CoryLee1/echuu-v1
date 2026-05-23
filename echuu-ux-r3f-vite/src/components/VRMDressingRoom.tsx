@@ -36,6 +36,9 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { remapAnimationToVrm } from '../lib/vrmRetarget';
 import { publicUrl } from '../lib/publicUrl';
 import { LabShell } from './lab/shell/LabShell';
+import { ExportMenu } from './lab/topbar/ExportMenu';
+import { RecordControls } from './lab/topbar/RecordControls';
+import { TransportControls } from './lab/topbar/TransportControls';
 import { DollyCameraRig } from './lab/viewport/DollyCameraRig';
 import { SceneEffects } from './lab/viewport/SceneEffects';
 import { SceneLighting } from './lab/viewport/SceneLighting';
@@ -1629,34 +1632,42 @@ export default function VRMDressingRoom() {
     <LabShell
       className="vrm-room"
       topbar={(
-      <div className="vrm-topbar">
-        <div className="vrm-brand-lockup">
-          <p className="vrm-room-kicker">ECHUU LAB</p>
-          <h1>VRM Dressing Room</h1>
+      <div className="flex w-full items-center gap-4 px-4">
+        <div className="min-w-44">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-[var(--lab-text-dim)]">ECHUU LAB</p>
+          <h1 className="text-sm font-semibold text-[var(--lab-text)]">VRM Dressing Room</h1>
         </div>
-        <div className="vrm-status-strip" aria-label="Current editor status">
-          <span>{activeCharacter?.name ?? 'No character'}</span>
-          <span>{activeClipLabel}</span>
-          <span>F{currentFrame.toFixed(0)} / {timelineDuration}</span>
-          <span>{recording ? `Recording ${recordingMode}` : recordingStatus}</span>
+        <div className="flex min-w-0 flex-1 items-center gap-2 truncate text-xs text-[var(--lab-text-mute)]" aria-label="Current editor status">
+          <span className="truncate">{activeCharacter?.name ?? 'No character'}</span>
+          <span>/</span>
+          <span className="truncate">{activeClipLabel}</span>
+          <span>/</span>
+          <span className="shrink-0">F{currentFrame.toFixed(0)} / {timelineDuration}</span>
         </div>
-        <div className="vrm-transport">
-          <button onClick={() => setPlaying((value) => !value)}>{playing ? 'Pause' : 'Play'}</button>
-          <button onClick={() => setAnimationRevision((value) => value + 1)}>Restart</button>
-          <button className={loop ? 'active' : ''} onClick={() => setLoop((value) => !value)}>Loop</button>
-          <label className="vrm-top-slider">
-            <span>Speed</span>
-            <input type="range" min={0.05} max={2.5} step={0.05} value={timeScale} onChange={(event) => setTimeScale(Number(event.target.value))} />
-            <b>{timeScale.toFixed(2)}</b>
-          </label>
-        </div>
-        <div className="vrm-top-actions">
-          <button className={recording ? 'active' : ''} onClick={toggleManualRecording}>
-            {recording ? 'Stop' : 'Record'}
-          </button>
-          <button onClick={recordTimeline} disabled={recording}>Timeline</button>
-          <button onClick={exportMigrationJson}>Export</button>
-        </div>
+        <TransportControls
+          playing={playing}
+          loop={loop}
+          timeScale={timeScale}
+          onPlayToggle={() => setPlaying((value) => !value)}
+          onRestart={() => setAnimationRevision((value) => value + 1)}
+          onLoopToggle={() => setLoop((value) => !value)}
+          onTimeScaleChange={setTimeScale}
+        />
+        <RecordControls
+          recording={recording}
+          status={recording ? `Recording ${recordingMode}` : recordingStatus}
+          onManualRecord={toggleManualRecording}
+          onTimelineRecord={recordTimeline}
+        />
+        <ExportMenu
+          onExportTimeline={exportTimelineJson}
+          onExportCamera={exportCameraJson}
+          onExportBlender={exportBlenderJson}
+          onExportMigration={exportMigrationJson}
+          onImportTransfer={importTransferJson}
+          onImportTimeline={importTimelineJson}
+          onImportCamera={importCameraJson}
+        />
       </div>
       )}
 
