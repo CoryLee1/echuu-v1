@@ -1,0 +1,30 @@
+:root {
+  /* surfaces */
+  --lab-bg:            #0a0e14;
+  --lab-panel:         #11171f;
+  --lab-panel-2:       #161d27;
+  --lab-border:        #1f2a36;
+  --lab-border-strong: #2c3a4a;
+
+  /* text */
+  --lab-text:          #e7eef5;
+  --lab-text-mute:     #7c8a9b;
+  --lab-text-dim:      #4d5a6b;
+
+  /* accents (sourced from existing VRM lab CSS) */
+  --lab-cyan:          #8bffea;
+  --lab-purple:        #3d0bc4;
+  --lab-amber:         #f6c177;
+  --lab-violet:        #b48ead;
+  --lab-red:           #ff6b6b;
+
+  /* track */
+  --track-h-character: 44px;
+  --track-h-camera:    32px;
+  --track-h-audio:     32px;
+  --clip-radius:       4px;
+
+  /* timing */
+  --motion-fast:       120ms;
+  --motion-base:       200ms;
+}

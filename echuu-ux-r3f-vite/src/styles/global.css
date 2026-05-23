@@ -1,3 +1,5 @@
+@import '../components/lab/tokens.css';
+
 /* Tailwind: scoped to src/components/lab/ per tailwind.config.ts content path */
 @tailwind base;
 @tailwind components;
