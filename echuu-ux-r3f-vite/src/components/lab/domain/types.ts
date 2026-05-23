@@ -1,0 +1,134 @@
+export type AnimationItem = {
+  id: string;
+  name: string;
+  url: string;
+};
+
+export type CharacterItem = {
+  id: string;
+  name: string;
+  url: string;
+};
+
+export type AvatarEffectMode = 'none' | 'outline' | 'poster' | 'bitmap' | 'ascii' | 'sprint';
+
+export type CameraPreset = 'free' | 'orbit' | 'front' | 'back' | 'left' | 'right' | 'top' | 'bottom' | 'dollycurve';
+export type DrivenCameraPreset = Exclude<CameraPreset, 'free' | 'dollycurve'>;
+export type InspectorTab = 'camera' | 'model' | 'render' | 'fx' | 'export' | 'retarget';
+export type TimelineTab = 'timeline' | 'curves';
+
+export type TimelineTrackKind = 'avatar' | 'camera';
+
+export type TimelineClip = {
+  id: string;
+  trackKind: TimelineTrackKind;
+  trackId: string;
+  label: string;
+  startFrame: number;
+  durationFrames: number;
+  enabled: boolean;
+  sourceCharacterId?: string;
+  sourceAnimationId?: string;
+  cameraPreset?: CameraPreset;
+  cameraMode?: 'preset' | 'dollycurve';
+  offsetFrame?: number;
+  speed?: number;
+  blendIn?: number;
+  blendOut?: number;
+};
+
+export type TimelineTrack = {
+  id: string;
+  kind: TimelineTrackKind;
+  label: string;
+  characterId?: string;
+  height?: number;
+  muted?: boolean;
+  locked?: boolean;
+};
+
+export type RenderSettings = {
+  envIntensity: number;
+  ambient: number;
+  key: number;
+  rim: number;
+  exposure: number;
+  modelX: number;
+  modelScale: number;
+  modelY: number;
+  modelZ: number;
+  modelRotX: number;
+  modelRotY: number;
+  modelRotZ: number;
+  showGrid: boolean;
+  showStats: boolean;
+  transparentBackground: boolean;
+  viewAnchorY: number;
+  viewDistance: number;
+  avatarEffectMode: AvatarEffectMode;
+  avatarEffectStrength: number;
+  avatarEffectGranularity: number;
+  avatarEffectColor: string;
+};
+
+export type RetargetReport = {
+  rawTracks: number;
+  mappedTracks: number;
+  duration: number;
+  clipName: string;
+  error?: string;
+};
+
+export type VrmBounds = {
+  center: [number, number, number];
+  size: [number, number, number];
+  min: [number, number, number];
+  max: [number, number, number];
+};
+
+export type VrmModelInfo = {
+  version: string;
+  normalizedFacing: string;
+  position: [number, number, number];
+  rotation: [number, number, number];
+  scale: number;
+};
+
+export type TransferJson = {
+  kind?: string;
+  assets?: {
+    activeCharacterId?: string;
+    characters?: CharacterItem[];
+    animations?: AnimationItem[];
+  };
+  renderSettings?: Partial<RenderSettings>;
+  playback?: {
+    activeAnimationId?: string;
+    loop?: boolean;
+    timeScale?: number;
+  };
+  camera?: {
+    preset?: CameraPreset;
+    dollyEnabled?: boolean;
+    currentFrame?: number;
+    dollycurve?: unknown;
+  };
+  timeline?: {
+    durationFrames?: number;
+    clips?: TimelineClip[];
+  };
+  model?: {
+    transform?: Partial<
+      Pick<
+        RenderSettings,
+        'modelX' | 'modelY' | 'modelZ' | 'modelRotX' | 'modelRotY' | 'modelRotZ' | 'modelScale'
+      >
+    >;
+  };
+};
+
+export type Selection =
+  | { kind: 'none' }
+  | { kind: 'actor'; trackId: string }
+  | { kind: 'clip'; clipId: string }
+  | { kind: 'track'; trackId: string };
