@@ -12,7 +12,8 @@ import { getTimelineDuration } from '../domain/timelineUtils';
 import type { TimelineClip as TimelineClipType } from '../domain/types';
 import { useSelectionStore } from '../store/useSelectionStore';
 import { useTimelineStore } from '../store/useTimelineStore';
-import { resolveTrackIdAtClientY } from './trackReorder';
+import { moveClipToNewTrackAtIndex } from './dnd/payloadDrop';
+import { resolveNewTrackInsertIndex } from './trackReorder';
 import { cn } from '../ui/utils';
 
 const CLIP_TRACK_CHANGE_THRESHOLD_PX = 18;
@@ -32,32 +33,35 @@ export function TimelineClip({ clip }: { clip: TimelineClipType }) {
     durationFrames: number;
     trackWidth: number;
     trackId: string;
-    lastHoverTrackId: string | null;
+    liftedTrackId: string | null;
+    lastHoverInsertIndex: number | null;
   } | null>(null);
 
-  const tryMoveClipToTrack = (event: ReactPointerEvent<HTMLElement>) => {
+  const tryMoveClipToNewTrack = (event: ReactPointerEvent<HTMLElement>) => {
     const drag = dragRef.current;
     if (!drag || drag.mode !== 'move') return;
     if (Math.abs(event.clientY - drag.pointerY) < CLIP_TRACK_CHANGE_THRESHOLD_PX) return;
 
     const laneScroll = event.currentTarget.closest('[data-timeline-lane-scroll]') as HTMLElement | null;
-    const targetTrackId = resolveTrackIdAtClientY(event.clientY, laneScroll);
-    if (!targetTrackId || targetTrackId === drag.trackId || targetTrackId === drag.lastHoverTrackId) return;
+    const scope = laneScroll?.querySelector('[data-timeline-tracks-body="true"]') as HTMLElement | null;
+    const insertIndex = resolveNewTrackInsertIndex(event.clientY, scope);
+    if (insertIndex === drag.lastHoverInsertIndex) return;
 
-    const tracks = useTimelineStore.getState().tracks;
-    const target = tracks.find((entry) => entry.id === targetTrackId);
-    if (!target || target.locked || target.kind !== clip.trackKind) return;
+    drag.lastHoverInsertIndex = insertIndex;
+    if (drag.liftedTrackId) {
+      useTimelineStore.getState().reorderTrack(drag.liftedTrackId, insertIndex);
+      return;
+    }
 
-    drag.lastHoverTrackId = targetTrackId;
-    drag.trackId = targetTrackId;
-    useTimelineStore.getState().updateClip(clip.id, { trackId: targetTrackId });
+    const trackId = moveClipToNewTrackAtIndex(clip.id, insertIndex);
+    if (trackId) drag.liftedTrackId = trackId;
   };
 
   const updateFromPointer = (event: ReactPointerEvent<HTMLElement>) => {
     const drag = dragRef.current;
     if (!drag) return;
 
-    tryMoveClipToTrack(event);
+    tryMoveClipToNewTrack(event);
 
     const deltaFrame = xToFrame(event.clientX - drag.pointerX, drag.trackWidth, totalFrames);
     const anchors = getClipEdgeAnchors(useTimelineStore.getState().clips, clip.id);
@@ -101,7 +105,8 @@ export function TimelineClip({ clip }: { clip: TimelineClipType }) {
       durationFrames: clip.durationFrames,
       trackWidth: track.clientWidth || frameToX(totalFrames, 1000, totalFrames),
       trackId: clip.trackId,
-      lastHoverTrackId: null,
+      liftedTrackId: null,
+      lastHoverInsertIndex: null,
     };
     useSelectionStore.getState().selectClip(clip.id);
   };
@@ -146,7 +151,7 @@ export function TimelineClip({ clip }: { clip: TimelineClipType }) {
               event.currentTarget.releasePointerCapture(event.pointerId);
             }
           }}
-          title={`${clip.label} (${clip.startFrame}-${clip.startFrame + clip.durationFrames}) · 上下拖动可换轨`}
+          title={`${clip.label} (${clip.startFrame}-${clip.startFrame + clip.durationFrames}) · 上下拖动可移到新轨`}
         >
           <span
             className="absolute bottom-0 left-0 top-0 w-2 cursor-ew-resize bg-white/10"

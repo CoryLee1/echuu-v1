@@ -30,13 +30,18 @@ export function TimelineTrack({ track, part = 'row', trackIndex = 0 }: TimelineT
   const clips = useTimelineStore((state) => state.clips);
   const [isDragHover, setIsDragHover] = useState(false);
   const [reorderEdge, setReorderEdge] = useState<'top' | 'bottom' | null>(null);
+  const [newTrackEdge, setNewTrackEdge] = useState<'top' | 'bottom' | null>(null);
   const totalFrames = getTimelineDuration(clips, 120);
   const trackClips = clips.filter((clip) => clip.trackId === track.id);
   const heightClass = trackHeights[track.kind] ?? 'h-11';
   const resolvedIndex = trackIndex >= 0 ? trackIndex : tracks.findIndex((entry) => entry.id === track.id);
 
   const handleDrop: React.DragEventHandler<HTMLDivElement> = (event) => {
+    if (isEchuuAssetDrag(event.dataTransfer.types)) {
+      return;
+    }
     setIsDragHover(false);
+    setNewTrackEdge(null);
     const payload = readAssetPayload(event.dataTransfer);
     if (!payload) return;
     event.preventDefault();
@@ -64,9 +69,18 @@ export function TimelineTrack({ track, part = 'row', trackIndex = 0 }: TimelineT
   const handleDragOver: React.DragEventHandler<HTMLDivElement> = (event) => {
     if (!isEchuuAssetDrag(event.dataTransfer.types)) return;
     event.preventDefault();
-    event.stopPropagation();
     event.dataTransfer.dropEffect = 'copy';
-    if (!isDragHover) setIsDragHover(true);
+    const rect = event.currentTarget.getBoundingClientRect();
+    const relative = (event.clientY - rect.top) / Math.max(rect.height, 1);
+    const edge = relative < 0.5 ? 'top' : 'bottom';
+    if (newTrackEdge !== edge) setNewTrackEdge(edge);
+    const mergeHover = event.shiftKey && relative > 0.2 && relative < 0.8;
+    if (isDragHover !== mergeHover) setIsDragHover(mergeHover);
+  };
+
+  const resolveSourceTrackIndex = (sourceId: string) => {
+    const index = tracks.findIndex((entry) => entry.id === sourceId);
+    return index >= 0 ? index : undefined;
   };
 
   const handleRowDragOver: React.DragEventHandler<HTMLDivElement> = (event) => {
@@ -74,9 +88,15 @@ export function TimelineTrack({ track, part = 'row', trackIndex = 0 }: TimelineT
     event.preventDefault();
     event.stopPropagation();
     event.dataTransfer.dropEffect = 'move';
+    const sourceId = event.dataTransfer.getData(TRACK_REORDER_MIME);
     const rect = event.currentTarget.getBoundingClientRect();
-    const insertIndex = resolveInsertIndexFromTrackRow(event.clientY, resolvedIndex, rect);
-    const edge = insertIndex === resolvedIndex ? 'top' : 'bottom';
+    const insertIndex = resolveInsertIndexFromTrackRow(
+      event.clientY,
+      resolvedIndex,
+      rect,
+      sourceId ? resolveSourceTrackIndex(sourceId) : undefined,
+    );
+    const edge = insertIndex <= resolvedIndex ? 'top' : 'bottom';
     if (edge !== reorderEdge) setReorderEdge(edge);
   };
 
@@ -89,7 +109,12 @@ export function TimelineTrack({ track, part = 'row', trackIndex = 0 }: TimelineT
     event.preventDefault();
     event.stopPropagation();
     const rect = event.currentTarget.getBoundingClientRect();
-    const insertIndex = resolveInsertIndexFromTrackRow(event.clientY, resolvedIndex, rect);
+    const insertIndex = resolveInsertIndexFromTrackRow(
+      event.clientY,
+      resolvedIndex,
+      rect,
+      resolveSourceTrackIndex(sourceId),
+    );
     setReorderEdge(null);
     if (sourceId === track.id) return;
     useTimelineStore.getState().reorderTrack(sourceId, insertIndex);
@@ -139,6 +164,7 @@ export function TimelineTrack({ track, part = 'row', trackIndex = 0 }: TimelineT
         onDragLeave={() => {
           setIsDragHover(false);
           setReorderEdge(null);
+          setNewTrackEdge(null);
         }}
         onDrop={(event) => {
           if (event.dataTransfer.types.includes(TRACK_REORDER_MIME)) {
@@ -148,10 +174,17 @@ export function TimelineTrack({ track, part = 'row', trackIndex = 0 }: TimelineT
           handleDrop(event);
         }}
       >
-        {reorderEdge ? (
+        {reorderEdge || newTrackEdge ? (
           <div
             className={`pointer-events-none absolute inset-x-0 z-10 h-0.5 bg-[var(--lab-cyan)] ${
-              reorderEdge === 'top' ? 'top-0' : 'bottom-0'
+              reorderEdge === 'top' || newTrackEdge === 'top' ? 'top-0' : 'bottom-0'
+            }`}
+          />
+        ) : null}
+        {newTrackEdge ? (
+          <div
+            className={`pointer-events-none absolute inset-x-1 z-[9] rounded border border-dashed border-[var(--lab-cyan)] bg-[rgba(56,189,248,0.08)] ${
+              newTrackEdge === 'top' ? 'top-0 h-[32%]' : 'bottom-0 h-[32%]'
             }`}
           />
         ) : null}

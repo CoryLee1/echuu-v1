@@ -27,17 +27,36 @@ export type VrmTimelineClip = {
   volume?: number;
 };
 
-const LAB_TRACK_BY_ROW: Record<string, string> = {
+/** Stable row id for each lab track — prevents multi-track collapse to camera-main. */
+export const LAB_TRACK_ROW_PREFIX = 'lab-track:';
+
+const LEGACY_ROW_BY_LAB_TRACK: Record<string, string> = {
+  'avatar-cory': 'row-avatar',
+  'camera-main': 'row-camera',
+  'audio-main': 'row-audio',
+};
+
+const LEGACY_LAB_TRACK_BY_ROW: Record<string, string> = {
   'row-avatar': 'avatar-cory',
   'row-camera': 'camera-main',
   'row-audio': 'audio-main',
 };
 
-const ROW_BY_LAB_TRACK: Record<string, string> = {
-  'avatar-cory': 'row-avatar',
-  'camera-main': 'row-camera',
-  'audio-main': 'row-audio',
-};
+export function labTrackRowId(trackId: string): string {
+  return `${LAB_TRACK_ROW_PREFIX}${trackId}`;
+}
+
+export function labTrackIdFromRow(trackRowId: string | undefined, tracks: LabTrack[]): string | null {
+  if (!trackRowId) return null;
+  if (trackRowId.startsWith(LAB_TRACK_ROW_PREFIX)) {
+    const trackId = trackRowId.slice(LAB_TRACK_ROW_PREFIX.length);
+    return tracks.some((track) => track.id === trackId) ? trackId : null;
+  }
+  if (LEGACY_LAB_TRACK_BY_ROW[trackRowId]) {
+    return LEGACY_LAB_TRACK_BY_ROW[trackRowId];
+  }
+  return null;
+}
 
 export const DEFAULT_LAB_CLIPS: LabClip[] = [
   {
@@ -71,9 +90,8 @@ export const DEFAULT_LAB_CLIPS: LabClip[] = [
 ];
 
 function trackIdForVrmClip(clip: VrmTimelineClip, tracks: LabTrack[]): string {
-  if (clip.trackRowId && LAB_TRACK_BY_ROW[clip.trackRowId]) {
-    return LAB_TRACK_BY_ROW[clip.trackRowId];
-  }
+  const mapped = labTrackIdFromRow(clip.trackRowId, tracks);
+  if (mapped) return mapped;
   return tracks.find((track) => track.kind === clip.track)?.id ?? `${clip.track}-main`;
 }
 
@@ -108,7 +126,7 @@ export function labClipToVrm(clip: LabClip): VrmTimelineClip {
   return {
     id: clip.id,
     track: clip.trackKind,
-    trackRowId: ROW_BY_LAB_TRACK[clip.trackId] ?? `row-${clip.trackKind}`,
+    trackRowId: LEGACY_ROW_BY_LAB_TRACK[clip.trackId] ?? labTrackRowId(clip.trackId),
     label: clip.label,
     startFrame: clip.startFrame,
     durationFrames: clip.durationFrames,

@@ -216,3 +216,40 @@ export function createTrackAndClipFromPayload(
 
   return null;
 }
+
+/** Move a clip onto a newly inserted track (never merge into an existing row). */
+export function moveClipToNewTrackAtIndex(clipId: string, insertIndex: number): string | null {
+  const store = useTimelineStore.getState();
+  const clip = store.clips.find((entry) => entry.id === clipId);
+  if (!clip) return null;
+
+  if (clip.trackKind === 'avatar') {
+    const sourceTrack = store.tracks.find((entry) => entry.id === clip.trackId);
+    const characterId =
+      sourceTrack?.characterId
+      ?? clip.sourceCharacterId
+      ?? store.tracks.find((track) => track.kind === 'avatar')?.characterId;
+    if (!characterId) return null;
+    const trackId = store.addAvatarTrack({
+      characterId,
+      label: clip.label,
+      insertIndex,
+    });
+    store.updateClip(clipId, { trackId });
+    return trackId;
+  }
+
+  if (clip.trackKind === 'camera') {
+    const trackId = store.addCameraTrack({ label: clip.label, insertIndex });
+    store.updateClip(clipId, { trackId });
+    return trackId;
+  }
+
+  if (clip.trackKind === 'audio') {
+    const trackId = store.addAudioTrack({ label: clip.label, insertIndex });
+    store.updateClip(clipId, { trackId });
+    return trackId;
+  }
+
+  return null;
+}

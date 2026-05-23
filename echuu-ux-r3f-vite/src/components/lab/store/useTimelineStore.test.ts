@@ -10,6 +10,15 @@ describe('useTimelineStore', () => {
     expect(tracks.some((track) => track.kind === 'camera')).toBe(true);
   });
 
+  it('insertTrack inserts at a middle index', () => {
+    const store = useTimelineStore.getState();
+    const before = store.tracks.map((track) => track.id);
+    const id = store.addCameraTrack({ label: 'mid-cam', insertIndex: 1 });
+    const after = useTimelineStore.getState().tracks;
+    expect(after[1].id).toBe(id);
+    expect(after.map((track) => track.id)).toEqual([before[0], id, before[1], before[2]]);
+  });
+
   it('addAvatarTrack creates a track bound to a character', () => {
     const before = useTimelineStore.getState().tracks.length;
     const id = useTimelineStore.getState().addAvatarTrack({ characterId: 'cory', label: 'cory track' });

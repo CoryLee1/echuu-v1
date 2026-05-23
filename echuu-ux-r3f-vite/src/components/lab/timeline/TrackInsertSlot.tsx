@@ -4,6 +4,7 @@ import {
   isEchuuAssetDrag,
   readAssetPayload,
   sniffTrackKind,
+  type DropTrackKind,
 } from './dnd/payloadDrop';
 import { TRACK_REORDER_MIME } from './TrackHeader';
 import { dropEventToFrame } from './dnd/frameMath';
@@ -13,17 +14,24 @@ import { useTimelineStore } from '../store/useTimelineStore';
 type Props = {
   insertIndex: number;
   part?: 'row' | 'label' | 'lane';
+  highlighted?: boolean;
+  highlightKind?: DropTrackKind | 'reorder' | null;
 };
 
-const LABELS = {
+const LABELS: Record<DropTrackKind, string> = {
   avatar: '↓ 新建 Avatar 轨道',
   camera: '↓ 新建 Camera 轨道',
   audio: '↓ 新建 Audio 轨道',
-} as const;
+};
 
-type ActiveMode = { kind: 'avatar' | 'camera' | 'audio' } | { kind: 'reorder' } | null;
+type ActiveMode = { kind: DropTrackKind } | { kind: 'reorder' } | null;
 
-export function TrackInsertSlot({ insertIndex, part = 'row' }: Props) {
+export function TrackInsertSlot({
+  insertIndex,
+  part = 'row',
+  highlighted = false,
+  highlightKind = null,
+}: Props) {
   const [active, setActive] = useState<ActiveMode>(null);
   const clips = useTimelineStore((state) => state.clips);
   const totalFrames = getTimelineDuration(clips, 120);
@@ -72,8 +80,18 @@ export function TrackInsertSlot({ insertIndex, part = 'row' }: Props) {
     createTrackAndClipFromPayload(payload, frame, insertIndex);
   };
 
-  const showBand = active !== null;
-  const label = active?.kind === 'reorder' ? '↓ 移动到此处' : active ? LABELS[active.kind] : '';
+  const showBand = highlighted || active !== null;
+  const mode = highlighted && highlightKind ? highlightKind : active?.kind ?? null;
+  const label =
+    mode === 'reorder'
+      ? '↓ 移动到此处'
+      : mode === 'avatar' || mode === 'camera' || mode === 'audio'
+        ? LABELS[mode]
+        : '';
+
+  const bandClass = showBand
+    ? 'min-h-[28px] h-7 bg-[var(--lab-cyan)]/30 ring-1 ring-inset ring-[var(--lab-cyan)]'
+    : 'min-h-[20px] h-5 hover:bg-[var(--lab-cyan)]/10';
 
   if (part === 'label') {
     return (
@@ -82,7 +100,8 @@ export function TrackInsertSlot({ insertIndex, part = 'row' }: Props) {
         onDragOver={handleDragOver}
         onDragLeave={() => setActive(null)}
         onDrop={handleDrop}
-        className={`shrink-0 transition-all ${showBand ? 'h-6 bg-[var(--lab-cyan)]/25' : 'min-h-[12px] h-3'}`}
+        className={`shrink-0 transition-all ${bandClass}`}
+        title="拖入素材可在此插入新轨道"
         aria-hidden={!showBand}
       />
     );
@@ -95,16 +114,13 @@ export function TrackInsertSlot({ insertIndex, part = 'row' }: Props) {
         onDragOver={handleDragOver}
         onDragLeave={() => setActive(null)}
         onDrop={handleDrop}
-        className={`relative shrink-0 transition-all ${
-          showBand
-            ? 'h-6 bg-[var(--lab-cyan)]/30 ring-1 ring-inset ring-[var(--lab-cyan)]'
-            : 'min-h-[12px] h-3'
-        }`}
+        className={`relative shrink-0 transition-all ${bandClass}`}
+        title="拖入素材可在此插入新轨道"
       >
-        {showBand ? (
-          <div className="px-2 text-[10px] font-medium leading-5 text-white">{label}</div>
+        {showBand && label ? (
+          <div className="px-2 text-[10px] font-medium leading-7 text-white">{label}</div>
         ) : (
-          <div className="pointer-events-none absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-[var(--lab-border)]/30" aria-hidden />
+          <div className="pointer-events-none absolute inset-x-2 top-1/2 h-px -translate-y-1/2 bg-[var(--lab-border)]/50" aria-hidden />
         )}
       </div>
     );
@@ -118,11 +134,11 @@ export function TrackInsertSlot({ insertIndex, part = 'row' }: Props) {
       onDrop={handleDrop}
       className={`relative mx-2 my-0.5 transition-all ${
         showBand
-          ? 'grid h-6 grid-cols-[120px_minmax(0,1fr)] items-center rounded-md bg-[var(--lab-cyan)]/30 ring-1 ring-[var(--lab-cyan)]'
-          : 'min-h-[12px] h-3'
+          ? 'grid h-7 min-h-[28px] grid-cols-[120px_minmax(0,1fr)] items-center rounded-md bg-[var(--lab-cyan)]/30 ring-1 ring-[var(--lab-cyan)]'
+          : 'min-h-[20px] h-5'
       }`}
     >
-      {showBand ? (
+      {showBand && label ? (
         <>
           <div className="pl-2 text-[9px] font-semibold uppercase tracking-wider text-white" aria-hidden>
             ↓

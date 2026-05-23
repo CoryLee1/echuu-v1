@@ -14,10 +14,11 @@ const initialTracks: TimelineTrack[] = [
 ];
 
 function insertTrack(tracks: TimelineTrack[], track: TimelineTrack, insertIndex?: number): TimelineTrack[] {
-  if (insertIndex === undefined || insertIndex < 0 || insertIndex >= tracks.length) {
+  if (insertIndex === undefined || insertIndex < 0) {
     return [...tracks, track];
   }
-  return [...tracks.slice(0, insertIndex), track, ...tracks.slice(insertIndex)];
+  const clamped = Math.min(insertIndex, tracks.length);
+  return [...tracks.slice(0, clamped), track, ...tracks.slice(clamped)];
 }
 
 type TimelineState = {
