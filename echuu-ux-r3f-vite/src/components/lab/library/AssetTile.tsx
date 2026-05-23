@@ -1,0 +1,79 @@
+import { Camera, Film, Image, UserRound, X } from 'lucide-react';
+import type { DragEvent } from 'react';
+import { cn } from '../ui/utils';
+
+export type AssetTileKind = 'character' | 'motion' | 'camera-preset' | 'hdr';
+
+export type AssetTileProps = {
+  id: string;
+  name: string;
+  kind: AssetTileKind;
+  thumbnail?: string;
+  selected?: boolean;
+  draggable?: boolean;
+  onSelect?: () => void;
+  onRemove?: () => void;
+  onDragStart?: (event: DragEvent<HTMLDivElement>) => void;
+  onDragEnd?: (event: DragEvent<HTMLDivElement>) => void;
+};
+
+const iconMap = {
+  character: UserRound,
+  motion: Film,
+  'camera-preset': Camera,
+  hdr: Image,
+};
+
+export function AssetTile({
+  id,
+  name,
+  kind,
+  thumbnail,
+  selected,
+  draggable = true,
+  onSelect,
+  onRemove,
+  onDragStart,
+  onDragEnd,
+}: AssetTileProps) {
+  const Icon = iconMap[kind];
+
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      data-asset-id={id}
+      data-asset-kind={kind}
+      draggable={draggable}
+      onDragStart={onDragStart}
+      onDragEnd={onDragEnd}
+      onClick={onSelect}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' || event.key === ' ') onSelect?.();
+      }}
+      className={cn(
+        'group relative flex cursor-grab flex-col gap-1 rounded-md border border-[var(--lab-border)] bg-[var(--lab-panel-2)] p-2',
+        'transition-colors hover:border-[var(--lab-cyan)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lab-cyan)]',
+        selected && 'border-[var(--lab-cyan)] ring-1 ring-[var(--lab-cyan)]',
+      )}
+    >
+      <div className="flex aspect-square w-full items-center justify-center overflow-hidden rounded-sm bg-[var(--lab-bg)] text-[var(--lab-text-mute)]">
+        {thumbnail ? <img src={thumbnail} alt="" className="h-full w-full object-cover" /> : <Icon aria-hidden size={28} />}
+      </div>
+      <span className="truncate text-xs text-[var(--lab-text)]">{name}</span>
+      {onRemove ? (
+        <button
+          type="button"
+          onClick={(event) => {
+            event.stopPropagation();
+            onRemove();
+          }}
+          className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded bg-[var(--lab-bg)] text-[var(--lab-text-mute)] opacity-0 transition hover:text-[var(--lab-red)] group-hover:opacity-100"
+          aria-label="Remove asset"
+        >
+          <X aria-hidden size={12} />
+        </button>
+      ) : null}
+    </div>
+  );
+}
