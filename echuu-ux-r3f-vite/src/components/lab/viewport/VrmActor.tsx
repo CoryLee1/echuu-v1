@@ -1,13 +1,15 @@
 import { useFrame, useLoader } from '@react-three/fiber';
 import { TransformControls } from '@react-three/drei';
 import { VRMLoaderPlugin, VRMUtils, type VRM } from '@pixiv/three-vrm';
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { publicUrl } from '@/lib/publicUrl';
 import { remapAnimationToVrm } from '@/lib/vrmRetarget';
 import type { AnimationItem, AvatarEffectMode, RenderSettings, RetargetReport, VrmBounds, VrmModelInfo } from '../domain/types';
+import { ensureCanonicalVrmFacing } from './avatarNormalization';
+import { NormalizedAvatarRoot } from './NormalizedAvatarRoot';
 
 export type GizmoMode = 'translate' | 'rotate' | 'scale' | null;
 
@@ -27,7 +29,7 @@ function initVrm(vrm: VRM) {
   if (vrm.scene.userData.__dressingRoomInit) return;
   VRMUtils.removeUnnecessaryVertices(vrm.scene);
   VRMUtils.removeUnnecessaryJoints(vrm.scene);
-  VRMUtils.rotateVRM0(vrm);
+  ensureCanonicalVrmFacing(vrm);
   vrm.scene.traverse((child) => {
     const mesh = child as THREE.Mesh;
     if (mesh.isMesh) mesh.frustumCulled = false;
@@ -139,6 +141,12 @@ export function VrmActor({
   const vrm = (gltf as { userData: { vrm: VRM } }).userData.vrm;
   const mixerRef = useRef<THREE.AnimationMixer | null>(null);
   const actionRef = useRef<THREE.AnimationAction | null>(null);
+  const actorRootRef = useRef<THREE.Group | null>(null);
+  const [actorRoot, setActorRoot] = useState<THREE.Group | null>(null);
+  const attachActorRoot = useCallback((node: THREE.Group | null) => {
+    actorRootRef.current = node;
+    setActorRoot(node);
+  }, []);
 
   useEffect(() => {
     initVrm(vrm);
@@ -147,9 +155,9 @@ export function VrmActor({
     onModelInfo({
       version: readVrmVersion(vrm),
       normalizedFacing: '+Z',
-      position: [vrm.scene.position.x, vrm.scene.position.y, vrm.scene.position.z],
-      rotation: [vrm.scene.rotation.x, vrm.scene.rotation.y, vrm.scene.rotation.z],
-      scale: vrm.scene.scale.x,
+       position: [vrm.scene.position.x, vrm.scene.position.y, vrm.scene.position.z],
+       rotation: [vrm.scene.rotation.x, vrm.scene.rotation.y, vrm.scene.rotation.z],
+       scale: vrm.scene.scale.x,
     });
     return () => {
       onVrmLoaded(null);
@@ -228,10 +236,11 @@ export function VrmActor({
       mixer?.update(safeDelta * timeScale);
     }
     // Don't override transform while the user is dragging the gizmo
-    if (!draggingRef.current) {
-      vrm.scene.position.set(settings.modelX, settings.modelY, settings.modelZ);
-      vrm.scene.rotation.set(settings.modelRotX, settings.modelRotY, settings.modelRotZ);
-      vrm.scene.scale.setScalar(settings.modelScale);
+    const actorRoot = actorRootRef.current;
+    if (!draggingRef.current && actorRoot) {
+      actorRoot.position.set(settings.modelX, settings.modelY, settings.modelZ);
+      actorRoot.rotation.set(settings.modelRotX, settings.modelRotY, settings.modelRotZ);
+      actorRoot.scale.setScalar(settings.modelScale);
     }
     const expressionManager = (vrm as unknown as { expressionManager?: { setValue?: (name: string, value: number) => void; update?: () => void } }).expressionManager;
     if (expressionManager?.setValue) {
@@ -250,16 +259,18 @@ export function VrmActor({
 
   return (
     <>
-      <primitive
-        object={vrm.scene}
+      <group
+        ref={attachActorRoot}
         onPointerDown={(event: { stopPropagation: () => void }) => {
           event.stopPropagation();
           onSelect?.();
         }}
-      />
-      {gizmoMode ? (
+      >
+        <NormalizedAvatarRoot vrm={vrm} />
+      </group>
+      {gizmoMode && actorRoot ? (
         <TransformControls
-          object={vrm.scene}
+          object={actorRoot}
           mode={gizmoMode}
           size={0.8}
           onMouseDown={() => {
@@ -272,13 +283,13 @@ export function VrmActor({
           onObjectChange={() => {
             if (!onTransformChange) return;
             onTransformChange({
-              modelX: vrm.scene.position.x,
-              modelY: vrm.scene.position.y,
-              modelZ: vrm.scene.position.z,
-              modelRotX: vrm.scene.rotation.x,
-              modelRotY: vrm.scene.rotation.y,
-              modelRotZ: vrm.scene.rotation.z,
-              modelScale: vrm.scene.scale.x,
+              modelX: actorRoot.position.x,
+              modelY: actorRoot.position.y,
+              modelZ: actorRoot.position.z,
+              modelRotX: actorRoot.rotation.x,
+              modelRotY: actorRoot.rotation.y,
+              modelRotZ: actorRoot.rotation.z,
+              modelScale: actorRoot.scale.x,
             });
           }}
         />

@@ -60,7 +60,7 @@ describe('avatarNormalization', () => {
 
 - [ ] **Step 2: Run the test and verify RED**
 
-Run: `npx vitest run src/components/lab/viewport/avatarNormalization.test.ts`  
+Run: `npx vitest run src/components/lab/viewport/avatarNormalization.test.ts`
 Expected: FAIL because `avatarNormalization` does not exist.
 
 - [ ] **Step 3: Implement pure helpers**
@@ -88,7 +88,7 @@ export function getDefaultActorPositionX(existingActorCount: number): number {
 
 - [ ] **Step 4: Run the test and verify GREEN**
 
-Run: `npx vitest run src/components/lab/viewport/avatarNormalization.test.ts`  
+Run: `npx vitest run src/components/lab/viewport/avatarNormalization.test.ts`
 Expected: PASS.
 
 ### Task 2: Render Through A Feet-Centered Avatar Root
@@ -111,7 +111,7 @@ it('renders secondary VRM content through NormalizedAvatarRoot', () => {
 
 - [ ] **Step 2: Verify RED**
 
-Run: `npx vitest run src/components/lab/viewport/SceneLayerAvatar.test.tsx`  
+Run: `npx vitest run src/components/lab/viewport/SceneLayerAvatar.test.tsx`
 Expected: FAIL because normalized root is not rendered and internal order is flattened.
 
 - [ ] **Step 3: Implement normalized wrapper and route both actor renderers through it**
@@ -126,8 +126,8 @@ Keep `AnimationMixer` targeting `vrm.scene`, so retargeted track names remain va
 
 - [ ] **Step 4: Verify GREEN and type safety**
 
-Run: `npx vitest run src/components/lab/viewport/avatarNormalization.test.ts src/components/lab/viewport/SceneLayerAvatar.test.tsx`  
-Run: `npx tsc -b --pretty false`  
+Run: `npx vitest run src/components/lab/viewport/avatarNormalization.test.ts src/components/lab/viewport/SceneLayerAvatar.test.tsx`
+Run: `npx tsc -b --pretty false`
 Expected: PASS.
 
 ### Task 3: Place Newly Dropped Actors Apart
@@ -149,7 +149,7 @@ it('spaces additional character layers so they do not start overlapped', () => {
 
 - [ ] **Step 2: Verify RED**
 
-Run: `npx vitest run src/components/lab/timeline/dnd/payloadDrop.test.ts`  
+Run: `npx vitest run src/components/lab/timeline/dnd/payloadDrop.test.ts`
 Expected: FAIL because created scene layers have no initial transform.
 
 - [ ] **Step 3: Apply layout helper only when new character actors are created**
@@ -167,7 +167,7 @@ Do not alter the existing motion-drop path.
 
 - [ ] **Step 4: Verify GREEN**
 
-Run: `npx vitest run src/components/lab/timeline/dnd/payloadDrop.test.ts src/components/lab/store/useSceneLayerStore.test.ts`  
+Run: `npx vitest run src/components/lab/timeline/dnd/payloadDrop.test.ts src/components/lab/store/useSceneLayerStore.test.ts`
 Expected: PASS.
 
 ### Task 4: Thumbnail Data And Cache Foundation
@@ -195,7 +195,7 @@ it('builds versioned preview keys for asset changes', () => {
 
 - [ ] **Step 2: Verify RED**
 
-Run: `npx vitest run src/components/lab/store/useLibraryStore.test.ts src/components/lab/library/AssetThumbnailService.test.ts`  
+Run: `npx vitest run src/components/lab/store/useLibraryStore.test.ts src/components/lab/library/AssetThumbnailService.test.ts`
 Expected: FAIL because thumbnail state/actions/service are absent.
 
 - [ ] **Step 3: Implement metadata and cache request coalescing**
@@ -217,7 +217,7 @@ The service keeps `Map<string, Promise<string | null>>` in-flight requests and c
 
 - [ ] **Step 4: Verify GREEN**
 
-Run: `npx vitest run src/components/lab/store/useLibraryStore.test.ts src/components/lab/library/AssetThumbnailService.test.ts`  
+Run: `npx vitest run src/components/lab/store/useLibraryStore.test.ts src/components/lab/library/AssetThumbnailService.test.ts`
 Expected: PASS.
 
 ### Task 5: Offscreen Portrait And Motion Rendering
@@ -237,7 +237,7 @@ it('picks the candidate with the strongest motion delta', () => {
 
 - [ ] **Step 2: Verify RED**
 
-Run: `npx vitest run src/components/lab/library/motionThumbnailFrame.test.ts`  
+Run: `npx vitest run src/components/lab/library/motionThumbnailFrame.test.ts`
 Expected: FAIL because frame scoring does not exist.
 
 - [ ] **Step 3: Implement deterministic hidden capture renderer**
@@ -253,8 +253,8 @@ Both paths load and normalize the avatar using `avatarNormalization.ts`; motion 
 
 - [ ] **Step 4: Verify helper GREEN and render integration builds**
 
-Run: `npx vitest run src/components/lab/library/motionThumbnailFrame.test.ts`  
-Run: `npx tsc -b --pretty false`  
+Run: `npx vitest run src/components/lab/library/motionThumbnailFrame.test.ts`
+Run: `npx tsc -b --pretty false`
 Expected: PASS.
 
 ### Task 6: Surface Generated Previews In The Library
@@ -277,7 +277,7 @@ Add library tests asserting missing assets request generation once and ready met
 
 - [ ] **Step 2: Verify RED for generation integration**
 
-Run: `npx vitest run src/components/lab/library/AssetTile.test.tsx src/components/lab/library/LabLibrary.test.tsx`  
+Run: `npx vitest run src/components/lab/library/AssetTile.test.tsx src/components/lab/library/LabLibrary.test.tsx`
 Expected: FAIL on missing generation/display wiring.
 
 - [ ] **Step 3: Request thumbnails lazily and display cached URLs**
@@ -292,7 +292,7 @@ Use an effect keyed by missing visible asset IDs to enqueue generation through `
 
 - [ ] **Step 4: Verify GREEN**
 
-Run: `npm run test`  
+Run: `npm run test`
 Expected: all tests pass.
 
 ### Task 7: Rendered QA, Build, And Publication
@@ -302,8 +302,8 @@ Expected: all tests pass.
 
 - [ ] **Step 1: Verify compilation and dressing-room production build**
 
-Run: `npx tsc -b --pretty false`  
-Run: `npm run build:dressing-room`  
+Run: `npx tsc -b --pretty false`
+Run: `npm run build:dressing-room`
 Expected: both complete without errors.
 
 - [ ] **Step 2: Verify stage rendering in Browser**
@@ -335,4 +335,3 @@ git push origin refactor/ui-layout-decompose
 ```
 
 Expected: explicit-scope commit succeeds; unrelated working-tree files stay unstaged.
-

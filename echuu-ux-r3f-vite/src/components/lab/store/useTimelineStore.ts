@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { getTimelineDuration, makeTimelineId, normalizeTimelineClip } from '../domain/timelineUtils';
-import type { TimelineClip, TimelineTrack } from '../domain/types';
+import type { ActorInstance, TimelineClip, TimelineTrack } from '../domain/types';
 import {
   clampTimelineZoom,
   getTimelineContentWidthPx,
@@ -8,9 +8,14 @@ import {
 import { DEFAULT_LAB_CLIPS } from '../timeline/timelineBridgeSync';
 
 const initialTracks: TimelineTrack[] = [
-  { id: 'avatar-cory', kind: 'avatar', label: 'cory', characterId: 'cory' },
+  { id: 'avatar-cory', kind: 'avatar', label: 'Motion', characterId: 'cory', actorId: 'actor-cory', actorRole: 'motion' },
+  { id: 'blend-cory', kind: 'blendshape', label: 'Blendshape', characterId: 'cory', actorId: 'actor-cory', actorRole: 'blendshape' },
   { id: 'camera-main', kind: 'camera', label: 'camera' },
   { id: 'audio-main', kind: 'audio', label: 'audio' },
+];
+
+const initialActors: ActorInstance[] = [
+  { id: 'actor-cory', name: 'cory', modelId: 'cory' },
 ];
 
 function insertTrack(tracks: TimelineTrack[], track: TimelineTrack, insertIndex?: number): TimelineTrack[] {
@@ -22,6 +27,7 @@ function insertTrack(tracks: TimelineTrack[], track: TimelineTrack, insertIndex?
 }
 
 type TimelineState = {
+  actors: ActorInstance[];
   tracks: TimelineTrack[];
   clips: TimelineClip[];
   currentFrame: number;
@@ -34,9 +40,14 @@ type TimelineState = {
 };
 
 type TimelineActions = {
+  addActor: (input: { modelId: string; name?: string; insertIndex?: number }) => { actorId: string; motionTrackId: string; blendshapeTrackId: string };
+  removeActor: (actorId: string) => void;
+  toggleActorCollapsed: (actorId: string) => void;
   addAvatarTrack: (input: { characterId: string; label?: string; insertIndex?: number }) => string;
   addCameraTrack: (input?: { label?: string; insertIndex?: number }) => string;
   addAudioTrack: (input?: { label?: string; insertIndex?: number }) => string;
+  addBlendshapeTrack: (input?: { characterId?: string; label?: string; insertIndex?: number }) => string;
+  addOverlayTrack: (input?: { label?: string; insertIndex?: number }) => string;
   removeTrack: (id: string) => void;
   updateTrack: (id: string, patch: Partial<TimelineTrack>) => void;
   moveTrack: (id: string, direction: 'up' | 'down') => void;
@@ -60,6 +71,7 @@ type TimelineActions = {
 };
 
 export const useTimelineStore = create<TimelineState & TimelineActions>((set, get) => ({
+  actors: initialActors,
   tracks: initialTracks,
   clips: DEFAULT_LAB_CLIPS,
   currentFrame: 1,
@@ -68,6 +80,49 @@ export const useTimelineStore = create<TimelineState & TimelineActions>((set, ge
   timeScale: 1,
   timelineZoom: 1,
   fps: 30,
+
+  addActor: ({ modelId, name, insertIndex }) => {
+    const actorId = makeTimelineId('actor');
+    const motionTrackId = makeTimelineId('avatar');
+    const blendshapeTrackId = makeTimelineId('blendshape');
+    const actorName = name ?? modelId;
+    const motionTrack: TimelineTrack = {
+      id: motionTrackId,
+      kind: 'avatar',
+      label: 'Motion',
+      characterId: modelId,
+      actorId,
+      actorRole: 'motion',
+    };
+    const blendshapeTrack: TimelineTrack = {
+      id: blendshapeTrackId,
+      kind: 'blendshape',
+      label: 'Blendshape',
+      characterId: modelId,
+      actorId,
+      actorRole: 'blendshape',
+    };
+    set((state) => ({
+      actors: [...state.actors, { id: actorId, name: actorName, modelId }],
+      tracks: insertTrack(insertTrack(state.tracks, motionTrack, insertIndex), blendshapeTrack, (insertIndex ?? state.tracks.length) + 1),
+    }));
+    return { actorId, motionTrackId, blendshapeTrackId };
+  },
+  removeActor: (actorId) =>
+    set((state) => {
+      const trackIds = new Set(state.tracks.filter((track) => track.actorId === actorId).map((track) => track.id));
+      return {
+        actors: state.actors.filter((actor) => actor.id !== actorId),
+        tracks: state.tracks.filter((track) => track.actorId !== actorId),
+        clips: state.clips.filter((clip) => !trackIds.has(clip.trackId)),
+      };
+    }),
+  toggleActorCollapsed: (actorId) =>
+    set((state) => ({
+      actors: state.actors.map((actor) => (
+        actor.id === actorId ? { ...actor, collapsed: !actor.collapsed } : actor
+      )),
+    })),
 
   addAvatarTrack: ({ characterId, label, insertIndex }) => {
     const id = makeTimelineId('avatar');
@@ -87,6 +142,24 @@ export const useTimelineStore = create<TimelineState & TimelineActions>((set, ge
     const id = makeTimelineId('audio');
     set((state) => ({
       tracks: insertTrack(state.tracks, { id, kind: 'audio', label: label ?? 'audio' }, insertIndex),
+    }));
+    return id;
+  },
+  addBlendshapeTrack: ({ characterId, label, insertIndex } = {}) => {
+    const id = makeTimelineId('blendshape');
+    set((state) => ({
+      tracks: insertTrack(
+        state.tracks,
+        { id, kind: 'blendshape', label: label ?? 'blendshape', characterId },
+        insertIndex,
+      ),
+    }));
+    return id;
+  },
+  addOverlayTrack: ({ label, insertIndex } = {}) => {
+    const id = makeTimelineId('overlay');
+    set((state) => ({
+      tracks: insertTrack(state.tracks, { id, kind: 'overlay', label: label ?? 'overlay' }, insertIndex),
     }));
     return id;
   },
@@ -203,6 +276,7 @@ export const useTimelineStore = create<TimelineState & TimelineActions>((set, ge
   },
   reset: () =>
     set({
+      actors: initialActors,
       tracks: initialTracks,
       clips: DEFAULT_LAB_CLIPS,
       currentFrame: 1,

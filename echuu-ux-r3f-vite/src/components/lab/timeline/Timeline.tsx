@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useMemo, useRef, useState } from 'react';
+import { ChevronDown, ChevronRight, Trash2, UserRound } from 'lucide-react';
 import { Playhead } from './Playhead';
 import { TimelineRuler } from './TimelineRuler';
 import { TimelineTrack } from './TimelineTrack';
@@ -6,6 +7,7 @@ import { TrackInsertSlot } from './TrackInsertSlot';
 import { TRACK_REORDER_MIME } from './TrackHeader';
 import { useTimelineShortcuts } from './useTimelineShortcuts';
 import { useKeyframePlayback } from './useKeyframePlayback';
+import { useHistoryShortcuts } from '../store/useHistoryStore';
 import { useTimelineScrollSync } from './useTimelineScrollSync';
 import { useTimelineZoomWheel } from './useTimelineZoomWheel';
 import { dropEventToFrame } from './dnd/frameMath';
@@ -25,20 +27,31 @@ import {
 } from './trackReorder';
 import { getTimelineDuration } from '../domain/timelineUtils';
 import { useTimelineStore } from '../store/useTimelineStore';
+import { useSceneLayerStore } from '../store/useSceneLayerStore';
 import { getTimelineContentWidthPx, TIMELINE_TRACK_LABEL_WIDTH } from './timelineLayout';
 import { TIMELINE_RULER_HEIGHT_PX } from './rulerTicks';
+import { useI18n } from '../../../hooks/use-i18n';
 
 const DROP_ZONE_LABELS = {
-  avatar: '松开新建 Avatar 轨道',
-  camera: '松开新建 Camera 轨道',
-  audio: '松开新建 Audio 轨道',
+  avatar: 'timeline_new_avatar_track',
+  camera: 'timeline_new_camera_track',
+  audio: 'timeline_new_audio_track',
+  blendshape: 'timeline_new_blendshape_track',
+  overlay: 'timeline_new_overlay_track',
 } as const;
 
-export function Timeline() {
+type TimelineProps = {
+  splitToolActive?: boolean;
+  onSplitApplied?: () => void;
+};
+
+export function Timeline({ splitToolActive = false, onSplitApplied }: TimelineProps = {}) {
+  const { t } = useI18n();
+  const actors = useTimelineStore((state) => state.actors);
   const tracks = useTimelineStore((state) => state.tracks);
   const clips = useTimelineStore((state) => state.clips);
   const zoom = useTimelineStore((state) => state.timelineZoom);
-  const [pendingKind, setPendingKind] = useState<'avatar' | 'camera' | 'audio' | null>(null);
+  const [pendingKind, setPendingKind] = useState<'avatar' | 'camera' | 'audio' | 'blendshape' | 'overlay' | null>(null);
   const [reorderInsertIndex, setReorderInsertIndex] = useState<number | null>(null);
   const [assetInsertIndex, setAssetInsertIndex] = useState<number | null>(null);
   const labelsRef = useRef<HTMLDivElement>(null);
@@ -48,6 +61,7 @@ export function Timeline() {
   const handleZoomWheel = useTimelineZoomWheel(lanesRef);
   useTimelineShortcuts();
   useKeyframePlayback();
+  useHistoryShortcuts();
 
   const totalFrames = getTimelineDuration(clips, 120);
   const contentWidthPx = useMemo(
@@ -137,6 +151,12 @@ export function Timeline() {
   }, [handleAssetDragOver, resolveTimelineScope]);
 
   const handleTimelineDrop = useCallback((event: React.DragEvent<HTMLDivElement>) => {
+    if (
+      event.currentTarget.hasAttribute('data-timeline-tracks-body') &&
+      (event.target as HTMLElement | null)?.closest('[data-timeline-track-body="true"]')
+    ) {
+      return;
+    }
     if (event.dataTransfer.types.includes(TRACK_REORDER_MIME)) {
       const sourceId = event.dataTransfer.getData(TRACK_REORDER_MIME);
       event.preventDefault();
@@ -166,6 +186,92 @@ export function Timeline() {
       ? getInsertMarkerOffsetTop(activeInsertIndex, labelsContentRef.current, labelsRef.current)
       : null;
   const highlightKind = reorderInsertIndex !== null ? 'reorder' as const : pendingKind;
+  const actorsById = useMemo(() => new Map(actors.map((actor) => [actor.id, actor])), [actors]);
+
+  const renderActorHeader = (actorId: string, part: 'label' | 'lane') => {
+    const actor = actorsById.get(actorId);
+    if (!actor) return null;
+    if (part === 'lane') {
+      return (
+        <div
+          key={`actor-lane-${actorId}`}
+          className="h-7 shrink-0 border-b border-[var(--lab-border)] bg-[rgba(255,255,255,0.035)]"
+          data-timeline-actor-lane="true"
+          data-timeline-actor-id={actorId}
+        />
+      );
+    }
+    return (
+      <div
+        key={`actor-label-${actorId}`}
+        className="group flex h-7 shrink-0 items-center gap-1 border-b border-[var(--lab-border)] bg-[rgba(255,255,255,0.06)] px-2 font-futura text-[10px] font-bold text-[var(--lab-text)]"
+        data-timeline-actor-header="true"
+        data-timeline-actor-id={actorId}
+        title={`Actor · ${actor.name}`}
+      >
+        <button
+          type="button"
+          className="lab-timeline-icon-button flex h-5 w-5 shrink-0 items-center justify-center rounded text-[var(--lab-text-mute)] hover:text-[var(--lab-cyan)]"
+          title={actor.collapsed ? 'Expand actor' : 'Collapse actor'}
+          onClick={() => useTimelineStore.getState().toggleActorCollapsed(actorId)}
+        >
+          {actor.collapsed ? <ChevronRight size={13} /> : <ChevronDown size={13} />}
+        </button>
+        <UserRound size={12} className="shrink-0 text-[var(--lab-cyan)]" />
+        <span className="min-w-0 flex-1 truncate">{actor.name}</span>
+        <button
+          type="button"
+          className="lab-timeline-icon-button flex h-5 w-5 shrink-0 items-center justify-center rounded text-[var(--lab-text-mute)] opacity-0 hover:text-[var(--lab-red)] group-hover:opacity-100"
+          title="Delete actor"
+          aria-label={`Delete ${actor.name} actor`}
+          onClick={() => {
+            const trackIds = new Set(useTimelineStore.getState().tracks
+              .filter((track) => track.actorId === actorId)
+              .map((track) => track.id));
+            for (const layer of useSceneLayerStore.getState().layers) {
+              if (layer.trackId && trackIds.has(layer.trackId)) {
+                useSceneLayerStore.getState().removeLayer(layer.id);
+              }
+            }
+            useTimelineStore.getState().removeActor(actorId);
+          }}
+        >
+          <Trash2 size={13} />
+        </button>
+      </div>
+    );
+  };
+
+  const renderTrackRows = (part: 'label' | 'lane') => {
+    const seenActors = new Set<string>();
+    return tracks.flatMap((track, index) => {
+      const actor = track.actorId ? actorsById.get(track.actorId) : null;
+      const rows = [];
+      if (track.actorId && actor && !seenActors.has(track.actorId)) {
+        seenActors.add(track.actorId);
+        rows.push(renderActorHeader(track.actorId, part));
+      }
+      if (actor?.collapsed) return rows;
+      rows.push(
+        <Fragment key={`${part}-track-${track.id}`}>
+          <TimelineTrack
+            track={track}
+            part={part === 'label' ? 'header' : 'body'}
+            trackIndex={index}
+            splitToolActive={splitToolActive}
+            onSplitApplied={onSplitApplied}
+          />
+          <TrackInsertSlot
+            insertIndex={index + 1}
+            part={part}
+            highlighted={activeInsertIndex === index + 1}
+            highlightKind={highlightKind}
+          />
+        </Fragment>,
+      );
+      return rows;
+    });
+  };
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-[var(--lab-panel-2)]">
@@ -200,17 +306,7 @@ export function Timeline() {
             highlighted={activeInsertIndex === 0}
             highlightKind={highlightKind}
           />
-          {tracks.map((track, index) => (
-            <Fragment key={track.id}>
-              <TimelineTrack track={track} part="header" trackIndex={index} />
-              <TrackInsertSlot
-                insertIndex={index + 1}
-                part="label"
-                highlighted={activeInsertIndex === index + 1}
-                highlightKind={highlightKind}
-              />
-            </Fragment>
-          ))}
+          {renderTrackRows('label')}
           <div className="h-2 shrink-0" aria-hidden />
           </div>
         </div>
@@ -225,7 +321,7 @@ export function Timeline() {
           onDragLeave={handleTimelineDragLeave}
           onDrop={handleTimelineDrop}
           className="relative min-h-0 overflow-auto"
-          title="拖素材默认插入新轨 · 按住 Shift 落到轨道中间可加到同轨 · 拖轨名调层级"
+          title={t('timeline_drag_title')}
         >
           <div
             data-timeline-lane-content
@@ -245,17 +341,7 @@ export function Timeline() {
                 highlighted={activeInsertIndex === 0}
                 highlightKind={highlightKind}
               />
-              {tracks.map((track, index) => (
-                <Fragment key={track.id}>
-                  <TimelineTrack track={track} part="body" trackIndex={index} />
-                  <TrackInsertSlot
-                    insertIndex={index + 1}
-                    part="lane"
-                    highlighted={activeInsertIndex === index + 1}
-                    highlightKind={highlightKind}
-                  />
-                </Fragment>
-              ))}
+              {renderTrackRows('lane')}
             </div>
             <div
               data-timeline-empty-drop="true"
@@ -270,7 +356,7 @@ export function Timeline() {
               }`}
             >
               <span className="text-[10px]">
-                {pendingKind ? DROP_ZONE_LABELS[pendingKind] : '拖入素材默认新建轨道 · Shift+拖入同轨'}
+                {pendingKind ? t(DROP_ZONE_LABELS[pendingKind]) : t('timeline_drop_default')}
               </span>
             </div>
           </div>

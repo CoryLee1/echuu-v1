@@ -1,10 +1,12 @@
 import { useRenderStore } from '../store/useRenderStore';
 import { useSelectionStore } from '../store/useSelectionStore';
 import { KeyframedSlider } from './shared/KeyframedSlider';
+import { useI18n } from '../../../hooks/use-i18n';
 
 const SECTION_TITLE = 'mb-2 text-[10px] font-semibold uppercase tracking-wider text-[var(--lab-text-mute)]';
 
 export function ActorPanel() {
+  const { t } = useI18n();
   const selection = useSelectionStore((state) => state.selection);
   const settings = useRenderStore((state) => state.settings);
   const update = useRenderStore((state) => state.updateSetting);
@@ -20,7 +22,7 @@ export function ActorPanel() {
       </header>
 
       <section>
-        <h3 className={SECTION_TITLE}>位移</h3>
+        <h3 className={SECTION_TITLE}>{t('transform_position')}</h3>
         <KeyframedSlider
           id={`actor.${trackId}.modelX`}
           label="X"
@@ -51,7 +53,7 @@ export function ActorPanel() {
       </section>
 
       <section>
-        <h3 className={SECTION_TITLE}>旋转</h3>
+        <h3 className={SECTION_TITLE}>{t('transform_rotation')}</h3>
         <KeyframedSlider
           id={`actor.${trackId}.modelRotX`}
           label="Pitch"
@@ -82,7 +84,7 @@ export function ActorPanel() {
       </section>
 
       <section>
-        <h3 className={SECTION_TITLE}>缩放</h3>
+        <h3 className={SECTION_TITLE}>{t('transform_scale')}</h3>
         <KeyframedSlider
           id={`actor.${trackId}.modelScale`}
           label="Scale"

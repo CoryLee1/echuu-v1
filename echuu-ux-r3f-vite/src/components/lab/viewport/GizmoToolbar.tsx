@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Move3d, Rotate3d, Scale3d, X } from 'lucide-react';
 import { cn } from '../ui/utils';
+import { useI18n } from '../../../hooks/use-i18n';
 
 type Mode = 'translate' | 'rotate' | 'scale' | null;
 
@@ -10,6 +11,8 @@ type Props = {
 };
 
 export function GizmoToolbar({ mode, onChange }: Props) {
+  const { t } = useI18n();
+
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
@@ -45,9 +48,9 @@ export function GizmoToolbar({ mode, onChange }: Props) {
 
   return (
     <div className="pointer-events-auto absolute right-3 top-3 z-10 flex items-center gap-1 rounded-md border border-[var(--lab-border)] bg-[rgba(255,255,255,0.55)] p-1 backdrop-blur-md shadow-sm">
-      {button('translate', <Move3d size={14} />, '移动 (W)', 'W')}
-      {button('rotate', <Rotate3d size={14} />, '旋转 (E)', 'E')}
-      {button('scale', <Scale3d size={14} />, '缩放 (R)', 'R')}
+      {button('translate', <Move3d size={14} />, t('gizmo_move'), 'W')}
+      {button('rotate', <Rotate3d size={14} />, t('gizmo_rotate'), 'E')}
+      {button('scale', <Scale3d size={14} />, t('gizmo_scale'), 'R')}
       {mode ? (
         <>
           <span className="mx-0.5 h-4 w-px bg-[var(--lab-border)]" aria-hidden />
@@ -55,7 +58,7 @@ export function GizmoToolbar({ mode, onChange }: Props) {
             type="button"
             onClick={() => onChange(null)}
             className="flex h-7 w-7 items-center justify-center rounded-md text-[var(--lab-text-mute)] transition hover:bg-[var(--lab-panel-2)] hover:text-[var(--lab-red)]"
-            title="退出 gizmo (Esc / Q)"
+            title={t('gizmo_exit')}
             aria-label="Close gizmo"
           >
             <X size={14} />

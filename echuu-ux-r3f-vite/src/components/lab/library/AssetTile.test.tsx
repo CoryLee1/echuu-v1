@@ -14,4 +14,9 @@ describe('AssetTile', () => {
     fireEvent.click(screen.getByRole('button'));
     expect(onSelect).toHaveBeenCalled();
   });
+
+  it('shows a generated preview image when a thumbnail is available', () => {
+    render(<AssetTile id="x" name="cory.vrm" kind="character" thumbnail="blob:cory" />);
+    expect(screen.getByRole('img', { name: 'cory.vrm preview' })).toHaveAttribute('src', 'blob:cory');
+  });
 });

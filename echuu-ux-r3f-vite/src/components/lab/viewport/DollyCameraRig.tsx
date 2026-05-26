@@ -3,6 +3,7 @@ import { CameraTrackBinding, type CameraAction } from 'dollycurve';
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import type { CameraPreset, DrivenCameraPreset, RenderSettings, VrmBounds } from '../domain/types';
+import { lensFromFov, type CameraKeySnapshot } from './cameraKeyframes';
 
 export function getTransformedModelCenter(bounds: VrmBounds | null, settings: RenderSettings): [number, number, number] {
   if (!bounds) return [settings.modelX, settings.modelY + 1.25, settings.modelZ];
@@ -69,6 +70,7 @@ export function DollyCameraRig({
   preset,
   bounds,
   settings,
+  onCameraSnapshot,
 }: {
   action: CameraAction;
   enabled: boolean;
@@ -76,6 +78,7 @@ export function DollyCameraRig({
   preset: CameraPreset;
   bounds: VrmBounds | null;
   settings: RenderSettings;
+  onCameraSnapshot?: (snapshot: CameraKeySnapshot) => void;
 }) {
   const { camera } = useThree();
   const bindingRef = useRef<CameraTrackBinding | null>(null);
@@ -84,6 +87,11 @@ export function DollyCameraRig({
   const lookTargetRef = useRef(new THREE.Vector3());
   const offsetRef = useRef(new THREE.Vector3());
   const worldUpRef = useRef(new THREE.Vector3(0, 1, 0));
+  const snapshotRef = useRef<CameraKeySnapshot>({
+    location: [0, 0, 0],
+    rotationEuler: [0, 0, 0],
+    lens: 35,
+  });
 
   const orbitTargets = useMemo(
     () => buildOrbitTargets(bounds, settings),
@@ -120,10 +128,28 @@ export function DollyCameraRig({
       }
       perspective.lookAt(lookTarget);
       perspective.updateProjectionMatrix();
+      const snapshot = snapshotRef.current;
+      snapshot.location[0] = perspective.position.x;
+      snapshot.location[1] = perspective.position.y;
+      snapshot.location[2] = perspective.position.z;
+      snapshot.rotationEuler[0] = perspective.rotation.x;
+      snapshot.rotationEuler[1] = perspective.rotation.y;
+      snapshot.rotationEuler[2] = perspective.rotation.z;
+      snapshot.lens = lensFromFov(perspective.fov);
+      onCameraSnapshot?.(snapshot);
       return;
     }
     if (preset === 'dollycurve' || preset === 'free') {
       perspective.up.lerp(worldUpRef.current, 0.16).normalize();
+      const snapshot = snapshotRef.current;
+      snapshot.location[0] = perspective.position.x;
+      snapshot.location[1] = perspective.position.y;
+      snapshot.location[2] = perspective.position.z;
+      snapshot.rotationEuler[0] = perspective.rotation.x;
+      snapshot.rotationEuler[1] = perspective.rotation.y;
+      snapshot.rotationEuler[2] = perspective.rotation.z;
+      snapshot.lens = lensFromFov(perspective.fov);
+      onCameraSnapshot?.(snapshot);
       return;
     }
     const next = orbitTargets[preset];
@@ -134,6 +160,15 @@ export function DollyCameraRig({
     perspective.fov = THREE.MathUtils.lerp(perspective.fov, next.fov, 0.08);
     perspective.lookAt(...next.target);
     perspective.updateProjectionMatrix();
+    const snapshot = snapshotRef.current;
+    snapshot.location[0] = perspective.position.x;
+    snapshot.location[1] = perspective.position.y;
+    snapshot.location[2] = perspective.position.z;
+    snapshot.rotationEuler[0] = perspective.rotation.x;
+    snapshot.rotationEuler[1] = perspective.rotation.y;
+    snapshot.rotationEuler[2] = perspective.rotation.z;
+    snapshot.lens = lensFromFov(perspective.fov);
+    onCameraSnapshot?.(snapshot);
   });
 
   return null;

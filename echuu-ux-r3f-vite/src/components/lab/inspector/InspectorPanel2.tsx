@@ -1,28 +1,32 @@
 import { type ReactNode } from 'react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/tabs';
 import { cn } from '../ui/utils';
+import { useI18n } from '../../../hooks/use-i18n';
 
 export type InspectorTabId =
   | 'camera'
+  | 'layers'
   | 'model'
   | 'render'
   | 'fx'
   | 'export'
   | 'retarget';
 
-const tabs: { id: InspectorTabId; label: string }[] = [
-  { id: 'camera', label: '画面' },
-  { id: 'model', label: '模型' },
-  { id: 'render', label: '调色' },
-  { id: 'fx', label: '特效' },
-  { id: 'export', label: '导出' },
-  { id: 'retarget', label: '诊断' },
+const tabs: { id: InspectorTabId; labelKey: string }[] = [
+  { id: 'camera', labelKey: 'inspector_picture' },
+  { id: 'layers', labelKey: 'layers' },
+  { id: 'model', labelKey: 'inspector_model' },
+  { id: 'render', labelKey: 'inspector_color' },
+  { id: 'fx', labelKey: 'inspector_fx' },
+  { id: 'export', labelKey: 'inspector_export' },
+  { id: 'retarget', labelKey: 'inspector_diagnostics' },
 ];
 
 type Props = {
   active: InspectorTabId;
   onChange: (next: InspectorTabId) => void;
   camera: ReactNode;
+  layers: ReactNode;
   model: ReactNode;
   render: ReactNode;
   fx: ReactNode;
@@ -35,6 +39,7 @@ export function InspectorPanel2({
   active,
   onChange,
   camera,
+  layers,
   model,
   render,
   fx,
@@ -42,6 +47,8 @@ export function InspectorPanel2({
   retarget,
   className,
 }: Props) {
+  const { t } = useI18n();
+
   return (
     <Tabs
       value={active}
@@ -55,12 +62,13 @@ export function InspectorPanel2({
             value={tab.id}
             className="rounded-md px-3 py-1 text-xs data-[state=active]:bg-transparent data-[state=active]:text-[var(--lab-cyan)] data-[state=active]:shadow-[inset_0_-2px_0_var(--lab-cyan)]"
           >
-            {tab.label}
+            {t(tab.labelKey)}
           </TabsTrigger>
         ))}
       </TabsList>
       <div className="flex-1 overflow-y-auto bg-[var(--lab-panel)]">
         <TabsContent value="camera" className="mt-0 p-3">{camera}</TabsContent>
+        <TabsContent value="layers" className="mt-0 h-full p-0">{layers}</TabsContent>
         <TabsContent value="model" className="mt-0 p-3">{model}</TabsContent>
         <TabsContent value="render" className="mt-0 p-3">{render}</TabsContent>
         <TabsContent value="fx" className="mt-0 p-3">{fx}</TabsContent>

@@ -1,0 +1,55 @@
+{
+  "generatedAt": 1779611783936,
+  "builtIn": [
+    {
+      "id": "inter",
+      "family": "Inter",
+      "displayName": "Inter",
+      "file": "/fonts/built-in/Inter-Regular.ttf",
+      "category": "sans",
+      "languages": [
+        "en"
+      ],
+      "license": "OFL",
+      "source": "builtin"
+    },
+    {
+      "id": "inter-bold",
+      "family": "Inter",
+      "displayName": "Inter Bold",
+      "file": "/fonts/built-in/Inter-Bold.ttf",
+      "category": "sans",
+      "languages": [
+        "en"
+      ],
+      "license": "OFL",
+      "source": "builtin"
+    },
+    {
+      "id": "noto-sans-jp",
+      "family": "Noto Sans JP",
+      "displayName": "Noto Sans 日本語",
+      "file": "/fonts/built-in/NotoSansJP-Regular.otf",
+      "category": "sans",
+      "languages": [
+        "ja",
+        "en"
+      ],
+      "license": "OFL",
+      "source": "builtin"
+    },
+    {
+      "id": "orbitron",
+      "family": "Orbitron",
+      "displayName": "Orbitron",
+      "file": "/fonts/built-in/Orbitron-Regular.ttf",
+      "category": "display",
+      "languages": [
+        "en"
+      ],
+      "license": "OFL",
+      "source": "builtin"
+    }
+  ],
+  "premium": []
+}

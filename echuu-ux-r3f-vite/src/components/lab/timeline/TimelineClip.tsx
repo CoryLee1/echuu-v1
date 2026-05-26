@@ -10,19 +10,29 @@ import { frameToX, xToFrame } from '../domain/frame';
 import { getClipEdgeAnchors, snapFrame } from '../domain/snap';
 import { getTimelineDuration } from '../domain/timelineUtils';
 import type { TimelineClip as TimelineClipType } from '../domain/types';
+import { useOverlayStore } from '../store/useOverlayStore';
 import { useSelectionStore } from '../store/useSelectionStore';
 import { useTimelineStore } from '../store/useTimelineStore';
 import { moveClipToNewTrackAtIndex } from './dnd/payloadDrop';
 import { resolveNewTrackInsertIndex } from './trackReorder';
 import { cn } from '../ui/utils';
+import { useI18n } from '../../../hooks/use-i18n';
 
 const CLIP_TRACK_CHANGE_THRESHOLD_PX = 18;
 
-export function TimelineClip({ clip }: { clip: TimelineClipType }) {
+type TimelineClipProps = {
+  clip: TimelineClipType;
+  splitToolActive?: boolean;
+  onSplitApplied?: () => void;
+};
+
+export function TimelineClip({ clip, splitToolActive = false, onSplitApplied }: TimelineClipProps) {
+  const { t } = useI18n();
   const clips = useTimelineStore((state) => state.clips);
   const selection = useSelectionStore((state) => state.selection);
   const totalFrames = getTimelineDuration(clips, 120);
-  const selected = selection.kind === 'clip' && selection.clipId === clip.id;
+  const selected = selection.kind === 'clip' && selection.clipId === clip.id
+    || selection.kind === 'overlay' && selection.overlayId === clip.sourceOverlayId;
   const left = `${(clip.startFrame / totalFrames) * 100}%`;
   const width = `${(clip.durationFrames / totalFrames) * 100}%`;
   const dragRef = useRef<{
@@ -57,6 +67,32 @@ export function TimelineClip({ clip }: { clip: TimelineClipType }) {
     if (trackId) drag.liftedTrackId = trackId;
   };
 
+  const selectClipOrOverlay = (target: TimelineClipType) => {
+    if (target.trackKind === 'overlay' && target.sourceOverlayId) {
+      useSelectionStore.getState().selectOverlay(target.sourceOverlayId);
+      return;
+    }
+    useSelectionStore.getState().selectClip(target.id);
+  };
+
+  const updateOverlayFromClipPatch = (target: TimelineClipType, patch: Partial<TimelineClipType>) => {
+    if (!target.sourceOverlayId) return;
+    const overlayPatch = {
+      ...(patch.trackId ? { trackId: patch.trackId } : {}),
+      ...(patch.startFrame !== undefined ? { startFrame: patch.startFrame } : {}),
+      ...(patch.durationFrames !== undefined ? { durationFrames: patch.durationFrames } : {}),
+      ...(patch.enabled !== undefined ? { enabled: patch.enabled } : {}),
+    };
+    if (Object.keys(overlayPatch).length > 0) {
+      useOverlayStore.getState().updateOverlay(target.sourceOverlayId, overlayPatch);
+    }
+  };
+
+  const updateClipWithOverlay = (id: string, patch: Partial<TimelineClipType>) => {
+    useTimelineStore.getState().updateClip(id, patch);
+    if (clip.trackKind === 'overlay') updateOverlayFromClipPatch(clip, patch);
+  };
+
   const updateFromPointer = (event: ReactPointerEvent<HTMLElement>) => {
     const drag = dragRef.current;
     if (!drag) return;
@@ -70,7 +106,7 @@ export function TimelineClip({ clip }: { clip: TimelineClipType }) {
     if (drag.mode === 'move') {
       const rawStart = Math.max(1, drag.startFrame + deltaFrame);
       const snapped = disableSnap ? rawStart : snapFrame(rawStart, anchors, 3).frame;
-      useTimelineStore.getState().updateClip(clip.id, { startFrame: snapped });
+      updateClipWithOverlay(clip.id, { startFrame: snapped });
       return;
     }
 
@@ -79,7 +115,7 @@ export function TimelineClip({ clip }: { clip: TimelineClipType }) {
       const rawStart = Math.max(1, Math.min(maxStart, drag.startFrame + deltaFrame));
       const snapped = disableSnap ? rawStart : Math.min(maxStart, snapFrame(rawStart, anchors, 3).frame);
       const endFrame = drag.startFrame + drag.durationFrames;
-      useTimelineStore.getState().updateClip(clip.id, {
+      updateClipWithOverlay(clip.id, {
         startFrame: snapped,
         durationFrames: Math.max(1, endFrame - snapped),
         offsetFrame: (clip.offsetFrame ?? 0) + Math.max(0, snapped - drag.startFrame),
@@ -90,7 +126,7 @@ export function TimelineClip({ clip }: { clip: TimelineClipType }) {
     const minEnd = drag.startFrame + 1;
     const rawEnd = Math.max(minEnd, drag.startFrame + drag.durationFrames + deltaFrame);
     const snapped = disableSnap ? rawEnd : Math.max(minEnd, snapFrame(rawEnd, anchors, 3).frame);
-    useTimelineStore.getState().updateClip(clip.id, { durationFrames: Math.max(1, snapped - drag.startFrame) });
+    updateClipWithOverlay(clip.id, { durationFrames: Math.max(1, snapped - drag.startFrame) });
   };
 
   const startDrag = (event: ReactPointerEvent<HTMLElement>, mode: 'move' | 'trim-start' | 'trim-end') => {
@@ -108,18 +144,44 @@ export function TimelineClip({ clip }: { clip: TimelineClipType }) {
       liftedTrackId: null,
       lastHoverInsertIndex: null,
     };
-    useSelectionStore.getState().selectClip(clip.id);
+    selectClipOrOverlay(clip);
   };
 
   const duplicateClip = () => {
     const nextId = useTimelineStore.getState().duplicateClip(clip.id);
-    if (nextId) useSelectionStore.getState().selectClip(nextId);
+    if (!nextId) return;
+    if (clip.trackKind === 'overlay' && clip.sourceOverlayId) {
+      const nextOverlayId = useOverlayStore.getState().duplicateOverlay(clip.sourceOverlayId);
+      if (nextOverlayId) {
+        const nextClip = useTimelineStore.getState().clips.find((entry) => entry.id === nextId);
+        useTimelineStore.getState().updateClip(nextId, { sourceOverlayId: nextOverlayId });
+        useOverlayStore.getState().updateOverlay(nextOverlayId, {
+          trackId: nextClip?.trackId ?? clip.trackId,
+          startFrame: nextClip?.startFrame ?? clip.startFrame + clip.durationFrames,
+          durationFrames: nextClip?.durationFrames ?? clip.durationFrames,
+        });
+        useSelectionStore.getState().selectOverlay(nextOverlayId);
+        return;
+      }
+    }
+    useSelectionStore.getState().selectClip(nextId);
   };
 
   const splitClip = () => {
     const frame = useTimelineStore.getState().currentFrame;
     const nextId = useTimelineStore.getState().splitClip(clip.id, frame);
     if (nextId) useSelectionStore.getState().selectClip(nextId);
+  };
+
+  const splitClipAtPointer = (event: React.MouseEvent<HTMLDivElement>) => {
+    const track = event.currentTarget.closest('[data-timeline-track-body="true"]') as HTMLElement | null;
+    if (!track) return;
+    const rect = track.getBoundingClientRect();
+    const frame = Math.max(1, xToFrame(event.clientX - rect.left, rect.width, totalFrames));
+    const nextId = useTimelineStore.getState().splitClip(clip.id, frame);
+    if (!nextId) return;
+    useSelectionStore.getState().selectClip(nextId);
+    onSplitApplied?.();
   };
 
   return (
@@ -134,16 +196,33 @@ export function TimelineClip({ clip }: { clip: TimelineClipType }) {
               ? 'border-[rgba(180,142,173,0.55)] bg-[rgba(180,142,173,0.28)] text-[var(--lab-text)]'
               : clip.trackKind === 'audio'
                 ? 'border-[rgba(246,193,119,0.55)] bg-[rgba(246,193,119,0.22)] text-[var(--lab-text)]'
-                : 'border-[rgba(139,255,234,0.55)] bg-[rgba(139,255,234,0.18)] text-[var(--lab-text)]',
+                : clip.trackKind === 'blendshape'
+                  ? 'border-[rgba(255,180,210,0.55)] bg-[rgba(255,180,210,0.22)] text-[var(--lab-text)]'
+                  : clip.trackKind === 'overlay'
+                    ? 'border-[rgba(255,255,255,0.45)] bg-[rgba(255,255,255,0.18)] text-[var(--lab-text)]'
+                    : 'border-[rgba(139,255,234,0.55)] bg-[rgba(139,255,234,0.18)] text-[var(--lab-text)]',
             !clip.enabled && 'opacity-45',
             selected && 'ring-2 ring-[var(--lab-cyan)]',
+            splitToolActive && 'cursor-crosshair',
           )}
           style={{ left, width }}
-          onClick={() => useSelectionStore.getState().selectClip(clip.id)}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter' || event.key === ' ') useSelectionStore.getState().selectClip(clip.id);
+          onClick={(event) => {
+            if (splitToolActive) {
+              splitClipAtPointer(event);
+              return;
+            }
+            selectClipOrOverlay(clip);
           }}
-          onPointerDown={(event) => startDrag(event, 'move')}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' || event.key === ' ') selectClipOrOverlay(clip);
+          }}
+          onPointerDown={(event) => {
+            if (splitToolActive) {
+              selectClipOrOverlay(clip);
+              return;
+            }
+            startDrag(event, 'move');
+          }}
           onPointerMove={updateFromPointer}
           onPointerUp={(event) => {
             dragRef.current = null;
@@ -151,7 +230,7 @@ export function TimelineClip({ clip }: { clip: TimelineClipType }) {
               event.currentTarget.releasePointerCapture(event.pointerId);
             }
           }}
-          title={`${clip.label} (${clip.startFrame}-${clip.startFrame + clip.durationFrames}) · 上下拖动可移到新轨`}
+          title={`${clip.label} (${clip.startFrame}-${clip.startFrame + clip.durationFrames}) · ${t('drag_clip_to_new_track')}`}
         >
           <span
             className="absolute bottom-0 left-0 top-0 w-2 cursor-ew-resize bg-white/10"
@@ -174,19 +253,22 @@ export function TimelineClip({ clip }: { clip: TimelineClipType }) {
         </div>
       </ContextMenuTrigger>
       <ContextMenuContent>
-        <ContextMenuItem onClick={duplicateClip}>Duplicate</ContextMenuItem>
-        <ContextMenuItem onClick={splitClip}>Split at playhead</ContextMenuItem>
-        <ContextMenuItem onClick={() => useTimelineStore.getState().updateClip(clip.id, { enabled: !clip.enabled })}>
-          {clip.enabled ? 'Mute' : 'Unmute'}
+        <ContextMenuItem onClick={duplicateClip}>{t('duplicate')}</ContextMenuItem>
+        <ContextMenuItem onClick={splitClip}>{t('scissor_tool')}</ContextMenuItem>
+        <ContextMenuItem onClick={() => updateClipWithOverlay(clip.id, { enabled: !clip.enabled })}>
+          {clip.enabled ? t('mute') : t('unmute')}
         </ContextMenuItem>
         <ContextMenuSeparator />
         <ContextMenuItem
           onClick={() => {
             useTimelineStore.getState().removeClip(clip.id);
+            if (clip.trackKind === 'overlay' && clip.sourceOverlayId) {
+              useOverlayStore.getState().removeOverlay(clip.sourceOverlayId);
+            }
             useSelectionStore.getState().clear();
           }}
         >
-          Delete
+          {t('delete')}
         </ContextMenuItem>
       </ContextMenuContent>
     </ContextMenu>

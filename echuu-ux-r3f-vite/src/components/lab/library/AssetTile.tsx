@@ -2,6 +2,7 @@ import { Camera, Film, Image, Music, UserRound, X } from 'lucide-react';
 import type { DragEvent } from 'react';
 import { writeAssetPayload, type AssetPayload } from '../timeline/dnd/payloadDrop';
 import { cn } from '../ui/utils';
+import { useI18n } from '../../../hooks/use-i18n';
 
 export type AssetTileKind = 'character' | 'motion' | 'camera-preset' | 'hdr' | 'audio';
 
@@ -41,6 +42,7 @@ export function AssetTile({
   onDragEnd,
 }: AssetTileProps) {
   const Icon = iconMap[kind];
+  const { t } = useI18n();
 
   return (
     <div
@@ -70,7 +72,7 @@ export function AssetTile({
       )}
     >
       <div className="relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-sm bg-[var(--lab-bg)] text-[var(--lab-text-mute)]">
-        {thumbnail ? <img src={thumbnail} alt="" className="h-full w-full object-cover" /> : <Icon aria-hidden size={28} />}
+        {thumbnail ? <img src={thumbnail} alt={`${name} preview`} className="h-full w-full object-cover" /> : <Icon aria-hidden size={28} />}
         {badge ? (
           <span
             className="absolute left-1 top-1 rounded bg-[var(--lab-cyan)] px-1 py-px font-mono text-[8px] font-bold tracking-wide text-white"
@@ -89,7 +91,7 @@ export function AssetTile({
             onRemove();
           }}
           className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded bg-[var(--lab-bg)] text-[var(--lab-text-mute)] opacity-0 transition hover:text-[var(--lab-red)] group-hover:opacity-100"
-          aria-label="Remove asset"
+          aria-label={t('remove_asset')}
         >
           <X aria-hidden size={12} />
         </button>

@@ -1,14 +1,15 @@
 import { create } from 'zustand';
 import { publicUrl } from '@/lib/publicUrl';
-import type { AnimationItem, AudioItem, CharacterItem } from '../domain/types';
+import { DEFAULT_CHARACTER_ANIMATIONS } from '@/data/characterAnimations';
+import { DEFAULT_CHARACTER_MODELS } from '@/data/characterModels';
+import { FLORAL_GLITCH_SOUND_EFFECTS } from '@/data/floralGlitchesSoundEffects';
+import type { AnimationItem, AudioItem, CharacterItem, ThumbnailMetadata } from '../domain/types';
 
-const DEFAULT_VRM = publicUrl('assets/loading/corynorootbone.vrm');
-const DEFAULT_FBX = publicUrl('assets/loading/Running.fbx');
 const DEFAULT_HDR = publicUrl('assets/loading/HDR_IntoTheClouds__38_.HDR');
 
-const initialCharacters: CharacterItem[] = [{ id: 'cory', name: 'corynorootbone.vrm', url: DEFAULT_VRM }];
-const initialAnimations: AnimationItem[] = [{ id: 'running', name: 'Running.fbx', url: DEFAULT_FBX }];
-const initialAudios: AudioItem[] = [];
+const initialCharacters: CharacterItem[] = DEFAULT_CHARACTER_MODELS;
+const initialAnimations: AnimationItem[] = DEFAULT_CHARACTER_ANIMATIONS;
+const initialAudios: AudioItem[] = FLORAL_GLITCH_SOUND_EFFECTS;
 
 type LibraryState = {
   characters: CharacterItem[];
@@ -25,6 +26,8 @@ type LibraryActions = {
   reorderAnimation: (fromIndex: number, toIndex: number) => void;
   addAudio: (item: AudioItem) => void;
   removeAudio: (id: string) => void;
+  setCharacterThumbnail: (id: string, thumbnail: ThumbnailMetadata) => void;
+  setAnimationThumbnail: (id: string, thumbnail: ThumbnailMetadata) => void;
   setHdrUrl: (url: string) => void;
   reset: () => void;
 };
@@ -49,6 +52,12 @@ export const useLibraryStore = create<LibraryState & LibraryActions>((set) => ({
     }),
   addAudio: (item) => set((state) => ({ audios: [...state.audios, item] })),
   removeAudio: (id) => set((state) => ({ audios: state.audios.filter((audio) => audio.id !== id) })),
+  setCharacterThumbnail: (id, thumbnail) => set((state) => ({
+    characters: state.characters.map((character) => (character.id === id ? { ...character, thumbnail } : character)),
+  })),
+  setAnimationThumbnail: (id, thumbnail) => set((state) => ({
+    animations: state.animations.map((animation) => (animation.id === id ? { ...animation, thumbnail } : animation)),
+  })),
   setHdrUrl: (url) => set({ hdrUrl: url }),
   reset: () =>
     set({

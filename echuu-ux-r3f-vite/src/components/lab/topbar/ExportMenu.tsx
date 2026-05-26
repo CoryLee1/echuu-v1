@@ -8,6 +8,7 @@ import {
   DropdownMenuTrigger,
 } from '../ui/dropdown-menu';
 import { Button } from '../ui/button';
+import { useI18n } from '../../../hooks/use-i18n';
 
 export function ExportMenu({
   onExportProject,
@@ -28,6 +29,7 @@ export function ExportMenu({
   onImportTimeline: (event: ChangeEvent<HTMLInputElement>) => void;
   onImportCamera: (event: ChangeEvent<HTMLInputElement>) => void;
 }) {
+  const { t } = useI18n();
   const transferInputRef = useRef<HTMLInputElement | null>(null);
   const timelineInputRef = useRef<HTMLInputElement | null>(null);
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
@@ -38,23 +40,23 @@ export function ExportMenu({
         <DropdownMenuTrigger asChild>
           <Button variant="secondary" size="sm" data-tour="export">
             <Download size={14} className="mr-1" />
-            Export
+            {t('export_btn')}
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuItem onSelect={onExportProject}>Echuu Project (.echuu)</DropdownMenuItem>
+          <DropdownMenuItem onSelect={onExportProject}>{t('export_project')}</DropdownMenuItem>
           <DropdownMenuSeparator />
-          <DropdownMenuItem onSelect={onExportTimeline}>Timeline JSON</DropdownMenuItem>
-          <DropdownMenuItem onSelect={onExportCamera}>Camera JSON</DropdownMenuItem>
-          <DropdownMenuItem onSelect={onExportBlender}>Blender JSON</DropdownMenuItem>
-          <DropdownMenuItem onSelect={onExportMigration}>Vite config</DropdownMenuItem>
+          <DropdownMenuItem onSelect={onExportTimeline}>{t('export_timeline_json')}</DropdownMenuItem>
+          <DropdownMenuItem onSelect={onExportCamera}>{t('export_camera_json')}</DropdownMenuItem>
+          <DropdownMenuItem onSelect={onExportBlender}>{t('export_blender_json')}</DropdownMenuItem>
+          <DropdownMenuItem onSelect={onExportMigration}>{t('export_vite_config')}</DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem onSelect={() => transferInputRef.current?.click()}>
             <Upload size={14} className="mr-2" />
-            Import Project / Transfer (.echuu / .json)
+            {t('import_project_transfer')}
           </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => timelineInputRef.current?.click()}>Import timeline JSON</DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => cameraInputRef.current?.click()}>Import camera JSON</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => timelineInputRef.current?.click()}>{t('import_timeline_json')}</DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => cameraInputRef.current?.click()}>{t('import_camera_json')}</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
       <input ref={transferInputRef} type="file" accept=".echuu,.json,application/json" hidden onChange={onImportTransfer} />

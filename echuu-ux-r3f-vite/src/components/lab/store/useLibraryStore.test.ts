@@ -8,8 +8,29 @@ describe('useLibraryStore', () => {
 
   it('starts with defaults', () => {
     const { animations, characters } = useLibraryStore.getState();
-    expect(characters.length).toBeGreaterThan(0);
-    expect(animations.length).toBeGreaterThan(0);
+    expect(characters.map((character) => character.name)).toEqual([
+      'AvatarSample_B.vrm',
+      'AvatarSample_C.vrm',
+      'AvatarSample_X.vrm',
+      'corynorootbone.vrm',
+      'sample.vrm',
+    ]);
+    expect(characters.find((character) => character.id === 'cory')?.url).toContain('/assets/charactermodel/corynorootbone.vrm');
+    expect(animations).toHaveLength(20);
+    expect(animations.find((animation) => animation.id === 'running')?.url).toContain('/assets/animation/Running.fbx');
+    expect(animations.find((animation) => animation.id === 'shooting-arrow-1')?.url).toContain(
+      '/assets/animation/Shooting%20Arrow%20(1).fbx',
+    );
+  });
+
+  it('seeds Floral Glitches sound effects as audio assets', () => {
+    const { audios } = useLibraryStore.getState();
+    expect(audios).toHaveLength(149);
+    expect(audios[0]).toMatchObject({
+      id: 'floral-glitches-foleys-foley1',
+      name: 'Floral Glitches / foleys / foley1.wav',
+    });
+    expect(audios[0]?.url).toContain('/assets/soundmusic/bespoke%20-%20Floral%20Glitches/foleys/foley1.wav');
   });
 
   it('addCharacter appends to characters', () => {
@@ -40,5 +61,18 @@ describe('useLibraryStore', () => {
     const after = useLibraryStore.getState().animations.map((animation) => animation.id);
     expect(after[0]).toBe(before[1]);
     expect(after[1]).toBe(before[0]);
+  });
+
+  it('stores generated character and motion thumbnail state independently', () => {
+    useLibraryStore.getState().setCharacterThumbnail('cory', { status: 'ready', url: 'blob:cory' });
+    useLibraryStore.getState().setAnimationThumbnail('running', { status: 'loading' });
+
+    expect(useLibraryStore.getState().characters.find((item) => item.id === 'cory')?.thumbnail).toEqual({
+      status: 'ready',
+      url: 'blob:cory',
+    });
+    expect(useLibraryStore.getState().animations.find((item) => item.id === 'running')?.thumbnail).toEqual({
+      status: 'loading',
+    });
   });
 });

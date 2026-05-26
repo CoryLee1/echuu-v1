@@ -4,6 +4,7 @@ import {
   labClipToVrm,
   labTrackIdFromRow,
   labTrackRowId,
+  mergeVrmClipsFromLab,
   vrmClipToLab,
   vrmClipsToLab,
 } from './timelineBridgeSync';
@@ -52,5 +53,56 @@ describe('timelineBridgeSync', () => {
     const roundTrip = vrmClipToLab(vrm, tracks);
     expect(roundTrip?.trackId).toBe(extraTrackId);
     expect(vrmClipsToLab([vrm], tracks)[0]?.trackId).toBe(extraTrackId);
+  });
+
+  it('preserves blendshape source and value when syncing lab clips to VRM clips', () => {
+    const labClip: TimelineClip = {
+      id: 'blend-aa',
+      trackKind: 'blendshape',
+      trackId: 'blend-aa-track',
+      label: 'aa Keyframe',
+      startFrame: 24,
+      durationFrames: 12,
+      enabled: true,
+      sourceBlendshape: 'aa',
+      blendValue: 0.72,
+    };
+
+    const vrm = labClipToVrm(labClip);
+
+    expect(vrm).toMatchObject({
+      track: 'blendshape',
+      sourceBlendshape: 'aa',
+      blendValue: 0.72,
+    });
+  });
+
+  it('updates an existing blendshape clip instead of keeping a stale duplicate', () => {
+    const labClip: TimelineClip = {
+      id: 'blend-aa',
+      trackKind: 'blendshape',
+      trackId: 'blend-aa-track',
+      label: 'aa Keyframe',
+      startFrame: 24,
+      durationFrames: 12,
+      enabled: true,
+      sourceBlendshape: 'aa',
+      blendValue: 0.9,
+    };
+
+    const merged = mergeVrmClipsFromLab(labClip ? [labClip] : [], [{
+      id: 'blend-aa',
+      track: 'blendshape',
+      trackRowId: 'lab-track:blend-aa-track',
+      label: 'aa Keyframe',
+      startFrame: 24,
+      durationFrames: 12,
+      enabled: true,
+      sourceBlendshape: 'aa',
+      blendValue: 0.2,
+    }]);
+
+    expect(merged.filter((clip) => clip.id === 'blend-aa')).toHaveLength(1);
+    expect(merged.find((clip) => clip.id === 'blend-aa')?.blendValue).toBe(0.9);
   });
 });

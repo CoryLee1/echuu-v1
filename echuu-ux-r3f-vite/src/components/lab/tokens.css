@@ -50,6 +50,16 @@
   /* timing */
   --motion-fast:       120ms;
   --motion-base:       200ms;
+
+  /* typography scale */
+  --ui-micro:          8.5px;
+  --ui-caption:        9.5px;
+  --ui-body:           10px;
+  --ui-control:        10.5px;
+  --ui-label:          11px;
+  --ui-section:        11.5px;
+  --ui-title:          13.5px;
+  --ui-display:        16px;
 }
 
 /* Night fallback — Aurora dark */

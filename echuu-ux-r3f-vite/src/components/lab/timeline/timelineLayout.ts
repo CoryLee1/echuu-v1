@@ -1,5 +1,5 @@
-/** Track label column width — must match `grid-cols-[120px_…]` in timeline rows. */
-export const TIMELINE_TRACK_LABEL_WIDTH = 120;
+/** Track label column width, including compact trailing action buttons. */
+export const TIMELINE_TRACK_LABEL_WIDTH = 160;
 
 /** Pixels per frame at zoom = 1 (preview scale only, not clip duration). */
 export const TIMELINE_BASE_PPF = 4;

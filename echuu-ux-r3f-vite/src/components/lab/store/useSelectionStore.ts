@@ -9,6 +9,7 @@ type SelectionActions = {
   selectActor: (trackId: string) => void;
   selectClip: (clipId: string) => void;
   selectTrack: (trackId: string) => void;
+  selectOverlay: (overlayId: string) => void;
   clear: () => void;
 };
 
@@ -17,5 +18,6 @@ export const useSelectionStore = create<SelectionState & SelectionActions>((set)
   selectActor: (trackId) => set({ selection: { kind: 'actor', trackId } }),
   selectClip: (clipId) => set({ selection: { kind: 'clip', clipId } }),
   selectTrack: (trackId) => set({ selection: { kind: 'track', trackId } }),
+  selectOverlay: (overlayId) => set({ selection: { kind: 'overlay', overlayId } }),
   clear: () => set({ selection: { kind: 'none' } }),
 }));

@@ -1,10 +1,20 @@
 import { type ReactNode } from 'react';
-import { Expand, Maximize2, Ratio } from 'lucide-react';
+import { Camera, Check, Expand, Maximize2, Ratio } from 'lucide-react';
 import { Button } from '../ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '../ui/dropdown-menu';
 import { LabGlass } from '../ui/LabGlass';
+import { OverlayLayer } from './OverlayLayer';
 import { VideoScrubber } from './VideoScrubber';
 import { useI18n } from '../../../hooks/use-i18n';
 import { cn } from '../ui/utils';
+import type { SocialCapturePreset } from './socialCapturePresets';
 
 type Props = {
   children: ReactNode;
@@ -18,6 +28,11 @@ type Props = {
   onFitToView?: () => void;
   onSeek?: (frame: number) => void;
   overlays?: ReactNode;
+  socialPreset?: SocialCapturePreset;
+  socialPresets?: SocialCapturePreset[];
+  onSocialPresetChange?: (presetId: string) => void;
+  onCaptureScreenshot?: () => void;
+  transparentBackground?: boolean;
   previewMode?: 'realtime' | 'remotion';
   onPreviewModeChange?: (mode: 'realtime' | 'remotion') => void;
   previewCssFilter?: string;
@@ -43,24 +58,54 @@ export function PlayerFrame({
   onFitToView,
   onSeek,
   overlays,
+  socialPreset,
+  socialPresets = [],
+  onSocialPresetChange,
+  onCaptureScreenshot,
+  transparentBackground = false,
   previewMode = 'realtime',
   onPreviewModeChange,
   previewCssFilter,
 }: Props) {
-  const { locale } = useI18n();
-
-  const getPlayerTitle = () => {
-    if (locale === 'en') return 'Player';
-    if (locale === 'ja') return 'プレーヤー';
-    if (locale === 'ko') return '플레이어';
-    return '播放器';
-  };
+  const { t } = useI18n();
+  const isPortraitFrame = socialPreset ? socialPreset.height > socialPreset.width : false;
 
   return (
     <div className="relative flex h-full min-h-0 w-full flex-col" data-tour="viewport">
       <div className="relative min-h-0 flex-1 overflow-hidden">
-        <div className="h-full w-full overflow-hidden" style={{ filter: previewCssFilter ?? 'none' }}>
-          {children}
+        <div className="absolute inset-0 flex items-center justify-center bg-[rgba(15,28,27,0.10)] p-4 pt-12 pb-16">
+          <div
+            className={cn(
+              'relative overflow-hidden shadow-[0_20px_70px_rgba(12,30,28,0.18)]',
+              transparentBackground ? 'bg-transparent' : 'bg-[#f5faf9]',
+            )}
+            data-social-capture-frame="true"
+            data-social-preset-id={socialPreset?.id}
+            data-transparent-background={transparentBackground ? 'true' : 'false'}
+            style={{
+              aspectRatio: socialPreset ? `${socialPreset.width} / ${socialPreset.height}` : undefined,
+              width: socialPreset ? (isPortraitFrame ? 'auto' : '100%') : '100%',
+              height: socialPreset ? (isPortraitFrame ? '100%' : 'auto') : '100%',
+              maxWidth: '100%',
+              maxHeight: '100%',
+              filter: previewCssFilter ?? 'none',
+            }}
+          >
+            {transparentBackground ? (
+              <div
+                className="pointer-events-none absolute inset-0 -z-10 opacity-70"
+                style={{
+                  backgroundColor: 'transparent',
+                  backgroundImage:
+                    'linear-gradient(45deg, rgba(15,28,27,0.13) 25%, transparent 25%), linear-gradient(-45deg, rgba(15,28,27,0.13) 25%, transparent 25%), linear-gradient(45deg, transparent 75%, rgba(15,28,27,0.13) 75%), linear-gradient(-45deg, transparent 75%, rgba(15,28,27,0.13) 75%)',
+                  backgroundPosition: '0 0, 0 8px, 8px -8px, -8px 0',
+                  backgroundSize: '16px 16px',
+                }}
+              />
+            ) : null}
+            {children}
+            <OverlayLayer />
+          </div>
         </div>
         {overlays}
 
@@ -73,7 +118,7 @@ export function PlayerFrame({
         >
           <header className="flex shrink-0 items-center justify-between px-3 py-1.5 font-futura">
             <div className="flex items-center gap-2 text-[11px] text-[var(--lab-text-mute)]">
-              <span className="font-bold text-[var(--lab-text)]">{getPlayerTitle()}</span>
+              <span className="font-bold text-[var(--lab-text)]">{t('player')}</span>
               {onPreviewModeChange && (
                 <div className="ml-3 flex items-center gap-1 rounded-md border border-[var(--lab-border)] bg-[rgba(255,255,255,0.35)] p-0.5 backdrop-blur-sm">
                   <button
@@ -86,7 +131,7 @@ export function PlayerFrame({
                     )}
                     onClick={() => onPreviewModeChange('realtime')}
                   >
-                    Realtime
+                    {t('realtime')}
                   </button>
                   <button
                     type="button"
@@ -98,19 +143,58 @@ export function PlayerFrame({
                     )}
                     onClick={() => onPreviewModeChange('remotion')}
                   >
-                    Remotion Player
+                    {t('remotion_player')}
                   </button>
                 </div>
               )}
             </div>
             <div className="flex items-center gap-1">
-              <Button variant="ghost" size="icon" className="h-7 w-7" title="Aspect ratio" onClick={onAspectToggle}>
-                <Ratio size={13} />
-              </Button>
-              <Button variant="ghost" size="icon" className="h-7 w-7" title="Fit to view" onClick={onFitToView}>
+              {socialPreset && socialPresets.length > 0 && onSocialPresetChange ? (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      className="h-7 gap-1.5 rounded-md px-2 text-[10px] font-bold"
+                      title={t('aspect_ratio')}
+                    >
+                      <Ratio size={13} />
+                      <span>{socialPreset.ratioLabel}</span>
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-64 font-futura text-xs">
+                    <DropdownMenuLabel>Social screenshot</DropdownMenuLabel>
+                    <DropdownMenuSeparator />
+                    {socialPresets.map((preset) => (
+                      <DropdownMenuItem
+                        key={preset.id}
+                        className="flex items-center gap-2"
+                        onSelect={() => onSocialPresetChange(preset.id)}
+                      >
+                        <span className="flex h-4 w-4 items-center justify-center">
+                          {preset.id === socialPreset.id ? <Check size={13} /> : null}
+                        </span>
+                        <span className="min-w-0 flex-1 truncate">{preset.label}</span>
+                        <span className="shrink-0 font-mono text-[10px] text-[var(--lab-text-dim)]">
+                          {preset.width}x{preset.height}
+                        </span>
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              ) : (
+                <Button variant="ghost" size="icon" className="h-7 w-7" title={t('aspect_ratio')} onClick={onAspectToggle}>
+                  <Ratio size={13} />
+                </Button>
+              )}
+              {onCaptureScreenshot ? (
+                <Button variant="ghost" size="icon" className="h-7 w-7" title="Capture PNG" onClick={onCaptureScreenshot}>
+                  <Camera size={13} />
+                </Button>
+              ) : null}
+              <Button variant="ghost" size="icon" className="h-7 w-7" title={t('fit_to_view')} onClick={onFitToView}>
                 <Expand size={13} />
               </Button>
-              <Button variant="ghost" size="icon" className="h-7 w-7" title="Fullscreen" onClick={onFullscreen}>
+              <Button variant="ghost" size="icon" className="h-7 w-7" title={t('fullscreen')} onClick={onFullscreen}>
                 <Maximize2 size={13} />
               </Button>
             </div>

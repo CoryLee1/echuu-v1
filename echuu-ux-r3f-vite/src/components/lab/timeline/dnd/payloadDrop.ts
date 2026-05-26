@@ -1,6 +1,13 @@
+import { DEFAULT_TEXT_STYLE, type OverlayTextStyle } from '../../domain/overlay';
 import type { CameraPreset } from '../../domain/types';
 import { useLibraryStore } from '../../store/useLibraryStore';
+import { useOverlayStore } from '../../store/useOverlayStore';
+import { useSceneLayerStore } from '../../store/useSceneLayerStore';
+import { useSelectionStore } from '../../store/useSelectionStore';
+import { useStickerStore } from '../../store/useStickerStore';
 import { useTimelineStore } from '../../store/useTimelineStore';
+import { DEFAULT_LAYER_TRANSFORM } from '../../domain/sceneLayer';
+import { getDefaultActorPositionX } from '../../viewport/avatarNormalization';
 
 export const ECHUU_ASSET_MIME = 'application/x-echuu-asset';
 const ECHUU_KIND_MIME_PREFIX = 'application/x-echuu-asset-kind+';
@@ -9,16 +16,27 @@ export type AssetPayload =
   | { kind: 'character'; id: string }
   | { kind: 'motion'; id: string }
   | { kind: 'audio'; id: string }
-  | { kind: 'camera-preset'; id: string };
+  | { kind: 'camera-preset'; id: string }
+  | { kind: 'blendshape'; id: string }
+  | { kind: 'text-preset'; id: string; label?: string; text?: Partial<OverlayTextStyle> }
+  | { kind: 'sticker'; id: string };
 
 export type AssetKind = AssetPayload['kind'];
-export type DropTrackKind = 'avatar' | 'camera' | 'audio';
+export type DropTrackKind = 'avatar' | 'camera' | 'audio' | 'blendshape' | 'overlay';
 
 export function sniffAssetKind(types: ReadonlyArray<string>): AssetKind | null {
   for (const type of types) {
     if (type.startsWith(ECHUU_KIND_MIME_PREFIX)) {
       const kind = type.slice(ECHUU_KIND_MIME_PREFIX.length) as AssetKind;
-      if (kind === 'character' || kind === 'motion' || kind === 'audio' || kind === 'camera-preset') {
+      if (
+        kind === 'character'
+        || kind === 'motion'
+        || kind === 'audio'
+        || kind === 'camera-preset'
+        || kind === 'blendshape'
+        || kind === 'text-preset'
+        || kind === 'sticker'
+      ) {
         return kind;
       }
     }
@@ -37,10 +55,10 @@ export function isEchuuAssetDrag(types: ReadonlyArray<string>): boolean {
     || types.some((type) => type.startsWith(ECHUU_KIND_MIME_PREFIX));
 }
 
-function parseDragPayloadJson(raw: string): { kind: string; id: string } | null {
+function parseDragPayloadJson(raw: string): AssetPayload | null {
   if (!raw) return null;
   try {
-    const parsed = JSON.parse(raw) as { kind?: string; id?: string };
+    const parsed = JSON.parse(raw) as Partial<AssetPayload> & { kind?: string; id?: string };
     if (!parsed?.kind || !parsed?.id) return null;
     if (
       parsed.kind === 'character'
@@ -48,8 +66,10 @@ function parseDragPayloadJson(raw: string): { kind: string; id: string } | null 
       || parsed.kind === 'audio'
       || parsed.kind === 'camera-preset'
       || parsed.kind === 'blendshape'
+      || parsed.kind === 'text-preset'
+      || parsed.kind === 'sticker'
     ) {
-      return { kind: parsed.kind, id: parsed.id };
+      return parsed as AssetPayload;
     }
     return null;
   } catch {
@@ -59,7 +79,7 @@ function parseDragPayloadJson(raw: string): { kind: string; id: string } | null 
 
 export function writeAssetPayload(
   dataTransfer: DataTransfer,
-  payload: AssetPayload | { kind: 'blendshape'; id: string },
+  payload: AssetPayload,
 ) {
   const json = JSON.stringify(payload);
   dataTransfer.setData(ECHUU_ASSET_MIME, json);
@@ -70,11 +90,11 @@ export function writeAssetPayload(
 
 export function readAssetPayload(dataTransfer: DataTransfer): AssetPayload | null {
   const parsed = readDragPayload(dataTransfer);
-  if (!parsed || parsed.kind === 'blendshape') return null;
+  if (!parsed) return null;
   return parsed as AssetPayload;
 }
 
-export function readDragPayload(dataTransfer: DataTransfer): { kind: string; id: string } | null {
+export function readDragPayload(dataTransfer: DataTransfer): AssetPayload | null {
   const primary = parseDragPayloadJson(dataTransfer.getData(ECHUU_ASSET_MIME));
   if (primary) return primary;
   return parseDragPayloadJson(dataTransfer.getData('text/plain'));
@@ -89,6 +109,11 @@ export function targetTrackKindFor(payload: AssetPayload): DropTrackKind | null 
       return 'camera';
     case 'audio':
       return 'audio';
+    case 'blendshape':
+      return 'blendshape';
+    case 'text-preset':
+    case 'sticker':
+      return 'overlay';
     default:
       return null;
   }
@@ -168,6 +193,69 @@ export function addClipForPayload(
     });
   }
 
+  if (trackKind === 'blendshape' && payload.kind === 'blendshape') {
+    return store.addClip({
+      trackKind: 'blendshape',
+      trackId,
+      label: payload.id,
+      startFrame,
+      durationFrames: 30,
+      enabled: true,
+      sourceBlendshape: payload.id,
+      sourceCharacterId: trackCharacterId,
+      blendValue: 1,
+      blendIn: 4,
+      blendOut: 4,
+    });
+  }
+
+  if (trackKind === 'overlay' && payload.kind === 'text-preset') {
+    const text = {
+      ...DEFAULT_TEXT_STYLE,
+      ...payload.text,
+    };
+    const overlayId = useOverlayStore.getState().addOverlay({
+      kind: 'text',
+      trackId,
+      startFrame,
+      durationFrames: 90,
+      text,
+    });
+    const clipId = store.addClip({
+      trackKind: 'overlay',
+      trackId,
+      label: payload.label ?? text.content ?? 'Text',
+      startFrame,
+      durationFrames: 90,
+      enabled: true,
+      sourceOverlayId: overlayId,
+    });
+    useSelectionStore.getState().selectOverlay(overlayId);
+    return clipId;
+  }
+
+  if (trackKind === 'overlay' && payload.kind === 'sticker') {
+    const sticker = useStickerStore.getState().stickers.find((item) => item.id === payload.id);
+    const overlayId = useOverlayStore.getState().addOverlay({
+      kind: 'sticker',
+      trackId,
+      startFrame,
+      durationFrames: 60,
+      sticker: { presetId: payload.id, src: sticker?.blobUrl },
+    });
+    const clipId = store.addClip({
+      trackKind: 'overlay',
+      trackId,
+      label: sticker?.name.replace(/\.[^.]+$/, '') ?? 'Sticker',
+      startFrame,
+      durationFrames: 60,
+      enabled: true,
+      sourceOverlayId: overlayId,
+    });
+    useSelectionStore.getState().selectOverlay(overlayId);
+    return clipId;
+  }
+
   return null;
 }
 
@@ -181,25 +269,56 @@ export function createTrackAndClipFromPayload(
   const kind = targetTrackKindFor(payload);
   if (!kind) return null;
 
-  if (kind === 'avatar') {
-    let characterId: string | undefined;
-    if (payload.kind === 'character') {
-      characterId = payload.id;
-    } else {
-      characterId = library.characters[0]?.id;
-    }
+  if (kind === 'avatar' && payload.kind === 'motion') {
+    const selection = useSelectionStore.getState().selection;
+    const selectedTrackId = selection.kind === 'actor' || selection.kind === 'track'
+      ? selection.trackId
+      : selection.kind === 'clip'
+        ? store.clips.find((clip) => clip.id === selection.clipId)?.trackId
+        : undefined;
+    const selectedTrack = store.tracks.find((track) => track.id === selectedTrackId);
+    const targetTrack = selectedTrack?.kind === 'avatar'
+      ? selectedTrack
+      : selectedTrack?.actorId
+        ? store.tracks.find((track) => track.actorId === selectedTrack.actorId && track.actorRole === 'motion')
+        : store.tracks.find((track) => track.kind === 'avatar' && track.actorRole === 'motion')
+          ?? store.tracks.find((track) => track.kind === 'avatar');
+    if (!targetTrack?.characterId) return null;
+    const clipId = addClipForPayload(payload, targetTrack.id, 'avatar', startFrame, targetTrack.characterId);
+    return { trackId: targetTrack.id, clipId };
+  }
+
+  if (kind === 'avatar' && payload.kind === 'character') {
+    const characterId = payload.id;
     if (!characterId) return null;
     const character = library.characters.find((item) => item.id === characterId);
-    const trackId = store.addAvatarTrack({
-      characterId,
-      label: character?.name?.replace(/\.[^.]+$/, '') ?? characterId,
+    const actor = store.addActor({
+      modelId: characterId,
+      name: character?.name?.replace(/\.[^.]+$/, '') ?? characterId,
       insertIndex,
     });
-    if (payload.kind === 'character') {
-      return { trackId, clipId: null };
-    }
-    const clipId = addClipForPayload(payload, trackId, 'avatar', startFrame, characterId);
-    return { trackId, clipId };
+    const existingAvatarCount = useSceneLayerStore.getState().layers.filter((layer) => layer.kind === 'avatar').length;
+    useSceneLayerStore.getState().addLayer({
+      id: `layer-${actor.actorId}`,
+      kind: 'avatar',
+      name: character?.name?.replace(/\.[^.]+$/, '') ?? characterId,
+      visible: true,
+      locked: false,
+      opacity: 1,
+      blendMode: 'normal',
+      trackId: actor.motionTrackId,
+      characterId,
+      transform: {
+        ...DEFAULT_LAYER_TRANSFORM,
+        positionX: getDefaultActorPositionX(existingAvatarCount),
+      },
+      insertIndex: 0,
+    });
+    const defaultMotion = library.animations.find((item) => item.id === 'running') ?? library.animations[0];
+    const clipId = defaultMotion
+      ? addClipForPayload({ kind: 'motion', id: defaultMotion.id }, actor.motionTrackId, 'avatar', startFrame, characterId)
+      : null;
+    return { trackId: actor.motionTrackId, clipId };
   }
 
   if (kind === 'camera') {
@@ -211,6 +330,34 @@ export function createTrackAndClipFromPayload(
   if (kind === 'audio') {
     const trackId = store.addAudioTrack({ insertIndex });
     const clipId = addClipForPayload(payload, trackId, 'audio', startFrame);
+    return { trackId, clipId };
+  }
+
+  if (kind === 'blendshape') {
+    const selection = useSelectionStore.getState().selection;
+    const selectedTrackId = selection.kind === 'actor' || selection.kind === 'track'
+      ? selection.trackId
+      : selection.kind === 'clip'
+        ? store.clips.find((clip) => clip.id === selection.clipId)?.trackId
+        : undefined;
+    const selectedActorId = store.tracks.find((track) => track.id === selectedTrackId)?.actorId;
+    const actor = store.actors.find((entry) => entry.id === selectedActorId) ?? store.actors[0];
+    const characterId = actor?.modelId ?? library.characters[0]?.id;
+    if (!characterId) return null;
+    const trackId = actor
+      ? (store.tracks.find((track) => track.actorId === actor.id && track.actorRole === 'blendshape')?.id
+        ?? store.addBlendshapeTrack({ characterId, label: 'Blendshape', insertIndex }))
+      : store.addActor({ modelId: characterId, name: characterId, insertIndex }).blendshapeTrackId;
+    const clipId = addClipForPayload(payload, trackId, 'blendshape', startFrame, characterId);
+    return { trackId, clipId };
+  }
+
+  if (kind === 'overlay') {
+    const trackId = store.addOverlayTrack({
+      label: payload.kind === 'text-preset' ? (payload.label ?? 'text') : 'sticker',
+      insertIndex,
+    });
+    const clipId = addClipForPayload(payload, trackId, 'overlay', startFrame);
     return { trackId, clipId };
   }
 
@@ -248,6 +395,26 @@ export function moveClipToNewTrackAtIndex(clipId: string, insertIndex: number): 
   if (clip.trackKind === 'audio') {
     const trackId = store.addAudioTrack({ label: clip.label, insertIndex });
     store.updateClip(clipId, { trackId });
+    return trackId;
+  }
+
+  if (clip.trackKind === 'blendshape') {
+    const sourceTrack = store.tracks.find((entry) => entry.id === clip.trackId);
+    const characterId =
+      sourceTrack?.characterId
+      ?? clip.sourceCharacterId
+      ?? store.tracks.find((track) => track.kind === 'avatar')?.characterId;
+    const trackId = store.addBlendshapeTrack({ characterId, label: clip.label, insertIndex });
+    store.updateClip(clipId, { trackId });
+    return trackId;
+  }
+
+  if (clip.trackKind === 'overlay') {
+    const trackId = store.addOverlayTrack({ label: clip.label, insertIndex });
+    store.updateClip(clipId, { trackId });
+    if (clip.sourceOverlayId) {
+      useOverlayStore.getState().updateOverlay(clip.sourceOverlayId, { trackId });
+    }
     return trackId;
   }
 

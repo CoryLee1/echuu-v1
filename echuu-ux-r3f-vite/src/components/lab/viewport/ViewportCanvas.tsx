@@ -6,6 +6,8 @@ import { type MutableRefObject, Suspense, useEffect, useRef, useState } from 're
 import * as THREE from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import { DollyCameraRig, getOrbitLookTarget, getOrbitRadius } from './DollyCameraRig';
+import type { CameraKeySnapshot } from './cameraKeyframes';
+import { SceneCompositor } from './SceneCompositor';
 import { SceneEffects } from './SceneEffects';
 import { SceneLighting } from './SceneLighting';
 import { ViewportGrid } from './ViewportGrid';
@@ -89,6 +91,7 @@ function ViewportScene({
   onTransformChange,
   onTransformEnd,
   blendshapeValues,
+  onCameraSnapshot,
 }: {
   modelUrl: string;
   animation: AnimationItem | null;
@@ -115,6 +118,7 @@ function ViewportScene({
   onTransformChange?: (patch: TransformChange) => void;
   onTransformEnd?: () => void;
   blendshapeValues?: Record<string, number>;
+  onCameraSnapshot?: (snapshot: CameraKeySnapshot) => void;
 }) {
   const { gl } = useThree();
 
@@ -135,6 +139,7 @@ function ViewportScene({
         timeSeconds={dollyTime}
         bounds={bounds}
         settings={settings}
+        onCameraSnapshot={onCameraSnapshot}
       />
       <Selection enabled={settings.avatarEffectMode === 'outline'}>
         <Suspense fallback={null}>
@@ -161,6 +166,7 @@ function ViewportScene({
             />
           </Select>
         </Suspense>
+        <SceneCompositor primaryAvatarLayerId="layer-avatar-cory" />
         <SceneEffects settings={settings} lutTexture={lutTexture} curveLutTexture={curveLutTexture} />
       </Selection>
       {!dollyEnabled && (cameraPreset === 'free' || cameraPreset === 'dollycurve') ? (
@@ -200,6 +206,7 @@ export function ViewportCanvas({
   onTransformChange,
   onTransformEnd,
   blendshapeValues,
+  onCameraSnapshot,
 }: {
   canvasRef: MutableRefObject<HTMLCanvasElement | null>;
   modelUrl: string;
@@ -229,6 +236,7 @@ export function ViewportCanvas({
   onTransformChange?: (patch: TransformChange) => void;
   onTransformEnd?: () => void;
   blendshapeValues?: Record<string, number>;
+  onCameraSnapshot?: (snapshot: CameraKeySnapshot) => void;
 }) {
   const [firstReady, setFirstReady] = useState(false);
 
@@ -238,7 +246,7 @@ export function ViewportCanvas({
         className="vrm-room-canvas"
         camera={{ position: [0, 1.5, 3.2], fov: 28, near: 0.01, far: 100 }}
         dpr={[1, 2]}
-        gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
+        gl={{ antialias: true, alpha: true, powerPreference: 'high-performance', preserveDrawingBuffer: true }}
         onCreated={({ gl }) => {
           canvasRef.current = gl.domElement;
           gl.toneMapping = THREE.ACESFilmicToneMapping;
@@ -275,6 +283,7 @@ export function ViewportCanvas({
           onTransformChange={onTransformChange}
           onTransformEnd={onTransformEnd}
           blendshapeValues={blendshapeValues}
+          onCameraSnapshot={onCameraSnapshot}
         />
       </Canvas>
       {!firstReady ? (

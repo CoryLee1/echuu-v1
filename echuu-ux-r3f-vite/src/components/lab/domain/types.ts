@@ -1,13 +1,20 @@
+export type ThumbnailMetadata = {
+  url?: string;
+  status?: 'idle' | 'loading' | 'ready' | 'error';
+};
+
 export type AnimationItem = {
   id: string;
   name: string;
   url: string;
+  thumbnail?: ThumbnailMetadata;
 };
 
 export type CharacterItem = {
   id: string;
   name: string;
   url: string;
+  thumbnail?: ThumbnailMetadata;
 };
 
 export type AudioItem = {
@@ -24,7 +31,24 @@ export type DrivenCameraPreset = Exclude<CameraPreset, 'free' | 'dollycurve'>;
 export type InspectorTab = 'camera' | 'model' | 'render' | 'fx' | 'export' | 'retarget';
 export type TimelineTab = 'timeline' | 'curves';
 
-export type TimelineTrackKind = 'avatar' | 'camera' | 'audio';
+export type TimelineTrackKind = 'avatar' | 'camera' | 'audio' | 'blendshape' | 'overlay';
+export type ActorTrackRole = 'motion' | 'blendshape' | 'transform' | 'visibility';
+
+export type ActorInstance = {
+  id: string;
+  name: string;
+  modelId: string;
+  collapsed?: boolean;
+};
+
+export type BlendshapeKeyframe = {
+  frame: number;
+  value: number;
+  bezierInX?: number;
+  bezierInY?: number;
+  bezierOutX?: number;
+  bezierOutY?: number;
+};
 
 export type TimelineClip = {
   id: string;
@@ -37,6 +61,10 @@ export type TimelineClip = {
   sourceCharacterId?: string;
   sourceAnimationId?: string;
   sourceAudioId?: string;
+  sourceBlendshape?: string;
+  sourceOverlayId?: string;
+  blendValue?: number;
+  blendKeyframes?: BlendshapeKeyframe[];
   cameraPreset?: CameraPreset;
   cameraMode?: 'preset' | 'dollycurve';
   offsetFrame?: number;
@@ -51,6 +79,8 @@ export type TimelineTrack = {
   kind: TimelineTrackKind;
   label: string;
   characterId?: string;
+  actorId?: string;
+  actorRole?: ActorTrackRole;
   height?: number;
   muted?: boolean;
   locked?: boolean;
@@ -170,4 +200,5 @@ export type Selection =
   | { kind: 'none' }
   | { kind: 'actor'; trackId: string }
   | { kind: 'clip'; clipId: string }
-  | { kind: 'track'; trackId: string };
+  | { kind: 'track'; trackId: string }
+  | { kind: 'overlay'; overlayId: string };

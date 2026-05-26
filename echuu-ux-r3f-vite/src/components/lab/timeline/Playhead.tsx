@@ -4,10 +4,12 @@ import { useTimelineStore } from '../store/useTimelineStore';
 import { dropEventToFrame } from './dnd/frameMath';
 import { playheadLeftPercent } from './timelineLayout';
 import { TIMELINE_RULER_HEIGHT_PX } from './rulerTicks';
+import { useI18n } from '../../../hooks/use-i18n';
 
 const HANDLE_HEIGHT_PX = 15;
 
 export function Playhead() {
+  const { t } = useI18n();
   const currentFrame = useTimelineStore((state) => state.currentFrame);
   const clips = useTimelineStore((state) => state.clips);
   const totalFrames = getTimelineDuration(clips, 120);
@@ -57,11 +59,11 @@ export function Playhead() {
         <div
           ref={hitRef}
           role="slider"
-          aria-label="播放头"
+          aria-label={t('playhead')}
           aria-valuemin={1}
           aria-valuemax={totalFrames}
           aria-valuenow={currentFrame}
-          title="拖动播放头"
+          title={t('drag_playhead')}
           className="pointer-events-auto absolute left-1/2 top-0 z-[3] w-5 -translate-x-1/2 cursor-ew-resize touch-none"
           style={{ height: TIMELINE_RULER_HEIGHT_PX }}
           onPointerDown={handlePointerDown}

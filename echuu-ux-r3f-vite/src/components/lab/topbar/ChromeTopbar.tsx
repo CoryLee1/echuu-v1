@@ -67,12 +67,15 @@ export function ChromeTopbar({
   return (
     <div className="flex h-full w-full items-center gap-4 px-3 text-xs font-futura">
       <div className="flex items-center gap-2">
-        <span className="text-base font-bold text-[var(--lab-cyan)]" aria-hidden>
-          ✦
+        <span className="flex items-center text-[var(--lab-cyan)]" aria-hidden>
+          <span className="text-[length:var(--ui-title)] font-bold mr-1.5">✦</span>
+          <span className="tracking-wide" style={{ fontFamily: 'PFPixelscriptPro, sans-serif', fontSize: 'var(--ui-title)' }}>
+            Oshi Stage
+          </span>
         </span>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="sm" className="h-7 gap-1 px-2 text-xs">
+            <Button variant="ghost" size="sm" className="h-7 gap-1 px-2 text-[length:var(--ui-control)]">
               {t('menu')}
               <ChevronDown size={12} />
             </Button>
@@ -85,11 +88,11 @@ export function ChromeTopbar({
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={onPreferences}>{t('menu_preferences')}</DropdownMenuItem>
-            <DropdownMenuItem onClick={onDonate}>Donate / 支持 Echuu</DropdownMenuItem>
-            <DropdownMenuItem onClick={onReplayGuide}>4-step quick start</DropdownMenuItem>
+            <DropdownMenuItem onClick={onDonate}>{t('donate_menu')}</DropdownMenuItem>
+            <DropdownMenuItem onClick={onReplayGuide}>{t('quick_start')}</DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={onPrivacy}>Privacy Policy</DropdownMenuItem>
-            <DropdownMenuItem onClick={onAgreement}>User Agreement</DropdownMenuItem>
+            <DropdownMenuItem onClick={onPrivacy}>{t('privacy_policy')}</DropdownMenuItem>
+            <DropdownMenuItem onClick={onAgreement}>{t('user_agreement')}</DropdownMenuItem>
             <DropdownMenuItem onClick={onAbout}>{t('menu_about')}</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -100,7 +103,7 @@ export function ChromeTopbar({
           hidden
           onChange={onOpenProject}
         />
-        <span className="flex items-center gap-1 rounded bg-[var(--lab-panel-2)] px-2 py-0.5 text-[10px] text-[var(--lab-text-mute)]">
+        <span className="flex items-center gap-1 rounded bg-[var(--lab-panel-2)] px-2 py-0.5 text-[length:var(--ui-micro)] text-[var(--lab-text-mute)]">
           <Check size={10} className="text-[var(--lab-cyan)]" />
           {t('auto_save')}
         </span>
@@ -116,21 +119,21 @@ export function ChromeTopbar({
         </span>
       </div>
 
-      <div className="flex items-center gap-2 text-[10px] text-[var(--lab-text-dim)]">
+      <div className="flex items-center gap-2 text-[length:var(--ui-body)] text-[var(--lab-text-dim)]">
         <span>{getFormattedDate()}</span>
         
         {/* Language Selector Dropdown */}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" className="h-7 w-7" title="Change Language / 切换语言">
+            <Button variant="ghost" size="icon" className="h-7 w-7" title={t('language_switch_title')}>
               <Globe size={14} className="text-[var(--lab-text-mute)]" />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="font-futura text-xs">
-            <DropdownMenuItem onClick={() => setLocale('zh')}>简体中文 (ZH)</DropdownMenuItem>
-            <DropdownMenuItem onClick={() => setLocale('en')}>English (EN)</DropdownMenuItem>
-            <DropdownMenuItem onClick={() => setLocale('ja')}>日本語 (JA)</DropdownMenuItem>
-            <DropdownMenuItem onClick={() => setLocale('ko')}>한국어 (KO)</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => setLocale('zh')}>{t('zh_label')}</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => setLocale('en')}>{t('en_label')}</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => setLocale('ja')}>{t('ja_label')}</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => setLocale('ko')}>{t('ko_label')}</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
 
@@ -147,14 +150,14 @@ export function ChromeTopbar({
         <Button
           variant="secondary"
           size="sm"
-          className="h-7 gap-1.5 px-3 text-xs whitespace-nowrap"
+          className="h-7 gap-1.5 px-3 whitespace-nowrap text-[length:var(--ui-control)]"
           onClick={onReplayGuide}
-          title="重播新手引导"
+          title={t('replay_guide_title')}
         >
           <RotateCcw size={14} />
-          <span>重播引导</span>
+          <span>{t('replay_guide')}</span>
         </Button>
-        <Button variant="default" size="sm" className="h-7 px-3 text-xs whitespace-nowrap" onClick={onExportQuick}>
+        <Button variant="default" size="sm" className="h-7 px-3 whitespace-nowrap text-[length:var(--ui-control)]" onClick={onExportQuick}>
           {t('export_btn')}
         </Button>
       </div>

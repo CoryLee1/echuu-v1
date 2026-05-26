@@ -10,6 +10,7 @@ import { TRACK_REORDER_MIME } from './TrackHeader';
 import { dropEventToFrame } from './dnd/frameMath';
 import { getTimelineDuration } from '../domain/timelineUtils';
 import { useTimelineStore } from '../store/useTimelineStore';
+import { useI18n } from '../../../hooks/use-i18n';
 
 type Props = {
   insertIndex: number;
@@ -19,9 +20,11 @@ type Props = {
 };
 
 const LABELS: Record<DropTrackKind, string> = {
-  avatar: '↓ 新建 Avatar 轨道',
-  camera: '↓ 新建 Camera 轨道',
-  audio: '↓ 新建 Audio 轨道',
+  avatar: 'timeline_insert_avatar_track',
+  camera: 'timeline_insert_camera_track',
+  audio: 'timeline_insert_audio_track',
+  blendshape: 'timeline_insert_blendshape_track',
+  overlay: 'timeline_insert_overlay_track',
 };
 
 type ActiveMode = { kind: DropTrackKind } | { kind: 'reorder' } | null;
@@ -33,6 +36,7 @@ export function TrackInsertSlot({
   highlightKind = null,
 }: Props) {
   const [active, setActive] = useState<ActiveMode>(null);
+  const { t } = useI18n();
   const clips = useTimelineStore((state) => state.clips);
   const totalFrames = getTimelineDuration(clips, 120);
 
@@ -84,9 +88,9 @@ export function TrackInsertSlot({
   const mode = highlighted && highlightKind ? highlightKind : active?.kind ?? null;
   const label =
     mode === 'reorder'
-      ? '↓ 移动到此处'
-      : mode === 'avatar' || mode === 'camera' || mode === 'audio'
-        ? LABELS[mode]
+      ? t('timeline_move_here')
+      : mode === 'avatar' || mode === 'camera' || mode === 'audio' || mode === 'blendshape' || mode === 'overlay'
+        ? t(LABELS[mode])
         : '';
 
   const bandClass = showBand
@@ -101,7 +105,7 @@ export function TrackInsertSlot({
         onDragLeave={() => setActive(null)}
         onDrop={handleDrop}
         className={`shrink-0 transition-all ${bandClass}`}
-        title="拖入素材可在此插入新轨道"
+        title={t('timeline_insert_track_title')}
         aria-hidden={!showBand}
       />
     );
@@ -115,7 +119,7 @@ export function TrackInsertSlot({
         onDragLeave={() => setActive(null)}
         onDrop={handleDrop}
         className={`relative shrink-0 transition-all ${bandClass}`}
-        title="拖入素材可在此插入新轨道"
+        title={t('timeline_insert_track_title')}
       >
         {showBand && label ? (
           <div className="px-2 text-[10px] font-medium leading-7 text-white">{label}</div>
@@ -134,7 +138,7 @@ export function TrackInsertSlot({
       onDrop={handleDrop}
       className={`relative mx-2 my-0.5 transition-all ${
         showBand
-          ? 'grid h-7 min-h-[28px] grid-cols-[120px_minmax(0,1fr)] items-center rounded-md bg-[var(--lab-cyan)]/30 ring-1 ring-[var(--lab-cyan)]'
+          ? 'grid h-7 min-h-[28px] grid-cols-[160px_minmax(0,1fr)] items-center rounded-md bg-[var(--lab-cyan)]/30 ring-1 ring-[var(--lab-cyan)]'
           : 'min-h-[20px] h-5'
       }`}
     >

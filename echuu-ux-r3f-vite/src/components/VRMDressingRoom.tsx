@@ -58,8 +58,13 @@ import {
 import { dropEventToFrame } from './lab/timeline/dnd/frameMath';
 import { Timeline as LabTimeline } from './lab/timeline/Timeline';
 import { useLabTimelineBridge } from './lab/timeline/useLabTimelineBridge';
+import {
+  evaluateActiveBlendshapeValues as evaluateActiveLabBlendshapeValues,
+  findActiveTimelineClip as findActiveLabTimelineClip,
+} from './lab/timeline/timelinePlayback';
 import { useTimelineStore } from './lab/store/useTimelineStore';
 import { InspectorPanel2, type InspectorTabId } from './lab/inspector/InspectorPanel2';
+import { LayerPanel } from './lab/sceneLayers/LayerPanel';
 import { useLibraryStore } from './lab/store/useLibraryStore';
 import { useApplyLabTheme } from './lab/store/useThemeStore';
 import { PlayerFrame } from './lab/viewport/PlayerFrame';
@@ -2047,6 +2052,7 @@ function TimelineComposer({
     const assetPayload = payload as AssetPayload;
     const kind = targetTrackKindFor(assetPayload);
     if (!kind) return;
+    if (kind === 'overlay') return;
 
     if (kind === 'avatar') {
       const characterId = assetPayload.kind === 'character'
@@ -3199,6 +3205,8 @@ export default function VRMDressingRoom() {
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>('camera');
   const timelineZoom = useTimelineStore((state) => state.timelineZoom);
   const setTimelineZoom = useTimelineStore((state) => state.setTimelineZoom);
+  const labTimelineTracks = useTimelineStore((state) => state.tracks);
+  const labTimelineClips = useTimelineStore((state) => state.clips);
   const [gizmoMode, setGizmoMode] = useState<'translate' | 'rotate' | 'scale' | null>(null);
   const [timelineTab, setTimelineTab] = useState<TimelineTab>('timeline');
   const [splitToolActive, setSplitToolActive] = useState(false);
@@ -3314,9 +3322,15 @@ export default function VRMDressingRoom() {
   }, []);
 
   const timelineDuration = getTimelineDuration(timelineClips);
-  const activeAvatarClip = findActiveTimelineClip(timelineClips, 'avatar', currentFrame);
-  const activeCameraClip = findActiveTimelineClip(timelineClips, 'camera', currentFrame);
-  const scheduledCharacterId = activeAvatarClip?.sourceCharacterId ?? activeCharacterId;
+  const primaryMotionTrack = labTimelineTracks.find((track) => track.id === 'avatar-cory')
+    ?? labTimelineTracks.find((track) => track.kind === 'avatar' && track.actorRole === 'motion')
+    ?? labTimelineTracks.find((track) => track.kind === 'avatar');
+  const primaryMotionTrackIds = primaryMotionTrack ? new Set([primaryMotionTrack.id]) : undefined;
+  const labActiveAvatarClip = findActiveLabTimelineClip(labTimelineClips, labTimelineTracks, 'avatar', Math.round(currentFrame), primaryMotionTrackIds);
+  const labActiveCameraClip = findActiveLabTimelineClip(labTimelineClips, labTimelineTracks, 'camera', Math.round(currentFrame));
+  const activeAvatarClip = labActiveAvatarClip ?? findActiveTimelineClip(timelineClips, 'avatar', currentFrame);
+  const activeCameraClip = labActiveCameraClip ?? findActiveTimelineClip(timelineClips, 'camera', currentFrame);
+  const scheduledCharacterId = primaryMotionTrack?.characterId ?? activeAvatarClip?.sourceCharacterId ?? activeCharacterId;
   const activeCharacter = characters.find((item) => item.id === scheduledCharacterId) ?? characters[0];
   const scheduledAnimationId = activeAvatarClip?.sourceAnimationId ?? activeAnimationId;
   const activeAnimation = animations.find((item) => item.id === scheduledAnimationId) ?? animations[0] ?? null;
@@ -3329,10 +3343,21 @@ export default function VRMDressingRoom() {
   const dollyTime = currentFrame / cameraAction.fps;
   const cameraJson = exportCameraActionToJson(cameraAction);
   const activeClipLabel = activeAvatarClip?.label ?? 'No active motion clip';
-  const activeBlendshapeValues = useMemo(
-    () => evaluateBlendshapeValues(timelineClips, Math.round(currentFrame)),
-    [currentFrame, timelineClips],
-  );
+  const primaryBlendshapeClips = useMemo(() => {
+    const primaryActorId = primaryMotionTrack?.actorId;
+    const trackIds = new Set(labTimelineTracks
+      .filter((track) => (
+        track.kind === 'blendshape'
+        && (primaryActorId ? track.actorId === primaryActorId : track.characterId === scheduledCharacterId)
+      ))
+      .map((track) => track.id));
+    return evaluateActiveLabBlendshapeValues(labTimelineClips, Math.round(currentFrame), trackIds);
+  }, [currentFrame, labTimelineClips, labTimelineTracks, primaryMotionTrack?.actorId, scheduledCharacterId]);
+  const activeBlendshapeValues = useMemo(() => (
+    Object.keys(primaryBlendshapeClips).length > 0
+      ? primaryBlendshapeClips
+      : evaluateBlendshapeValues(timelineClips, Math.round(currentFrame))
+  ), [currentFrame, primaryBlendshapeClips, timelineClips]);
   const activeBlendshapeEntries = useMemo(
     () => Object.entries(activeBlendshapeValues).sort((a, b) => b[1] - a[1]),
     [activeBlendshapeValues],
@@ -4813,6 +4838,7 @@ export default function VRMDressingRoom() {
       <InspectorPanel2
         active={inspectorTab as InspectorTabId}
         onChange={(next) => setInspectorTab(next as InspectorTab)}
+        layers={<LayerPanel />}
         camera={(
             <div className="vrm-panel-block">
               <h2>{t('camera')}</h2>

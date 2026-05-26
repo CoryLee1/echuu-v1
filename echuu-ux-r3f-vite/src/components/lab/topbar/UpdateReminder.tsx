@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Download, X } from 'lucide-react';
 import { Button } from '../ui/button';
+import { useI18n } from '../../../hooks/use-i18n';
 
 const CURRENT_VERSION = '0.1.0';
 const UPDATE_DISMISS_KEY = 'echuu-update-dismissed-version';
@@ -25,6 +26,7 @@ function compareVersions(a: string, b: string) {
 
 export function UpdateReminder() {
   const [manifest, setManifest] = useState<VersionManifest | null>(null);
+  const { t } = useI18n();
 
   useEffect(() => {
     let cancelled = false;
@@ -60,10 +62,10 @@ export function UpdateReminder() {
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold">
-            Echuu Studio {manifest.latestVersion} 可下载
+            {t('update_available').replace('{version}', manifest.latestVersion)}
           </p>
           <p className="mt-1 text-xs leading-5 text-white/70">
-            {isRequired ? '当前版本需要更新后继续使用。' : '发现新版本，建议下载以获得更稳定的 VRM 工作流。'}
+            {isRequired ? t('update_required_desc') : t('update_optional_desc')}
           </p>
           {manifest.releaseNotes?.length ? (
             <ul className="mt-2 list-disc space-y-1 pl-4 text-xs text-white/62">
@@ -72,7 +74,7 @@ export function UpdateReminder() {
           ) : null}
           <div className="mt-3 flex flex-wrap gap-2">
             <Button size="sm" onClick={() => manifest.downloadUrl ? window.open(manifest.downloadUrl, '_blank', 'noopener,noreferrer') : null}>
-              下载更新
+              {t('download_update')}
             </Button>
             {!isRequired ? (
               <Button
@@ -84,7 +86,7 @@ export function UpdateReminder() {
                   setManifest(null);
                 }}
               >
-                稍后提醒
+                {t('remind_later')}
               </Button>
             ) : null}
           </div>

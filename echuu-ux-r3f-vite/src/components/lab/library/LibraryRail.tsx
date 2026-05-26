@@ -1,36 +1,62 @@
 import { useState, type ReactNode } from 'react';
-import { Camera, Film, Image as ImageIcon, Music, User } from 'lucide-react';
+import { Camera, Film, Image as ImageIcon, Music, SmilePlus, Sticker, Type, User } from 'lucide-react';
 import { cn } from '../ui/utils';
 import { AudioLibrary } from './AudioLibrary';
+import { BlendshapeLibrary } from './BlendshapeLibrary';
 import { CameraLibrary } from './CameraLibrary';
 import { CharacterLibrary } from './CharacterLibrary';
 import { HdrLibrary } from './HdrLibrary';
 import { MotionLibrary } from './MotionLibrary';
+import { StickerLibrary } from './StickerLibrary';
+import { TextLibrary } from './TextLibrary';
+import { useI18n } from '../../../hooks/use-i18n';
 
-type RailKey = 'character' | 'motion' | 'audio' | 'camera' | 'hdr';
+type RailKey = 'character' | 'motion' | 'blendshape' | 'audio' | 'camera' | 'hdr' | 'text' | 'sticker';
 
-const rail: { key: RailKey; label: string; icon: ReactNode; subtitle: string }[] = [
-  { key: 'character', label: '角色', icon: <User size={20} />, subtitle: 'VRM / GLB' },
-  { key: 'motion', label: '动作', icon: <Film size={20} />, subtitle: 'FBX motion' },
-  { key: 'audio', label: '音频', icon: <Music size={20} />, subtitle: 'MP3 / WAV' },
-  { key: 'camera', label: '镜头', icon: <Camera size={20} />, subtitle: '6 view + dolly' },
-  { key: 'hdr', label: '环境', icon: <ImageIcon size={20} />, subtitle: 'HDR / IBL' },
+const rail: { key: RailKey; labelKey: string; fallback: string; icon: ReactNode; subtitle: string }[] = [
+  { key: 'character', labelKey: 'character', fallback: 'Character', icon: <User size={20} />, subtitle: 'VRM / GLB' },
+  { key: 'motion', labelKey: 'motion', fallback: 'Motion', icon: <Film size={20} />, subtitle: 'FBX motion' },
+  { key: 'blendshape', labelKey: 'blendshape', fallback: 'Blend', icon: <SmilePlus size={20} />, subtitle: 'Expression keys' },
+  { key: 'audio', labelKey: 'audio', fallback: 'Audio', icon: <Music size={20} />, subtitle: 'MP3 / WAV' },
+  { key: 'camera', labelKey: 'camera', fallback: 'Camera', icon: <Camera size={20} />, subtitle: '6 view + dolly' },
+  { key: 'hdr', labelKey: 'hdr', fallback: 'HDR', icon: <ImageIcon size={20} />, subtitle: 'HDR / IBL' },
+  { key: 'text', labelKey: 'library_text', fallback: 'Text', icon: <Type size={20} />, subtitle: 'Text overlays' },
+  { key: 'sticker', labelKey: 'library_sticker', fallback: 'Sticker', icon: <Sticker size={20} />, subtitle: 'PNG / GIF' },
 ];
 
 export function LibraryRail({
   activeCharacterId,
   onSelectCharacter,
+  blendshapeOptions = [],
+  selectedBlendshapeName = '',
+  blendshapeValue = 1,
+  onSelectBlendshape,
+  onBlendshapeValueChange,
+  onAddBlendshapeKeyframe,
 }: {
   activeCharacterId?: string;
   onSelectCharacter?: (id: string) => void;
+  blendshapeOptions?: readonly string[];
+  selectedBlendshapeName?: string;
+  blendshapeValue?: number;
+  onSelectBlendshape?: (name: string) => void;
+  onBlendshapeValueChange?: (value: number) => void;
+  onAddBlendshapeKeyframe?: () => void;
 }) {
   const [active, setActive] = useState<RailKey>('character');
+  const { t } = useI18n();
+  const activeItem = rail.find((item) => item.key === active);
+
+  const labelFor = (key: string, fallback: string) => {
+    const translated = t(key);
+    return translated === key ? fallback : translated;
+  };
 
   return (
-    <div className="flex h-full min-h-0 w-full" data-tour="asset-library">
+    <div className="flex h-full min-h-0 w-full" data-tour="library">
       <nav
         className="flex w-[68px] shrink-0 flex-col items-stretch gap-1 border-r border-[var(--lab-border)] bg-[var(--lab-bg)] py-2"
-        aria-label="Library sections"
+        aria-label={t('library_sections')}
       >
         {rail.map((item) => {
           const isActive = active === item.key;
@@ -51,7 +77,7 @@ export function LibraryRail({
                 <span className="absolute left-0 top-1/2 h-6 w-0.5 -translate-y-1/2 rounded-r bg-[var(--lab-cyan)]" aria-hidden />
               ) : null}
               <span aria-hidden>{item.icon}</span>
-              <span>{item.label}</span>
+              <span>{labelFor(item.labelKey, item.fallback)}</span>
             </button>
           );
         })}
@@ -60,10 +86,10 @@ export function LibraryRail({
         <header className="flex items-center justify-between border-b border-[var(--lab-border)] bg-[var(--lab-panel)] px-3 py-2">
           <div className="flex flex-col">
             <strong className="text-xs font-medium text-[var(--lab-text)]">
-              {rail.find((item) => item.key === active)?.label}
+              {activeItem ? labelFor(activeItem.labelKey, activeItem.fallback) : ''}
             </strong>
             <span className="text-[10px] text-[var(--lab-text-dim)]">
-              {rail.find((item) => item.key === active)?.subtitle}
+              {activeItem?.subtitle}
             </span>
           </div>
         </header>
@@ -72,9 +98,21 @@ export function LibraryRail({
             <CharacterLibrary activeCharacterId={activeCharacterId} onSelectCharacter={onSelectCharacter} />
           ) : null}
           {active === 'motion' ? <MotionLibrary /> : null}
+          {active === 'blendshape' ? (
+            <BlendshapeLibrary
+              options={blendshapeOptions}
+              selectedName={selectedBlendshapeName || blendshapeOptions[0] || 'aa'}
+              value={blendshapeValue}
+              onSelectName={(name) => onSelectBlendshape?.(name)}
+              onValueChange={(value) => onBlendshapeValueChange?.(value)}
+              onAddKeyframe={() => onAddBlendshapeKeyframe?.()}
+            />
+          ) : null}
           {active === 'audio' ? <AudioLibrary /> : null}
           {active === 'camera' ? <CameraLibrary /> : null}
           {active === 'hdr' ? <HdrLibrary /> : null}
+          {active === 'text' ? <TextLibrary /> : null}
+          {active === 'sticker' ? <StickerLibrary /> : null}
         </div>
       </div>
     </div>

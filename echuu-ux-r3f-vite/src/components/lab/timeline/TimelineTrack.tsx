@@ -17,15 +17,25 @@ const trackHeights: Record<TimelineTrackType['kind'], string> = {
   avatar: 'h-11',
   camera: 'h-9',
   audio: 'h-9',
+  blendshape: 'h-8',
+  overlay: 'h-9',
 };
 
 type TimelineTrackProps = {
   track: TimelineTrackType;
   part?: 'row' | 'header' | 'body';
   trackIndex?: number;
+  splitToolActive?: boolean;
+  onSplitApplied?: () => void;
 };
 
-export function TimelineTrack({ track, part = 'row', trackIndex = 0 }: TimelineTrackProps) {
+export function TimelineTrack({
+  track,
+  part = 'row',
+  trackIndex = 0,
+  splitToolActive = false,
+  onSplitApplied,
+}: TimelineTrackProps) {
   const tracks = useTimelineStore((state) => state.tracks);
   const clips = useTimelineStore((state) => state.clips);
   const [isDragHover, setIsDragHover] = useState(false);
@@ -37,7 +47,7 @@ export function TimelineTrack({ track, part = 'row', trackIndex = 0 }: TimelineT
   const resolvedIndex = trackIndex >= 0 ? trackIndex : tracks.findIndex((entry) => entry.id === track.id);
 
   const handleDrop: React.DragEventHandler<HTMLDivElement> = (event) => {
-    if (isEchuuAssetDrag(event.dataTransfer.types)) {
+    if (!isEchuuAssetDrag(event.dataTransfer.types)) {
       return;
     }
     setIsDragHover(false);
@@ -189,7 +199,12 @@ export function TimelineTrack({ track, part = 'row', trackIndex = 0 }: TimelineT
           />
         ) : null}
         {trackClips.map((clip) => (
-          <TimelineClip key={clip.id} clip={clip} />
+          <TimelineClip
+            key={clip.id}
+            clip={clip}
+            splitToolActive={splitToolActive}
+            onSplitApplied={onSplitApplied}
+          />
         ))}
       </div>
     );
@@ -197,7 +212,7 @@ export function TimelineTrack({ track, part = 'row', trackIndex = 0 }: TimelineT
 
   return (
     <div
-      className={`relative grid ${heightClass} grid-cols-[120px_minmax(0,1fr)] border-b border-[var(--lab-border)]`}
+      className={`relative grid ${heightClass} grid-cols-[160px_minmax(0,1fr)] border-b border-[var(--lab-border)]`}
       onDragOver={handleRowDragOver}
       onDragLeave={() => setReorderEdge(null)}
       onDrop={handleRowDrop}
@@ -224,7 +239,12 @@ export function TimelineTrack({ track, part = 'row', trackIndex = 0 }: TimelineT
         onDrop={handleDrop}
       >
         {trackClips.map((clip) => (
-          <TimelineClip key={clip.id} clip={clip} />
+          <TimelineClip
+            key={clip.id}
+            clip={clip}
+            splitToolActive={splitToolActive}
+            onSplitApplied={onSplitApplied}
+          />
         ))}
       </div>
     </div>

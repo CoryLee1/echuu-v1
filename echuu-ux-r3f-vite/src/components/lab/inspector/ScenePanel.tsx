@@ -1,16 +1,18 @@
 import { useRenderStore } from '../store/useRenderStore';
 import { KeyframedSlider } from './shared/KeyframedSlider';
+import { useI18n } from '../../../hooks/use-i18n';
 
 const SECTION_TITLE = 'mb-2 text-[10px] font-semibold uppercase tracking-wider text-[var(--lab-text-mute)]';
 
 export function ScenePanel() {
+  const { t } = useI18n();
   const settings = useRenderStore((state) => state.settings);
   const update = useRenderStore((state) => state.updateSetting);
 
   return (
     <div className="space-y-4 text-xs">
       <section>
-        <h3 className={SECTION_TITLE}>灯光</h3>
+        <h3 className={SECTION_TITLE}>{t('lighting')}</h3>
         <KeyframedSlider
           id="render.envIntensity"
           label="Env"
@@ -59,7 +61,7 @@ export function ScenePanel() {
       </section>
 
       <section>
-        <h3 className={SECTION_TITLE}>视角</h3>
+        <h3 className={SECTION_TITLE}>{t('camera_view')}</h3>
         <KeyframedSlider
           id="render.viewAnchorY"
           label="Anchor Y"
@@ -81,7 +83,7 @@ export function ScenePanel() {
       </section>
 
       <section>
-        <h3 className={SECTION_TITLE}>调色</h3>
+        <h3 className={SECTION_TITLE}>{t('color_grading')}</h3>
         <KeyframedSlider
           id="render.ppHue"
           label="Hue"

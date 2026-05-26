@@ -1,0 +1,70 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { PlayerFrame } from './PlayerFrame';
+import { getSocialCapturePresetById, SOCIAL_CAPTURE_PRESETS } from './socialCapturePresets';
+
+describe('PlayerFrame social capture controls', () => {
+  it('renders the selected social ratio and screenshot button', () => {
+    const onCaptureScreenshot = vi.fn();
+    render(
+      <PlayerFrame
+        currentFrame={1}
+        totalFrames={120}
+        fps={30}
+        socialPreset={getSocialCapturePresetById('xhs-portrait-1080')}
+        socialPresets={SOCIAL_CAPTURE_PRESETS}
+        onSocialPresetChange={vi.fn()}
+        onCaptureScreenshot={onCaptureScreenshot}
+      >
+        <div>stage</div>
+      </PlayerFrame>,
+    );
+
+    expect(screen.getByText('3:4')).toBeInTheDocument();
+    expect(document.querySelector('[data-social-capture-frame="true"]')).toBeTruthy();
+
+    fireEvent.click(screen.getByTitle('Capture PNG'));
+    expect(onCaptureScreenshot).toHaveBeenCalledTimes(1);
+  });
+
+  it('marks the social frame as transparent when enabled', () => {
+    render(
+      <PlayerFrame
+        currentFrame={1}
+        totalFrames={120}
+        fps={30}
+        socialPreset={getSocialCapturePresetById('xhs-square-1080')}
+        socialPresets={SOCIAL_CAPTURE_PRESETS}
+        onSocialPresetChange={vi.fn()}
+        transparentBackground
+      >
+        <div>stage</div>
+      </PlayerFrame>,
+    );
+
+    expect(document.querySelector('[data-social-capture-frame="true"]')).toHaveAttribute(
+      'data-transparent-background',
+      'true',
+    );
+  });
+
+  it('switches social presets from the ratio menu', () => {
+    const onSocialPresetChange = vi.fn();
+    render(
+      <PlayerFrame
+        currentFrame={1}
+        totalFrames={120}
+        fps={30}
+        socialPreset={getSocialCapturePresetById('xhs-portrait-1080')}
+        socialPresets={SOCIAL_CAPTURE_PRESETS}
+        onSocialPresetChange={onSocialPresetChange}
+      >
+        <div>stage</div>
+      </PlayerFrame>,
+    );
+
+    fireEvent.pointerDown(screen.getByTitle('Aspect ratio'));
+    fireEvent.click(screen.getByText('Instagram Feed 4:5 · 1080p'));
+    expect(onSocialPresetChange).toHaveBeenCalledWith('instagram-portrait-1080');
+  });
+});

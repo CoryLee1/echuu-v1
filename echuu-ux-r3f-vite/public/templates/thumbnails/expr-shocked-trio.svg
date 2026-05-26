@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" width="320" height="180">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#101020"/>
+      <stop offset="55%" stop-color="#ff3d6f"/>
+      <stop offset="100%" stop-color="#ffd13d"/>
+    </linearGradient>
+    <radialGradient id="r" cx="0.75" cy="0.25" r="0.7">
+      <stop offset="0%" stop-color="#ffd13d" stop-opacity="0.7"/>
+      <stop offset="100%" stop-color="#ffd13d" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="320" height="180" fill="url(#g)"/>
+  <rect width="320" height="180" fill="url(#r)"/>
+  <g fill="#ffffff" opacity="0.92" font-family="'Helvetica Neue', Arial, sans-serif">
+    <text x="20" y="48" font-size="22" font-weight="700" letter-spacing="2">震惊三连</text>
+    <text x="20" y="74" font-size="11" opacity="0.7" letter-spacing="4">EXPRESSION</text>
+    <text x="20" y="160" font-size="9" opacity="0.55" letter-spacing="3">震 惊 三 连</text>
+  </g>
+  <line x1="20" y1="86" x2="160" y2="86" stroke="#ffffff" stroke-opacity="0.4" stroke-width="0.5"/>
+</svg>

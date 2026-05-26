@@ -5,8 +5,10 @@ describe('useTimelineStore', () => {
   beforeEach(() => useTimelineStore.getState().reset());
 
   it('starts with at least one avatar track and one camera track', () => {
-    const { tracks } = useTimelineStore.getState();
+    const { actors, tracks } = useTimelineStore.getState();
+    expect(actors).toEqual([{ id: 'actor-cory', name: 'cory', modelId: 'cory' }]);
     expect(tracks.some((track) => track.kind === 'avatar')).toBe(true);
+    expect(tracks.some((track) => track.kind === 'blendshape' && track.actorId === 'actor-cory')).toBe(true);
     expect(tracks.some((track) => track.kind === 'camera')).toBe(true);
   });
 
@@ -16,7 +18,25 @@ describe('useTimelineStore', () => {
     const id = store.addCameraTrack({ label: 'mid-cam', insertIndex: 1 });
     const after = useTimelineStore.getState().tracks;
     expect(after[1].id).toBe(id);
-    expect(after.map((track) => track.id)).toEqual([before[0], id, before[1], before[2]]);
+    expect(after.map((track) => track.id)).toEqual([before[0], id, ...before.slice(1)]);
+  });
+
+  it('addActor creates motion and blendshape child tracks', () => {
+    const beforeTracks = useTimelineStore.getState().tracks.length;
+    const result = useTimelineStore.getState().addActor({ modelId: 'sample', name: 'Sample' });
+    const state = useTimelineStore.getState();
+    expect(state.actors.find((actor) => actor.id === result.actorId)).toMatchObject({ modelId: 'sample', name: 'Sample' });
+    expect(state.tracks.length).toBe(beforeTracks + 2);
+    expect(state.tracks.find((track) => track.id === result.motionTrackId)).toMatchObject({
+      actorId: result.actorId,
+      actorRole: 'motion',
+      characterId: 'sample',
+    });
+    expect(state.tracks.find((track) => track.id === result.blendshapeTrackId)).toMatchObject({
+      actorId: result.actorId,
+      actorRole: 'blendshape',
+      characterId: 'sample',
+    });
   });
 
   it('addAvatarTrack creates a track bound to a character', () => {
