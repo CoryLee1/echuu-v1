@@ -75,4 +75,50 @@ describe('useLibraryStore', () => {
       status: 'loading',
     });
   });
+
+  it('seeds editable camera templates for the camera library', () => {
+    expect(useLibraryStore.getState().cameras.map((camera) => camera.id)).toEqual([
+      'front',
+      'back',
+      'left',
+      'right',
+      'top',
+      'bottom',
+      'orbit',
+      'dollycurve',
+    ]);
+    expect(useLibraryStore.getState().cameras.every((camera) => camera.origin === 'builtin')).toBe(true);
+  });
+
+  it('saves and updates user camera assets while invalidating preview state', () => {
+    useLibraryStore.getState().addCameraAsset({
+      id: 'camera-user-push',
+      name: 'Concert push-in',
+      origin: 'user',
+      cameraMode: 'dollycurve',
+      cameraPreset: 'dollycurve',
+      durationFrames: 120,
+      fps: 30,
+      actionJson: { revision: 1 },
+      preview: { status: 'ready', url: 'blob:preview', version: 'camera-v1' },
+    });
+
+    const updated = useLibraryStore.getState().updateCameraAsset('camera-user-push', {
+      name: 'Concert push-in revised',
+      actionJson: { revision: 2 },
+    });
+
+    expect(updated).toBe(true);
+    expect(useLibraryStore.getState().cameras.find((camera) => camera.id === 'camera-user-push')).toMatchObject({
+      name: 'Concert push-in revised',
+      actionJson: { revision: 2 },
+      preview: { status: 'idle', version: 'camera-v1' },
+    });
+  });
+
+  it('does not overwrite built-in camera templates', () => {
+    const updated = useLibraryStore.getState().updateCameraAsset('front', { name: 'changed' });
+    expect(updated).toBe(false);
+    expect(useLibraryStore.getState().cameras.find((camera) => camera.id === 'front')?.name).toBe('Front');
+  });
 });

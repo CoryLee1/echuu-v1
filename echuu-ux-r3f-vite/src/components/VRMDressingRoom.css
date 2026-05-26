@@ -1899,3 +1899,102 @@
   pointer-events: none;
 }
 
+.lab-camera-preview {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: linear-gradient(180deg, rgba(207, 235, 235, 0.95), rgba(238, 247, 243, 0.95));
+}
+
+.lab-camera-preview__frame {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  transform-origin: center 52%;
+}
+
+.lab-camera-preview__avatar {
+  z-index: 1;
+  width: 62%;
+  height: 82%;
+  object-fit: cover;
+  object-position: center top;
+  border-radius: 4px;
+}
+
+.lab-camera-preview__standin {
+  z-index: 1;
+  margin-bottom: 17%;
+  display: flex;
+  height: 44%;
+  width: 33%;
+  align-items: center;
+  justify-content: center;
+  border-radius: 44% 44% 28% 28%;
+  color: rgba(30, 70, 66, 0.72);
+  background: rgba(43, 97, 91, 0.16);
+}
+
+.lab-camera-preview__floor {
+  position: absolute;
+  bottom: 14%;
+  left: 9%;
+  right: 9%;
+  border-top: 1px solid rgba(35, 100, 93, 0.18);
+}
+
+.lab-camera-preview__badge {
+  position: absolute;
+  left: 5px;
+  bottom: 5px;
+  z-index: 2;
+  border-radius: 4px;
+  background: rgba(19, 58, 53, 0.86);
+  padding: 2px 5px;
+  font-size: 8px;
+  font-weight: 700;
+  color: #fff;
+}
+
+.lab-camera-preview__frame.is-playing.lab-camera-preview__frame--front {
+  animation: camera-preview-push 2.6s ease-in-out infinite alternate;
+}
+.lab-camera-preview__frame.is-playing.lab-camera-preview__frame--back {
+  animation: camera-preview-pull 2.6s ease-in-out infinite alternate;
+}
+.lab-camera-preview__frame.is-playing.lab-camera-preview__frame--left {
+  animation: camera-preview-left 2.6s ease-in-out infinite alternate;
+}
+.lab-camera-preview__frame.is-playing.lab-camera-preview__frame--right {
+  animation: camera-preview-right 2.6s ease-in-out infinite alternate;
+}
+.lab-camera-preview__frame.is-playing.lab-camera-preview__frame--top {
+  animation: camera-preview-top 2.6s ease-in-out infinite alternate;
+}
+.lab-camera-preview__frame.is-playing.lab-camera-preview__frame--bottom {
+  animation: camera-preview-bottom 2.6s ease-in-out infinite alternate;
+}
+.lab-camera-preview__frame.is-playing.lab-camera-preview__frame--orbit {
+  animation: camera-preview-orbit 3s ease-in-out infinite;
+}
+.lab-camera-preview__frame.is-playing.lab-camera-preview__frame--dollycurve {
+  animation: camera-preview-dolly 3s ease-in-out infinite;
+}
+
+@keyframes camera-preview-push { to { transform: scale(1.22); } }
+@keyframes camera-preview-pull { to { transform: scale(0.82); } }
+@keyframes camera-preview-left { to { transform: translateX(17%) scale(1.06); } }
+@keyframes camera-preview-right { to { transform: translateX(-17%) scale(1.06); } }
+@keyframes camera-preview-top { to { transform: translateY(18%) scale(1.08); } }
+@keyframes camera-preview-bottom { to { transform: translateY(-16%) scale(1.08); } }
+@keyframes camera-preview-orbit {
+  25% { transform: translateX(-13%) scale(1.06); }
+  75% { transform: translateX(13%) scale(1.06); }
+}
+@keyframes camera-preview-dolly {
+  35% { transform: translateX(-8%) scale(1.22); }
+  70% { transform: translateX(11%) translateY(-4%) scale(1.08); }
+}

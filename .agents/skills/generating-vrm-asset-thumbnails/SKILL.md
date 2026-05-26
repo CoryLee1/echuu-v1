@@ -34,6 +34,13 @@ Produce stable, useful library previews without asking users to capture images m
 - Add a safety margin of roughly 12-18 percent for limbs, hair, and wide poses; prefer slight extra margin over clipped feet or hands.
 - Never reuse rest-pose bounds for an animated thumbnail.
 
+## Camera Previews
+
+- Render Camera asset motion in a card-local preview stage with a normalized reference avatar and neutral lighting.
+- Hover playback must evaluate only the preview action and must not seek, select, or mutate the main viewport, timeline, or undo history.
+- Built-in camera templates remain recoverable originals; editable clips and user-saved variants carry their own action data.
+- Invalidate and regenerate the card preview whenever a saved camera action changes.
+
 ## Cache Contract
 
 Bump the thumbnail cache version whenever capture timing, orientation, camera framing, rendering, or source-selection behavior changes. Cache keys should include thumbnail kind, source asset, and the preview avatar used for motion.

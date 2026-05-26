@@ -3,18 +3,29 @@ import { publicUrl } from '@/lib/publicUrl';
 import { DEFAULT_CHARACTER_ANIMATIONS } from '@/data/characterAnimations';
 import { DEFAULT_CHARACTER_MODELS } from '@/data/characterModels';
 import { FLORAL_GLITCH_SOUND_EFFECTS } from '@/data/floralGlitchesSoundEffects';
-import type { AnimationItem, AudioItem, CharacterItem, ThumbnailMetadata } from '../domain/types';
+import type { AnimationItem, AudioItem, CameraAsset, CharacterItem, ThumbnailMetadata } from '../domain/types';
 
 const DEFAULT_HDR = publicUrl('assets/loading/HDR_IntoTheClouds__38_.HDR');
 
 const initialCharacters: CharacterItem[] = DEFAULT_CHARACTER_MODELS;
 const initialAnimations: AnimationItem[] = DEFAULT_CHARACTER_ANIMATIONS;
 const initialAudios: AudioItem[] = FLORAL_GLITCH_SOUND_EFFECTS;
+const initialCameras: CameraAsset[] = [
+  { id: 'front', name: 'Front', origin: 'builtin', cameraMode: 'preset', cameraPreset: 'front', durationFrames: 60, fps: 30 },
+  { id: 'back', name: 'Back', origin: 'builtin', cameraMode: 'preset', cameraPreset: 'back', durationFrames: 60, fps: 30 },
+  { id: 'left', name: 'Left', origin: 'builtin', cameraMode: 'preset', cameraPreset: 'left', durationFrames: 60, fps: 30 },
+  { id: 'right', name: 'Right', origin: 'builtin', cameraMode: 'preset', cameraPreset: 'right', durationFrames: 60, fps: 30 },
+  { id: 'top', name: 'Top', origin: 'builtin', cameraMode: 'preset', cameraPreset: 'top', durationFrames: 60, fps: 30 },
+  { id: 'bottom', name: 'Bottom', origin: 'builtin', cameraMode: 'preset', cameraPreset: 'bottom', durationFrames: 60, fps: 30 },
+  { id: 'orbit', name: 'Orbit 3/4', origin: 'builtin', cameraMode: 'preset', cameraPreset: 'orbit', durationFrames: 60, fps: 30 },
+  { id: 'dollycurve', name: 'Dollycurve', origin: 'builtin', cameraMode: 'dollycurve', cameraPreset: 'dollycurve', durationFrames: 120, fps: 30 },
+];
 
 type LibraryState = {
   characters: CharacterItem[];
   animations: AnimationItem[];
   audios: AudioItem[];
+  cameras: CameraAsset[];
   hdrUrl: string;
 };
 
@@ -26,8 +37,12 @@ type LibraryActions = {
   reorderAnimation: (fromIndex: number, toIndex: number) => void;
   addAudio: (item: AudioItem) => void;
   removeAudio: (id: string) => void;
+  addCameraAsset: (item: CameraAsset) => void;
+  updateCameraAsset: (id: string, patch: Partial<Omit<CameraAsset, 'id' | 'origin'>>) => boolean;
+  removeCameraAsset: (id: string) => void;
   setCharacterThumbnail: (id: string, thumbnail: ThumbnailMetadata) => void;
   setAnimationThumbnail: (id: string, thumbnail: ThumbnailMetadata) => void;
+  setCameraPreview: (id: string, preview: CameraAsset['preview']) => void;
   setHdrUrl: (url: string) => void;
   reset: () => void;
 };
@@ -36,6 +51,7 @@ export const useLibraryStore = create<LibraryState & LibraryActions>((set) => ({
   characters: initialCharacters,
   animations: initialAnimations,
   audios: initialAudios,
+  cameras: initialCameras,
   hdrUrl: DEFAULT_HDR,
 
   addCharacter: (item) => set((state) => ({ characters: [...state.characters, item] })),
@@ -52,11 +68,31 @@ export const useLibraryStore = create<LibraryState & LibraryActions>((set) => ({
     }),
   addAudio: (item) => set((state) => ({ audios: [...state.audios, item] })),
   removeAudio: (id) => set((state) => ({ audios: state.audios.filter((audio) => audio.id !== id) })),
+  addCameraAsset: (item) => set((state) => ({ cameras: [...state.cameras, item] })),
+  updateCameraAsset: (id, patch) => {
+    let updated = false;
+    set((state) => ({
+      cameras: state.cameras.map((camera) => {
+        if (camera.id !== id || camera.origin !== 'user') return camera;
+        updated = true;
+        return {
+          ...camera,
+          ...patch,
+          preview: { ...camera.preview, status: 'idle', url: undefined },
+        };
+      }),
+    }));
+    return updated;
+  },
+  removeCameraAsset: (id) => set((state) => ({ cameras: state.cameras.filter((camera) => camera.id !== id || camera.origin === 'builtin') })),
   setCharacterThumbnail: (id, thumbnail) => set((state) => ({
     characters: state.characters.map((character) => (character.id === id ? { ...character, thumbnail } : character)),
   })),
   setAnimationThumbnail: (id, thumbnail) => set((state) => ({
     animations: state.animations.map((animation) => (animation.id === id ? { ...animation, thumbnail } : animation)),
+  })),
+  setCameraPreview: (id, preview) => set((state) => ({
+    cameras: state.cameras.map((camera) => (camera.id === id ? { ...camera, preview } : camera)),
   })),
   setHdrUrl: (url) => set({ hdrUrl: url }),
   reset: () =>
@@ -64,6 +100,7 @@ export const useLibraryStore = create<LibraryState & LibraryActions>((set) => ({
       characters: initialCharacters,
       animations: initialAnimations,
       audios: initialAudios,
+      cameras: initialCameras,
       hdrUrl: DEFAULT_HDR,
     }),
 }));

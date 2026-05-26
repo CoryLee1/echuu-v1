@@ -20,6 +20,8 @@ export type VrmTimelineClip = {
   bezierOutY?: number;
   cameraPreset?: LabClip['cameraPreset'];
   cameraMode?: LabClip['cameraMode'];
+  sourceCameraAssetId?: LabClip['sourceCameraAssetId'];
+  cameraActionJson?: LabClip['cameraActionJson'];
   offsetFrame?: number;
   speed?: number;
   blendIn?: number;
@@ -116,6 +118,8 @@ export function vrmClipToLab(clip: VrmTimelineClip, tracks: LabTrack[]): LabClip
     blendValue: clip.blendValue,
     cameraPreset: clip.cameraPreset,
     cameraMode: clip.cameraMode,
+    sourceCameraAssetId: clip.sourceCameraAssetId,
+    cameraActionJson: clip.cameraActionJson,
     offsetFrame: clip.offsetFrame,
     speed: clip.speed,
     blendIn: clip.blendIn,
@@ -140,6 +144,8 @@ export function labClipToVrm(clip: LabClip): VrmTimelineClip {
     blendValue: clip.blendValue,
     cameraPreset: clip.cameraPreset,
     cameraMode: clip.cameraMode,
+    sourceCameraAssetId: clip.sourceCameraAssetId,
+    cameraActionJson: clip.cameraActionJson,
     offsetFrame: clip.offsetFrame,
     speed: clip.speed,
     blendIn: clip.blendIn,
@@ -172,6 +178,8 @@ function clipSignature(clips: LabClip[]) {
       clip.enabled,
       clip.cameraPreset ?? '',
       clip.cameraMode ?? '',
+      clip.sourceCameraAssetId ?? '',
+      JSON.stringify(clip.cameraActionJson ?? null),
       clip.sourceAnimationId ?? '',
       clip.sourceBlendshape ?? '',
       clip.blendValue ?? '',

@@ -76,6 +76,7 @@ import { SceneLighting } from './lab/viewport/SceneLighting';
 import { ViewportGrid } from './lab/viewport/ViewportGrid';
 import { ViewportCanvas } from './lab/viewport/ViewportCanvas';
 import { VrmActor } from './lab/viewport/VrmActor';
+import { cloneCameraActionWithCapturedKey, type CameraKeySnapshot } from './lab/viewport/cameraKeyframes';
 import { useI18n } from '../hooks/use-i18n';
 import { Player as RemotionPlayer } from '@remotion/player';
 import './VRMDressingRoom.css';
@@ -127,6 +128,8 @@ type TimelineClip = {
   bezierOutY?: number;
   cameraPreset?: CameraPreset;
   cameraMode?: 'preset' | 'dollycurve';
+  sourceCameraAssetId?: string;
+  cameraActionJson?: unknown;
   offsetFrame?: number;
   speed?: number;
   blendIn?: number;
@@ -228,6 +231,7 @@ type TransferJson = {
     activeCharacterId?: string;
     characters?: CharacterItem[];
     animations?: AnimationItem[];
+    cameras?: import('./lab/domain/types').CameraAsset[];
   };
   renderSettings?: Partial<RenderSettings>;
   playback?: {
@@ -3180,6 +3184,9 @@ export default function VRMDressingRoom() {
   const libraryCharacters = useLibraryStore((state) => state.characters);
   const libraryAnimations = useLibraryStore((state) => state.animations);
   const audios = useLibraryStore((state) => state.audios);
+  const cameraAssets = useLibraryStore((state) => state.cameras);
+  const addCameraAsset = useLibraryStore((state) => state.addCameraAsset);
+  const updateCameraAsset = useLibraryStore((state) => state.updateCameraAsset);
   const [characters, setCharacters] = useState<CharacterItem[]>(defaultCharacters);
   const [activeCharacterId, setActiveCharacterId] = useState(defaultCharacters[0].id);
   const [animations, setAnimations] = useState<AnimationItem[]>(defaultAnimations);
@@ -3196,6 +3203,8 @@ export default function VRMDressingRoom() {
   const [bounds, setBounds] = useState<VrmBounds | null>(null);
   const [modelInfo, setModelInfo] = useState<VrmModelInfo | null>(null);
   const [cameraAction, setCameraAction] = useState(() => createDefaultCameraAction());
+  const cameraSnapshotRef = useRef<CameraKeySnapshot | null>(null);
+  const [cameraControlMode, setCameraControlMode] = useState<'free' | 'track'>('track');
   const [timelineClips, setTimelineClips] = useState<TimelineClip[]>(defaultTimelineClips);
   const [timelineRows, setTimelineRows] = useState<TimelineRow[]>(defaultTimelineRows);
   const [selectedTimelineClipId, setSelectedTimelineClipId] = useState<string | null>(defaultTimelineClips[0].id);
@@ -3338,8 +3347,21 @@ export default function VRMDressingRoom() {
   const activeAnimationTimeSeconds = activeAvatarClip
     ? (((currentFrame - activeAvatarClip.startFrame) + (activeAvatarClip.offsetFrame ?? 0)) / cameraAction.fps) * (activeAvatarClip.speed ?? 1)
     : null;
-  const effectiveCameraPreset = activeCameraClip?.cameraMode === 'preset' && activeCameraClip.cameraPreset ? activeCameraClip.cameraPreset : cameraPreset;
-  const effectiveDollyEnabled = activeCameraClip ? activeCameraClip.cameraMode === 'dollycurve' : dollyEnabled;
+  const activeCameraAction = useMemo(() => {
+    if (!activeCameraClip?.cameraActionJson) return cameraAction;
+    try {
+      return importCameraActionFromJson(activeCameraClip.cameraActionJson);
+    } catch {
+      return cameraAction;
+    }
+  }, [activeCameraClip?.cameraActionJson, cameraAction]);
+  const effectiveCameraPreset = cameraControlMode === 'free'
+    ? 'free'
+    : activeCameraClip?.cameraMode === 'preset' && activeCameraClip.cameraPreset
+      ? activeCameraClip.cameraPreset
+      : cameraPreset;
+  const effectiveDollyEnabled = cameraControlMode === 'track'
+    && (activeCameraClip ? activeCameraClip.cameraMode === 'dollycurve' : dollyEnabled);
   const dollyTime = currentFrame / cameraAction.fps;
   const cameraJson = exportCameraActionToJson(cameraAction);
   const activeClipLabel = activeAvatarClip?.label ?? 'No active motion clip';
@@ -3852,6 +3874,71 @@ export default function VRMDressingRoom() {
     setSelectedTimelineClipId(clip.id);
   }, [blendshapeName, blendshapeValue, currentFrame]);
 
+  const addCameraKey = useCallback(() => {
+    const snapshot = cameraSnapshotRef.current;
+    if (!snapshot) return;
+    const sourceAction = activeCameraClip?.cameraActionJson ? activeCameraAction : cameraAction;
+    const nextAction = cloneCameraActionWithCapturedKey(sourceAction, Math.round(currentFrame), snapshot);
+    const nextJson = exportCameraActionToJson(nextAction);
+    setCameraAction(nextAction);
+    if (activeCameraClip) {
+      setTimelineClips((current) => current.map((clip) => (
+        clip.id === activeCameraClip.id
+          ? { ...clip, cameraMode: 'dollycurve', cameraPreset: 'dollycurve', cameraActionJson: nextJson }
+          : clip
+      )));
+      useTimelineStore.getState().updateClip(activeCameraClip.id, {
+        cameraMode: 'dollycurve',
+        cameraPreset: 'dollycurve',
+        cameraActionJson: nextJson,
+      });
+    }
+  }, [activeCameraAction, activeCameraClip, cameraAction, currentFrame]);
+
+  const saveCameraAsset = useCallback(() => {
+    const fallbackName = activeCameraClip?.label ?? `Camera move F${Math.round(currentFrame)}`;
+    const name = window.prompt('镜头素材名称', fallbackName)?.trim();
+    if (!name) return;
+    const id = makeTimelineId('camera-asset');
+    const actionJson = exportCameraActionToJson(
+      activeCameraClip?.cameraActionJson ? activeCameraAction : cameraAction,
+    );
+    addCameraAsset({
+      id,
+      name,
+      origin: 'user',
+      cameraMode: 'dollycurve',
+      cameraPreset: 'dollycurve',
+      durationFrames: activeCameraClip?.durationFrames ?? 120,
+      fps: cameraAction.fps,
+      actionJson,
+      preview: { status: 'idle', version: 'camera-preview-v1' },
+    });
+    if (activeCameraClip) {
+      useTimelineStore.getState().updateClip(activeCameraClip.id, {
+        sourceCameraAssetId: id,
+        cameraMode: 'dollycurve',
+        cameraPreset: 'dollycurve',
+        cameraActionJson: actionJson,
+      });
+    }
+  }, [activeCameraAction, activeCameraClip, addCameraAsset, cameraAction, currentFrame]);
+
+  const activeUserCameraAsset = activeCameraClip?.sourceCameraAssetId
+    ? cameraAssets.find((asset) => asset.id === activeCameraClip.sourceCameraAssetId && asset.origin === 'user')
+    : undefined;
+
+  const updateSavedCameraAsset = useCallback(() => {
+    if (!activeUserCameraAsset) return;
+    updateCameraAsset(activeUserCameraAsset.id, {
+      actionJson: exportCameraActionToJson(
+        activeCameraClip?.cameraActionJson ? activeCameraAction : cameraAction,
+      ),
+      durationFrames: activeCameraClip?.durationFrames ?? activeUserCameraAsset.durationFrames,
+      fps: cameraAction.fps,
+    });
+  }, [activeCameraAction, activeCameraClip, activeUserCameraAsset, cameraAction, updateCameraAsset]);
+
   const generateTextLipsyncClips = useCallback((input: string) => {
     const frames = textToBlendshapeFrames(input, lipsyncLanguage);
     if (!frames.length) return;
@@ -3976,13 +4063,17 @@ export default function VRMDressingRoom() {
       const target = event.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
       event.preventDefault();
-      addBlendshapeClip();
+      if (cameraControlMode === 'free') {
+        addCameraKey();
+      } else {
+        addBlendshapeClip();
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [addBlendshapeClip]);
+  }, [addBlendshapeClip, addCameraKey, cameraControlMode]);
 
   const deleteTimelineClip = (id: string) => {
     setTimelineClips((current) => current.filter((clip) => clip.id !== id));
@@ -4042,6 +4133,7 @@ export default function VRMDressingRoom() {
       activeCharacterId,
       characters: characters.map((item) => ({ id: item.id, name: item.name, url: item.url })),
       animations: animations.map((item) => ({ id: item.id, name: item.name, url: item.url })),
+      cameras: cameraAssets,
       hdr: { url: DEFAULT_HDR, backgroundRotation: [0, Math.PI / 2, 0] },
     },
     camera: {
@@ -4087,6 +4179,9 @@ export default function VRMDressingRoom() {
         useLibraryStore.setState({ animations: raw.assets.animations });
         setAnimations(raw.assets.animations);
         if (raw.assets.animations[0]?.id) setActiveAnimationId(raw.assets.animations[0].id);
+      }
+      if (Array.isArray(raw?.assets?.cameras)) {
+        useLibraryStore.setState({ cameras: raw.assets.cameras });
       }
       if (importedClips.length) {
         setTimelineClips(importedClips);
@@ -4260,6 +4355,7 @@ export default function VRMDressingRoom() {
       activeCharacterId,
       characters: characters.map((item) => ({ id: item.id, name: item.name, url: item.url })),
       animations: animations.map((item) => ({ id: item.id, name: item.name, url: item.url })),
+      cameras: cameraAssets,
     },
     renderSettings: settings,
     playback: {
@@ -4419,6 +4515,9 @@ export default function VRMDressingRoom() {
       useLibraryStore.setState({ animations: raw.assets.animations });
       setAnimations(raw.assets.animations);
       if (raw.playback?.activeAnimationId) setActiveAnimationId(raw.playback.activeAnimationId);
+    }
+    if (Array.isArray(raw.assets?.cameras)) {
+      useLibraryStore.setState({ cameras: raw.assets.cameras });
     }
     if (Array.isArray(raw.timeline?.clips)) {
       const importedClips = raw.timeline.clips.map(normalizeTimelineClip);
@@ -4774,6 +4873,9 @@ export default function VRMDressingRoom() {
           overlays={previewMode === 'realtime' ? <GizmoToolbar mode={gizmoMode} onChange={setGizmoMode} /> : null}
           previewMode={previewMode}
           onPreviewModeChange={setPreviewMode}
+          cameraControlMode={cameraControlMode}
+          onCameraControlModeChange={setCameraControlMode}
+          onAddCameraKey={cameraControlMode === 'free' ? addCameraKey : undefined}
           previewCssFilter={previewCssFilter}
         >
           {previewMode === 'remotion' ? (
@@ -4807,7 +4909,7 @@ export default function VRMDressingRoom() {
               loop={loop}
               animationTimeSeconds={activeAnimationTimeSeconds}
               settings={settings}
-              cameraAction={cameraAction}
+              cameraAction={cameraControlMode === 'track' ? activeCameraAction : cameraAction}
               cameraPreset={effectiveCameraPreset}
               dollyEnabled={effectiveDollyEnabled}
               dollyTime={dollyTime}
@@ -4827,6 +4929,13 @@ export default function VRMDressingRoom() {
               onSelectActor={() => setGizmoMode((mode) => mode ?? 'translate')}
               onTransformChange={(patch) => {
                 setSettings((current) => ({ ...current, ...patch }));
+              }}
+              onCameraSnapshot={(snapshot) => {
+                cameraSnapshotRef.current = {
+                  location: [...snapshot.location],
+                  rotationEuler: [...snapshot.rotationEuler],
+                  lens: snapshot.lens,
+                };
               }}
             />
           )}
@@ -4877,6 +4986,11 @@ export default function VRMDressingRoom() {
                 <button className={dollyEnabled ? 'active' : ''} onClick={() => { setDollyEnabled((value) => !value); setCameraPreset('dollycurve'); }}>
                   {t('dollycurve')}
                 </button>
+                <button onClick={addCameraKey} disabled={cameraControlMode !== 'free'} title="Free View 下记录当前位置（K）">
+                  Add Camera Key
+                </button>
+                <button onClick={saveCameraAsset}>Save as Camera Asset</button>
+                {activeUserCameraAsset ? <button onClick={updateSavedCameraAsset}>Update Asset</button> : null}
                 <button onClick={exportCameraJson}>{t('export_json')}</button>
                 <label className="vrm-mini-file">
                   <input type="file" accept=".json,application/json" onChange={importCameraJson} />

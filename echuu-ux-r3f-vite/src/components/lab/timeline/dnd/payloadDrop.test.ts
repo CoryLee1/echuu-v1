@@ -5,10 +5,12 @@ import { useSceneLayerStore } from '../../store/useSceneLayerStore';
 import { useSelectionStore } from '../../store/useSelectionStore';
 import { useStickerStore } from '../../store/useStickerStore';
 import { useTimelineStore } from '../../store/useTimelineStore';
+import { useLibraryStore } from '../../store/useLibraryStore';
 
 describe('payloadDrop overlay payloads', () => {
   beforeEach(() => {
     useTimelineStore.getState().reset();
+    useLibraryStore.getState().reset();
     useSceneLayerStore.getState().reset();
     useOverlayStore.getState().reset();
     useSelectionStore.getState().clear();
@@ -151,5 +153,34 @@ describe('payloadDrop overlay payloads', () => {
       sourceBlendshape: 'happy',
       sourceCharacterId: 'sample',
     });
+  });
+
+  it('copies a user camera asset action into an editable camera clip', () => {
+    useLibraryStore.getState().addCameraAsset({
+      id: 'camera-user-push',
+      name: 'Concert push-in',
+      origin: 'user',
+      cameraMode: 'dollycurve',
+      cameraPreset: 'dollycurve',
+      durationFrames: 84,
+      fps: 30,
+      actionJson: { fcurves: [{ rnaPath: 'location', marker: 'owned-copy' }] },
+    });
+
+    expect(targetTrackKindFor({ kind: 'camera-asset', id: 'camera-user-push' })).toBe('camera');
+    const result = createTrackAndClipFromPayload({ kind: 'camera-asset', id: 'camera-user-push' }, 24);
+    const clip = useTimelineStore.getState().clips.find((entry) => entry.id === result?.clipId);
+
+    expect(clip).toMatchObject({
+      trackKind: 'camera',
+      sourceCameraAssetId: 'camera-user-push',
+      cameraMode: 'dollycurve',
+      cameraPreset: 'dollycurve',
+      durationFrames: 84,
+      cameraActionJson: { fcurves: [{ rnaPath: 'location', marker: 'owned-copy' }] },
+    });
+    expect(clip?.cameraActionJson).not.toBe(
+      useLibraryStore.getState().cameras.find((camera) => camera.id === 'camera-user-push')?.actionJson,
+    );
   });
 });

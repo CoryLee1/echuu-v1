@@ -1,28 +1,32 @@
+import { useState } from 'react';
 import { AssetTile } from './AssetTile';
-import type { CameraPreset } from '../domain/types';
-
-const cameraPresets: Array<{ id: CameraPreset; name: string }> = [
-  { id: 'front', name: 'Front' },
-  { id: 'back', name: 'Back' },
-  { id: 'left', name: 'Left' },
-  { id: 'right', name: 'Right' },
-  { id: 'top', name: 'Top' },
-  { id: 'bottom', name: 'Bottom' },
-  { id: 'orbit', name: 'Orbit 3/4' },
-  { id: 'dollycurve', name: 'Dollycurve' },
-];
+import { CameraAssetPreview } from './CameraAssetPreview';
+import { writeAssetPayload } from '../timeline/dnd/payloadDrop';
+import { useLibraryStore } from '../store/useLibraryStore';
 
 export function CameraLibrary() {
+  const cameras = useLibraryStore((state) => state.cameras);
+  const characters = useLibraryStore((state) => state.characters);
+  const removeCameraAsset = useLibraryStore((state) => state.removeCameraAsset);
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const referenceAvatar = characters.find((character) => character.id === 'cory') ?? characters[0];
+  const avatarThumbnail = referenceAvatar?.thumbnail?.status === 'ready' ? referenceAvatar.thumbnail.url : undefined;
+
   return (
     <div className="grid grid-cols-2 gap-2">
-      {cameraPresets.map((preset) => (
+      {cameras.map((camera) => (
         <AssetTile
-          key={preset.id}
-          id={preset.id}
-          name={preset.name}
+          key={camera.id}
+          id={camera.id}
+          name={camera.name}
           kind="camera-preset"
+          badge={camera.origin === 'user' ? 'USER' : undefined}
+          media={<CameraAssetPreview asset={camera} playing={hoveredId === camera.id} avatarThumbnail={avatarThumbnail} />}
+          onMouseEnter={() => setHoveredId(camera.id)}
+          onMouseLeave={() => setHoveredId((current) => (current === camera.id ? null : current))}
+          onRemove={camera.origin === 'user' ? () => removeCameraAsset(camera.id) : undefined}
           onDragStart={(event) => {
-            event.dataTransfer.setData('application/x-echuu-asset', JSON.stringify({ kind: 'camera-preset', id: preset.id }));
+            writeAssetPayload(event.dataTransfer, { kind: 'camera-asset', id: camera.id });
           }}
         />
       ))}

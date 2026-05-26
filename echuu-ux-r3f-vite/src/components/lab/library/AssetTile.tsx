@@ -1,5 +1,5 @@
 import { Camera, Film, Image, LoaderCircle, Music, UserRound, X } from 'lucide-react';
-import type { DragEvent } from 'react';
+import type { DragEvent, MouseEventHandler, ReactNode } from 'react';
 import type { ThumbnailMetadata } from '../domain/types';
 import { writeAssetPayload, type AssetPayload } from '../timeline/dnd/payloadDrop';
 import { cn } from '../ui/utils';
@@ -13,6 +13,7 @@ export type AssetTileProps = {
   kind: AssetTileKind;
   thumbnail?: string;
   thumbnailStatus?: ThumbnailMetadata['status'];
+  media?: ReactNode;
   badge?: string;
   selected?: boolean;
   draggable?: boolean;
@@ -20,6 +21,8 @@ export type AssetTileProps = {
   onRemove?: () => void;
   onDragStart?: (event: DragEvent<HTMLDivElement>) => void;
   onDragEnd?: (event: DragEvent<HTMLDivElement>) => void;
+  onMouseEnter?: MouseEventHandler<HTMLDivElement>;
+  onMouseLeave?: MouseEventHandler<HTMLDivElement>;
 };
 
 const iconMap = {
@@ -36,6 +39,7 @@ export function AssetTile({
   kind,
   thumbnail,
   thumbnailStatus,
+  media,
   badge,
   selected,
   draggable = true,
@@ -43,6 +47,8 @@ export function AssetTile({
   onRemove,
   onDragStart,
   onDragEnd,
+  onMouseEnter,
+  onMouseLeave,
 }: AssetTileProps) {
   const Icon = iconMap[kind];
   const { t } = useI18n();
@@ -65,6 +71,8 @@ export function AssetTile({
       }}
       onDragEnd={onDragEnd}
       onClick={onSelect}
+      onMouseEnter={onMouseEnter}
+      onMouseLeave={onMouseLeave}
       onKeyDown={(event) => {
         if (event.key === 'Enter' || event.key === ' ') onSelect?.();
       }}
@@ -75,18 +83,18 @@ export function AssetTile({
       )}
     >
       <div className="relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-sm bg-[var(--lab-bg)] text-[var(--lab-text-mute)]">
-        {thumbnail ? (
+        {media ?? (thumbnail ? (
           <img src={thumbnail} alt={`${name} preview`} className="h-full w-full object-cover" />
         ) : (
           <Icon aria-hidden size={28} className={thumbnailStatus === 'loading' ? 'opacity-20' : undefined} />
-        )}
-        {!thumbnail && thumbnailStatus === 'loading' ? (
+        ))}
+        {!media && !thumbnail && thumbnailStatus === 'loading' ? (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 text-[9px] text-[var(--lab-text-mute)]">
             <LoaderCircle aria-hidden size={16} className="animate-spin text-[var(--lab-cyan)]" />
             <span>{t('thumbnail_generating')}</span>
           </div>
         ) : null}
-        {!thumbnail && thumbnailStatus === 'error' ? (
+        {!media && !thumbnail && thumbnailStatus === 'error' ? (
           <span className="absolute bottom-1 left-1 right-1 text-center text-[9px] text-[var(--lab-red)]">
             {t('thumbnail_failed')}
           </span>

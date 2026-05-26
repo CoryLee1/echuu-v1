@@ -24,6 +24,18 @@ export type AudioItem = {
   durationSeconds?: number;
 };
 
+export type CameraAsset = {
+  id: string;
+  name: string;
+  origin: 'builtin' | 'user';
+  cameraMode: 'preset' | 'dollycurve';
+  cameraPreset: CameraPreset;
+  durationFrames: number;
+  fps: number;
+  actionJson?: unknown;
+  preview?: ThumbnailMetadata & { version?: string };
+};
+
 export type AvatarEffectMode = 'none' | 'outline' | 'poster' | 'bitmap' | 'ascii' | 'sprint';
 
 export type CameraPreset = 'free' | 'orbit' | 'front' | 'back' | 'left' | 'right' | 'top' | 'bottom' | 'dollycurve';
@@ -67,6 +79,8 @@ export type TimelineClip = {
   blendKeyframes?: BlendshapeKeyframe[];
   cameraPreset?: CameraPreset;
   cameraMode?: 'preset' | 'dollycurve';
+  sourceCameraAssetId?: string;
+  cameraActionJson?: unknown;
   offsetFrame?: number;
   speed?: number;
   blendIn?: number;

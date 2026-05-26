@@ -17,6 +17,7 @@ export type AssetPayload =
   | { kind: 'motion'; id: string }
   | { kind: 'audio'; id: string }
   | { kind: 'camera-preset'; id: string }
+  | { kind: 'camera-asset'; id: string }
   | { kind: 'blendshape'; id: string }
   | { kind: 'text-preset'; id: string; label?: string; text?: Partial<OverlayTextStyle> }
   | { kind: 'sticker'; id: string };
@@ -33,6 +34,7 @@ export function sniffAssetKind(types: ReadonlyArray<string>): AssetKind | null {
         || kind === 'motion'
         || kind === 'audio'
         || kind === 'camera-preset'
+        || kind === 'camera-asset'
         || kind === 'blendshape'
         || kind === 'text-preset'
         || kind === 'sticker'
@@ -65,6 +67,7 @@ function parseDragPayloadJson(raw: string): AssetPayload | null {
       || parsed.kind === 'motion'
       || parsed.kind === 'audio'
       || parsed.kind === 'camera-preset'
+      || parsed.kind === 'camera-asset'
       || parsed.kind === 'blendshape'
       || parsed.kind === 'text-preset'
       || parsed.kind === 'sticker'
@@ -106,6 +109,7 @@ export function targetTrackKindFor(payload: AssetPayload): DropTrackKind | null 
     case 'motion':
       return 'avatar';
     case 'camera-preset':
+    case 'camera-asset':
       return 'camera';
     case 'audio':
       return 'audio';
@@ -188,6 +192,25 @@ export function addClipForPayload(
       enabled: true,
       cameraMode: preset === 'dollycurve' ? 'dollycurve' : 'preset',
       cameraPreset: preset,
+      blendIn: 8,
+      blendOut: 8,
+    });
+  }
+
+  if (trackKind === 'camera' && payload.kind === 'camera-asset') {
+    const asset = library.cameras.find((item) => item.id === payload.id);
+    if (!asset) return null;
+    return store.addClip({
+      trackKind: 'camera',
+      trackId,
+      label: asset.name,
+      startFrame,
+      durationFrames: asset.durationFrames,
+      enabled: true,
+      sourceCameraAssetId: asset.id,
+      cameraMode: asset.cameraMode,
+      cameraPreset: asset.cameraPreset,
+      cameraActionJson: asset.actionJson == null ? undefined : structuredClone(asset.actionJson),
       blendIn: 8,
       blendOut: 8,
     });

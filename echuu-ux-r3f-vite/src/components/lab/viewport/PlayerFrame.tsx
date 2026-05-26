@@ -1,5 +1,5 @@
 import { type ReactNode } from 'react';
-import { Camera, Check, Expand, Maximize2, Ratio } from 'lucide-react';
+import { Camera, Check, Diamond, Expand, Maximize2, Ratio } from 'lucide-react';
 import { Button } from '../ui/button';
 import {
   DropdownMenu,
@@ -35,6 +35,9 @@ type Props = {
   transparentBackground?: boolean;
   previewMode?: 'realtime' | 'remotion';
   onPreviewModeChange?: (mode: 'realtime' | 'remotion') => void;
+  cameraControlMode?: 'free' | 'track';
+  onCameraControlModeChange?: (mode: 'free' | 'track') => void;
+  onAddCameraKey?: () => void;
   previewCssFilter?: string;
 };
 
@@ -65,6 +68,9 @@ export function PlayerFrame({
   transparentBackground = false,
   previewMode = 'realtime',
   onPreviewModeChange,
+  cameraControlMode = 'track',
+  onCameraControlModeChange,
+  onAddCameraKey,
   previewCssFilter,
 }: Props) {
   const { t } = useI18n();
@@ -147,8 +153,48 @@ export function PlayerFrame({
                   </button>
                 </div>
               )}
+              {onCameraControlModeChange ? (
+                <div className="ml-2 flex items-center gap-1 rounded-md border border-[var(--lab-border)] bg-[rgba(255,255,255,0.35)] p-0.5 backdrop-blur-sm">
+                  <button
+                    type="button"
+                    className={cn(
+                      'rounded-sm px-2.5 py-0.5 text-[9.5px] font-bold transition-all',
+                      cameraControlMode === 'free'
+                        ? 'bg-[var(--lab-cyan)] text-white shadow-sm'
+                        : 'text-[var(--lab-text-mute)] hover:text-[var(--lab-text)]',
+                    )}
+                    onClick={() => onCameraControlModeChange('free')}
+                  >
+                    Free View
+                  </button>
+                  <button
+                    type="button"
+                    className={cn(
+                      'rounded-sm px-2.5 py-0.5 text-[9.5px] font-bold transition-all',
+                      cameraControlMode === 'track'
+                        ? 'bg-[var(--lab-cyan)] text-white shadow-sm'
+                        : 'text-[var(--lab-text-mute)] hover:text-[var(--lab-text)]',
+                    )}
+                    onClick={() => onCameraControlModeChange('track')}
+                  >
+                    Track Preview
+                  </button>
+                </div>
+              ) : null}
             </div>
             <div className="flex items-center gap-1">
+              {onAddCameraKey ? (
+                <Button
+                  variant="ghost"
+                  className="h-7 gap-1 rounded-md px-2 text-[10px] font-bold"
+                  title="Add Camera Key"
+                  aria-label="Add Camera Key"
+                  onClick={onAddCameraKey}
+                >
+                  <Diamond size={13} />
+                  <span>Key</span>
+                </Button>
+              ) : null}
               {socialPreset && socialPresets.length > 0 && onSocialPresetChange ? (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>

@@ -44,6 +44,8 @@ describe('timelineBridgeSync', () => {
       durationFrames: 60,
       enabled: true,
       cameraPreset: 'left',
+      sourceCameraAssetId: 'camera-user-pan',
+      cameraActionJson: { action: 'editable' },
     };
 
     const vrm = labClipToVrm(labClip);
@@ -52,6 +54,10 @@ describe('timelineBridgeSync', () => {
 
     const roundTrip = vrmClipToLab(vrm, tracks);
     expect(roundTrip?.trackId).toBe(extraTrackId);
+    expect(roundTrip).toMatchObject({
+      sourceCameraAssetId: 'camera-user-pan',
+      cameraActionJson: { action: 'editable' },
+    });
     expect(vrmClipsToLab([vrm], tracks)[0]?.trackId).toBe(extraTrackId);
   });
 

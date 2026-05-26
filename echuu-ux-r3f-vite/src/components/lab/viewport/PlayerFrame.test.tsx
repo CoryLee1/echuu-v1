@@ -67,4 +67,30 @@ describe('PlayerFrame social capture controls', () => {
     fireEvent.click(screen.getByText('Instagram Feed 4:5 · 1080p'));
     expect(onSocialPresetChange).toHaveBeenCalledWith('instagram-portrait-1080');
   });
+
+  it('switches between free camera editing and track preview without replacing render preview mode', () => {
+    const onCameraControlModeChange = vi.fn();
+    const onAddCameraKey = vi.fn();
+    render(
+      <PlayerFrame
+        currentFrame={1}
+        totalFrames={120}
+        fps={30}
+        previewMode="realtime"
+        onPreviewModeChange={vi.fn()}
+        cameraControlMode="track"
+        onCameraControlModeChange={onCameraControlModeChange}
+        onAddCameraKey={onAddCameraKey}
+      >
+        <div>stage</div>
+      </PlayerFrame>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Free View' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add Camera Key' }));
+
+    expect(onCameraControlModeChange).toHaveBeenCalledWith('free');
+    expect(onAddCameraKey).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: 'Realtime' })).toBeInTheDocument();
+  });
 });
