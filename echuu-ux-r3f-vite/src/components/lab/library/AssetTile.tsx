@@ -1,5 +1,6 @@
-import { Camera, Film, Image, Music, UserRound, X } from 'lucide-react';
+import { Camera, Film, Image, LoaderCircle, Music, UserRound, X } from 'lucide-react';
 import type { DragEvent } from 'react';
+import type { ThumbnailMetadata } from '../domain/types';
 import { writeAssetPayload, type AssetPayload } from '../timeline/dnd/payloadDrop';
 import { cn } from '../ui/utils';
 import { useI18n } from '../../../hooks/use-i18n';
@@ -11,6 +12,7 @@ export type AssetTileProps = {
   name: string;
   kind: AssetTileKind;
   thumbnail?: string;
+  thumbnailStatus?: ThumbnailMetadata['status'];
   badge?: string;
   selected?: boolean;
   draggable?: boolean;
@@ -33,6 +35,7 @@ export function AssetTile({
   name,
   kind,
   thumbnail,
+  thumbnailStatus,
   badge,
   selected,
   draggable = true,
@@ -72,7 +75,22 @@ export function AssetTile({
       )}
     >
       <div className="relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-sm bg-[var(--lab-bg)] text-[var(--lab-text-mute)]">
-        {thumbnail ? <img src={thumbnail} alt={`${name} preview`} className="h-full w-full object-cover" /> : <Icon aria-hidden size={28} />}
+        {thumbnail ? (
+          <img src={thumbnail} alt={`${name} preview`} className="h-full w-full object-cover" />
+        ) : (
+          <Icon aria-hidden size={28} className={thumbnailStatus === 'loading' ? 'opacity-20' : undefined} />
+        )}
+        {!thumbnail && thumbnailStatus === 'loading' ? (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 text-[9px] text-[var(--lab-text-mute)]">
+            <LoaderCircle aria-hidden size={16} className="animate-spin text-[var(--lab-cyan)]" />
+            <span>{t('thumbnail_generating')}</span>
+          </div>
+        ) : null}
+        {!thumbnail && thumbnailStatus === 'error' ? (
+          <span className="absolute bottom-1 left-1 right-1 text-center text-[9px] text-[var(--lab-red)]">
+            {t('thumbnail_failed')}
+          </span>
+        ) : null}
         {badge ? (
           <span
             className="absolute left-1 top-1 rounded bg-[var(--lab-cyan)] px-1 py-px font-mono text-[8px] font-bold tracking-wide text-white"

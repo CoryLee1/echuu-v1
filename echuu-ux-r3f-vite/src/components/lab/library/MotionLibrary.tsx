@@ -51,6 +51,7 @@ export function MotionLibrary() {
                 name={animation.name}
                 kind="motion"
                 thumbnail={animation.thumbnail?.status === 'ready' ? animation.thumbnail.url : undefined}
+                thumbnailStatus={animation.thumbnail?.status}
                 badge={format !== 'UNKNOWN' ? format : undefined}
                 onRemove={animations.length > 1 ? () => removeAnimation(animation.id) : undefined}
                 onDragStart={(event) => {

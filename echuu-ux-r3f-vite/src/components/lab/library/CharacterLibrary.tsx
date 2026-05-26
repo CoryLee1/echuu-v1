@@ -48,6 +48,7 @@ export function CharacterLibrary({
               name={character.name}
               kind="character"
               thumbnail={character.thumbnail?.status === 'ready' ? character.thumbnail.url : undefined}
+              thumbnailStatus={character.thumbnail?.status}
               selected={character.id === activeCharacterId}
               onSelect={() => onSelectCharacter?.(character.id)}
               onRemove={characters.length > 1 ? () => removeCharacter(character.id) : undefined}

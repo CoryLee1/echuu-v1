@@ -91,6 +91,8 @@ export const translations: Record<Locale, Record<string, string>> = {
     no_audio: "还没有音频",
     no_hdr: "还没有环境",
     remove_asset: "移除素材",
+    thumbnail_generating: "生成中",
+    thumbnail_failed: "预览失败",
     library_sections: "素材分区",
 
     // Camera presets
@@ -425,6 +427,8 @@ export const translations: Record<Locale, Record<string, string>> = {
     no_audio: "No audio yet",
     no_hdr: "No environments yet",
     remove_asset: "Remove asset",
+    thumbnail_generating: "Generating",
+    thumbnail_failed: "Preview failed",
     library_sections: "Library sections",
 
     cam_front: "Front",
@@ -752,6 +756,8 @@ export const translations: Record<Locale, Record<string, string>> = {
     no_audio: "音声がありません",
     no_hdr: "環境がありません",
     remove_asset: "素材を削除",
+    thumbnail_generating: "生成中",
+    thumbnail_failed: "プレビュー失敗",
     library_sections: "素材セクション",
 
     cam_front: "正面",
@@ -972,6 +978,8 @@ export const translations: Record<Locale, Record<string, string>> = {
     no_audio: "오디오 없음",
     no_hdr: "환경 없음",
     remove_asset: "소재 제거",
+    thumbnail_generating: "생성 중",
+    thumbnail_failed: "미리보기 실패",
     library_sections: "소재 섹션",
 
     cam_front: "정면",

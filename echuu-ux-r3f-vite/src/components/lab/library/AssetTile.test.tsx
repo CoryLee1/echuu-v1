@@ -19,4 +19,9 @@ describe('AssetTile', () => {
     render(<AssetTile id="x" name="cory.vrm" kind="character" thumbnail="blob:cory" />);
     expect(screen.getByRole('img', { name: 'cory.vrm preview' })).toHaveAttribute('src', 'blob:cory');
   });
+
+  it('makes automatic thumbnail generation visible while it is running', () => {
+    render(<AssetTile id="x" name="cory.vrm" kind="character" thumbnailStatus="loading" />);
+    expect(screen.getByText(/Generating|生成中/)).toBeInTheDocument();
+  });
 });
