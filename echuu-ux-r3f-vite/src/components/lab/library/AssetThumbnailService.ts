@@ -10,10 +10,42 @@ import { selectRepresentativeCandidate } from './motionThumbnailFrame';
 
 type ThumbnailKind = 'character' | 'motion';
 
-const THUMBNAIL_VERSION = 'v1';
+const THUMBNAIL_VERSION = 'v2';
+export const THUMBNAIL_SETTLE_SECONDS = 3;
+const THUMBNAIL_SETTLE_FPS = 60;
 const inFlight = new Map<string, Promise<string | null>>();
 const liveUrls = new Map<string, string>();
 let renderQueue: Promise<void> = Promise.resolve();
+
+type ThumbnailCameraFrame = {
+  position: [number, number, number];
+  lookAt: [number, number, number];
+};
+
+export function getCharacterThumbnailCamera(input: {
+  height: number;
+  width: number;
+  head: [number, number, number];
+}): ThumbnailCameraFrame {
+  const targetY = input.head[1] - input.height * 0.045;
+  const distance = Math.max(0.5, input.width * 1.25, input.height * 0.54);
+  return {
+    position: [input.head[0], targetY, input.head[2] + distance],
+    lookAt: [input.head[0], targetY, input.head[2]],
+  };
+}
+
+export function getMotionThumbnailCamera(input: {
+  height: number;
+  width: number;
+}): ThumbnailCameraFrame {
+  const targetY = input.height * 0.5;
+  const distance = Math.max(1.2, input.width * 2.1, input.height * 2.45);
+  return {
+    position: [0, targetY, distance],
+    lookAt: [0, targetY, 0],
+  };
+}
 
 export function makeThumbnailCacheKey(kind: ThumbnailKind, id: string, sourceUrl: string, previewAvatarUrl?: string): string {
   return ['asset-thumbnail', THUMBNAIL_VERSION, kind, id, sourceUrl, previewAvatarUrl].filter(Boolean).join(':');
@@ -77,22 +109,36 @@ function createStage(vrm: VRM, width: number, height: number) {
   renderer.setPixelRatio(1);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   const camera = new THREE.PerspectiveCamera(27, width / height, 0.01, 100);
-  return { camera, normalization, renderer, scene };
+  return { camera, group, normalization, renderer, scene };
 }
 
 function canvasToWebp(canvas: HTMLCanvasElement): Promise<Blob | null> {
   return new Promise((resolve) => canvas.toBlob(resolve, 'image/webp', 0.88));
 }
 
+function settleVrmSpringBones(vrm: VRM): void {
+  const totalFrames = Math.ceil(THUMBNAIL_SETTLE_SECONDS * THUMBNAIL_SETTLE_FPS);
+  for (let frame = 0; frame < totalFrames; frame += 1) {
+    vrm.update(1 / THUMBNAIL_SETTLE_FPS);
+  }
+}
+
 async function renderCharacterThumbnail(character: CharacterItem): Promise<Blob | null> {
   const vrm = await loadVrm(character.url);
-  const { camera, normalization, renderer, scene } = createStage(vrm, 256, 256);
+  const { camera, group, normalization, renderer, scene } = createStage(vrm, 256, 256);
   const height = normalization.bounds.size[1];
-  const faceY = height * 0.78;
-  const distance = Math.max(0.8, normalization.bounds.size[0] * 2.3);
-  camera.position.set(0, faceY, distance);
-  camera.lookAt(0, faceY, 0);
-  vrm.update(1 / 30);
+  group.updateWorldMatrix(true, true);
+  const headPosition = vrm.humanoid?.getNormalizedBoneNode('head')?.getWorldPosition(new THREE.Vector3());
+  const frame = getCharacterThumbnailCamera({
+    height,
+    width: normalization.bounds.size[0],
+    head: headPosition
+      ? [headPosition.x, headPosition.y, headPosition.z]
+      : [0, height * 0.84, 0],
+  });
+  camera.position.fromArray(frame.position);
+  camera.lookAt(...frame.lookAt);
+  settleVrmSpringBones(vrm);
   renderer.render(scene, camera);
   const blob = await canvasToWebp(renderer.domElement);
   renderer.dispose();
@@ -100,9 +146,9 @@ async function renderCharacterThumbnail(character: CharacterItem): Promise<Blob 
 }
 
 function snapshotPose(vrm: VRM): THREE.Quaternion[] {
-    const trackedBones: VRMHumanBoneName[] = ['hips', 'spine', 'head', 'leftUpperArm', 'rightUpperArm', 'leftUpperLeg', 'rightUpperLeg'];
-    return trackedBones
-      .map((name) => vrm.humanoid?.getNormalizedBoneNode(name)?.quaternion.clone())
+  const trackedBones: VRMHumanBoneName[] = ['hips', 'spine', 'head', 'leftUpperArm', 'rightUpperArm', 'leftUpperLeg', 'rightUpperLeg'];
+  return trackedBones
+    .map((name) => vrm.humanoid?.getNormalizedBoneNode(name)?.quaternion.clone())
     .filter((rotation): rotation is THREE.Quaternion => !!rotation);
 }
 
@@ -126,11 +172,14 @@ async function renderMotionThumbnail(animation: AnimationItem, previewCharacter:
   });
   const selected = selectRepresentativeCandidate(scores, fractions);
   mixer.setTime(clip.duration * selected);
-  vrm.update(1 / 30);
+  settleVrmSpringBones(vrm);
 
-  const height = normalization.bounds.size[1];
-  camera.position.set(height * 0.36, height * 0.48, height * 1.85);
-  camera.lookAt(0, height * 0.48, 0);
+  const frame = getMotionThumbnailCamera({
+    height: normalization.bounds.size[1],
+    width: normalization.bounds.size[0],
+  });
+  camera.position.fromArray(frame.position);
+  camera.lookAt(...frame.lookAt);
   renderer.render(scene, camera);
   const blob = await canvasToWebp(renderer.domElement);
   mixer.stopAllAction();
