@@ -1,0 +1,4 @@
+interface:
+  display_name: "Generating VRM asset thumbnails"
+  short_description: "Frame stable VRM portraits and motion previews"
+  default_prompt: "Generate or fix automatic VRM character and motion thumbnails with stable physics and reliable framing."

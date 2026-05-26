@@ -10,7 +10,7 @@ import { selectRepresentativeCandidate } from './motionThumbnailFrame';
 
 type ThumbnailKind = 'character' | 'motion';
 
-const THUMBNAIL_VERSION = 'v3';
+const THUMBNAIL_VERSION = 'v4';
 export const THUMBNAIL_SETTLE_SECONDS = 3;
 const THUMBNAIL_SETTLE_FPS = 60;
 const inFlight = new Map<string, Promise<string | null>>();
@@ -27,7 +27,7 @@ export function getCharacterThumbnailCamera(input: {
   width: number;
   head: [number, number, number];
 }): ThumbnailCameraFrame {
-  const targetY = input.head[1] + input.height * 0.01;
+  const targetY = input.head[1] + input.height * 0.045;
   const distance = Math.max(0.42, input.height * 0.38);
   return {
     position: [input.head[0], targetY, input.head[2] + distance],
@@ -44,7 +44,7 @@ export function getMotionThumbnailCamera(input: {
   const verticalDistance = input.size[1] / (2 * Math.tan(fov / 2));
   const horizontalFov = 2 * Math.atan(Math.tan(fov / 2) * input.aspect);
   const horizontalDistance = input.size[0] / (2 * Math.tan(horizontalFov / 2));
-  const distance = Math.max(verticalDistance, horizontalDistance) * 1.08 + input.size[2] * 0.5;
+  const distance = Math.max(verticalDistance, horizontalDistance) * 1.14 + input.size[2] * 0.5;
   return {
     position: [input.center[0], input.center[1], input.center[2] + distance],
     lookAt: input.center,

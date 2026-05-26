@@ -8,7 +8,7 @@ import {
 
 describe('AssetThumbnailService', () => {
   it('invalidates cached preview blobs when framing and settle behavior changes', () => {
-    expect(makeThumbnailCacheKey('character', 'cory', '/cory.vrm')).toBe('asset-thumbnail:v3:character:cory:/cory.vrm');
+    expect(makeThumbnailCacheKey('character', 'cory', '/cory.vrm')).toBe('asset-thumbnail:v4:character:cory:/cory.vrm');
     expect(makeThumbnailCacheKey('motion', 'running', '/Running.fbx', '/cory.vrm')).toContain('/Running.fbx:/cory.vrm');
   });
 
@@ -22,7 +22,7 @@ describe('AssetThumbnailService', () => {
       width: 0.7,
       head: [0, 1.63, 0],
     });
-    expect(camera.lookAt[1]).toBeGreaterThan(1.58);
+    expect(camera.lookAt[1]).toBeGreaterThan(1.69);
     expect(camera.position[2]).toBeLessThan(0.8);
   });
 
@@ -34,7 +34,7 @@ describe('AssetThumbnailService', () => {
     });
     expect(camera.lookAt).toEqual([0.42, 1.15, -0.1]);
     expect(camera.position[0]).toBe(0.42);
-    expect(camera.position[2]).toBeGreaterThan(3.7);
-    expect(camera.position[2]).toBeLessThan(5.2);
+    expect(camera.position[2]).toBeGreaterThan(5);
+    expect(camera.position[2]).toBeLessThan(5.4);
   });
 });
