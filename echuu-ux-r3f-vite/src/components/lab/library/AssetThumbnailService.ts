@@ -10,7 +10,7 @@ import { selectRepresentativeCandidate } from './motionThumbnailFrame';
 
 type ThumbnailKind = 'character' | 'motion';
 
-const THUMBNAIL_VERSION = 'v2';
+const THUMBNAIL_VERSION = 'v3';
 export const THUMBNAIL_SETTLE_SECONDS = 3;
 const THUMBNAIL_SETTLE_FPS = 60;
 const inFlight = new Map<string, Promise<string | null>>();
@@ -27,8 +27,8 @@ export function getCharacterThumbnailCamera(input: {
   width: number;
   head: [number, number, number];
 }): ThumbnailCameraFrame {
-  const targetY = input.head[1] - input.height * 0.045;
-  const distance = Math.max(0.5, input.width * 1.25, input.height * 0.54);
+  const targetY = input.head[1] + input.height * 0.01;
+  const distance = Math.max(0.42, input.height * 0.38);
   return {
     position: [input.head[0], targetY, input.head[2] + distance],
     lookAt: [input.head[0], targetY, input.head[2]],
@@ -36,14 +36,18 @@ export function getCharacterThumbnailCamera(input: {
 }
 
 export function getMotionThumbnailCamera(input: {
-  height: number;
-  width: number;
+  center: [number, number, number];
+  size: [number, number, number];
+  aspect: number;
 }): ThumbnailCameraFrame {
-  const targetY = input.height * 0.5;
-  const distance = Math.max(1.2, input.width * 2.1, input.height * 2.45);
+  const fov = THREE.MathUtils.degToRad(27);
+  const verticalDistance = input.size[1] / (2 * Math.tan(fov / 2));
+  const horizontalFov = 2 * Math.atan(Math.tan(fov / 2) * input.aspect);
+  const horizontalDistance = input.size[0] / (2 * Math.tan(horizontalFov / 2));
+  const distance = Math.max(verticalDistance, horizontalDistance) * 1.08 + input.size[2] * 0.5;
   return {
-    position: [0, targetY, distance],
-    lookAt: [0, targetY, 0],
+    position: [input.center[0], input.center[1], input.center[2] + distance],
+    lookAt: input.center,
   };
 }
 
@@ -123,9 +127,20 @@ function settleVrmSpringBones(vrm: VRM): void {
   }
 }
 
+function getVisibleBounds(root: THREE.Object3D): { center: [number, number, number]; size: [number, number, number] } {
+  root.updateWorldMatrix(true, true);
+  const bounds = new THREE.Box3().setFromObject(root);
+  const center = bounds.getCenter(new THREE.Vector3());
+  const size = bounds.getSize(new THREE.Vector3());
+  return {
+    center: [center.x, center.y, center.z],
+    size: [size.x, size.y, size.z],
+  };
+}
+
 async function renderCharacterThumbnail(character: CharacterItem): Promise<Blob | null> {
   const vrm = await loadVrm(character.url);
-  const { camera, group, normalization, renderer, scene } = createStage(vrm, 256, 256);
+  const { camera, group, normalization, renderer, scene } = createStage(vrm, 384, 384);
   const height = normalization.bounds.size[1];
   group.updateWorldMatrix(true, true);
   const headPosition = vrm.humanoid?.getNormalizedBoneNode('head')?.getWorldPosition(new THREE.Vector3());
@@ -154,7 +169,7 @@ function snapshotPose(vrm: VRM): THREE.Quaternion[] {
 
 async function renderMotionThumbnail(animation: AnimationItem, previewCharacter: CharacterItem): Promise<Blob | null> {
   const [vrm, source] = await Promise.all([loadVrm(previewCharacter.url), new FBXLoader().loadAsync(animation.url)]);
-  const { camera, normalization, renderer, scene } = createStage(vrm, 320, 180);
+  const { camera, group, renderer, scene } = createStage(vrm, 480, 270);
   const clip = remapAnimationToVrm(vrm, source);
   if (!clip) {
     renderer.dispose();
@@ -174,10 +189,8 @@ async function renderMotionThumbnail(animation: AnimationItem, previewCharacter:
   mixer.setTime(clip.duration * selected);
   settleVrmSpringBones(vrm);
 
-  const frame = getMotionThumbnailCamera({
-    height: normalization.bounds.size[1],
-    width: normalization.bounds.size[0],
-  });
+  const posedBounds = getVisibleBounds(group);
+  const frame = getMotionThumbnailCamera({ ...posedBounds, aspect: 480 / 270 });
   camera.position.fromArray(frame.position);
   camera.lookAt(...frame.lookAt);
   renderer.render(scene, camera);
