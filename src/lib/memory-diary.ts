@@ -15,6 +15,12 @@ export interface DiaryEntry {
   icon: 'script' | 'heart' | 'gift' | 'emotion' | 'chat' | 'book' | 'star';
   text: string;
   category: 'viewer' | 'progress' | 'emotion' | 'milestone' | 'interaction';
+  // v2 (rupture engine) — optional unit metadata. The diary is built from
+  // `memory` snapshots rather than `step` events, so these are populated only
+  // when a snapshot carries unit context; UI may group entries by unit.
+  unitIndex?: number;
+  unitAxis?: 'identity' | 'belief' | 'flaw';
+  isRupture?: boolean;
 }
 
 const DIARY_HISTORY_KEY = 'echuu_diary_history';

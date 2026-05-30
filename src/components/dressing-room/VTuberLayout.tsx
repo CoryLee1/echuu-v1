@@ -12,6 +12,7 @@ import {
 import { BGMPlayer } from './BGMPlayer';
 import { StreamEndMVP } from './StreamEndMVP';
 import { RoomCursors } from './RoomCursors';
+import { LiveUnitProgress } from './LiveUnitProgress';
 import { useSceneStore } from '@/hooks/use-scene-store';
 import { useEchuuWebSocket } from '@/hooks/use-echuu-websocket';
 
@@ -72,8 +73,11 @@ export const VTuberLayout: React.FC<VTuberLayoutProps> = ({
       {/* 1. 左上角品牌信息 */}
       <BrandOverlay />
 
+      {/* 2.1 顶部中间：Rupture 引擎单元进度 (Unit N/4 · 轴 · 行) */}
+      <LiveUnitProgress />
+
       {/* 2. 右上角电源开关 */}
-      <PowerToggle 
+      <PowerToggle
         isActive={statusProps.isActive} 
         onToggle={controlProps.onCameraToggle} 
       />

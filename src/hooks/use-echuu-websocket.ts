@@ -26,12 +26,34 @@ export type EchuuStreamState =
   | 'error';
 
 export interface EchuuStepEvent {
-  step: number;
-  stage: string;
-  speech: string;
-  action: string;
-  cue: any | null;
-  audio_b64: string | null;
+  // --- v2 nested fields (canonical) ---
+  show?: { total_units: number; total_lines: number };
+  unit?: {
+    index: number;
+    axis: 'identity' | 'belief' | 'flaw';
+    density: 'high' | 'medium' | 'low';
+    time_window: [number, number];
+    acoustic: { pitch_rate: number; speech_rate: number; volume: number };
+    rupture_kind: 'meme' | 'flaw' | null;
+  };
+  line?: {
+    index_in_unit: number;
+    stage: 'hook' | 'pad' | 'turn';
+    text: string;
+    is_rupture: boolean;
+    cue: any | null;
+  };
+
+  // --- compat fields (preserved or derived) ---
+  speech: string;        // compat alias = line.text (audio-caption sync depends on this)
+  audio_url?: string | null;
+  audio_b64?: string | null; // legacy, may be unused after PR 7
+
+  // --- derived for backwards-compatible UI ---
+  step: number;          // derived: unit.index * 100 + line.index_in_unit (monotonic counter)
+  stage: string;         // derived: line.stage
+  action: string;        // 'continue' (no per-line action in v2)
+  cue: any | null;       // = line.cue
   danmaku: string | null;
   emotion_break: any | null;
 }
@@ -79,6 +101,15 @@ interface EchuuState {
   stepHistory: EchuuStepEvent[];
   totalSteps: number;
   scriptPreview: string[];
+
+  // v2 step metadata
+  currentUnitIndex: number | null;
+  currentLineInUnit: number | null;
+  currentAxis: 'identity' | 'belief' | 'flaw' | null;
+  currentRuptureKind: 'meme' | 'flaw' | null;
+  currentAcoustic: { pitch_rate: number; speech_rate: number; volume: number } | null;
+  totalUnits: number | null;
+  totalLines: number | null;
 
   // Chat / danmaku
   chatMessages: ChatMessage[];
@@ -130,6 +161,14 @@ export const useEchuuWebSocket = create<EchuuState>((set, get) => ({
   stepHistory: [],
   totalSteps: 0,
   scriptPreview: [],
+
+  currentUnitIndex: null,
+  currentLineInUnit: null,
+  currentAxis: null,
+  currentRuptureKind: null,
+  currentAcoustic: null,
+  totalUnits: null,
+  totalLines: null,
 
   chatMessages: [],
   onlineCount: 0,
@@ -303,18 +342,32 @@ function handleMessage(
       break;
 
     case 'step': {
-      // Support both flat format {"type":"step", "speech":...} and wrapped {"type":"step", "data":{...}}
+      // v2 schema (nested) is canonical; fall back to v1 (flat) if needed.
       const d = msg.data ?? msg;
+      const v2_unit = d.unit;
+      const v2_line = d.line;
+      const v2_show = d.show;
+
+      // Derive a monotonic step counter
+      const derivedStep = v2_unit && v2_line
+        ? v2_unit.index * 100 + v2_line.index_in_unit
+        : (d.step ?? 0);
+
       const stepEvent: EchuuStepEvent = {
-        step: d.step ?? 0,
-        stage: d.stage ?? '',
-        speech: d.speech ?? '',
-        action: d.action ?? 'continue',
-        cue: d.cue ?? null,
+        show: v2_show,
+        unit: v2_unit,
+        line: v2_line,
+        speech: d.speech ?? v2_line?.text ?? '',
+        audio_url: d.audio_url ?? null,
         audio_b64: d.audio_b64 ?? null,
+        step: derivedStep,
+        stage: v2_line?.stage ?? d.stage ?? '',
+        action: d.action ?? 'continue',
+        cue: v2_line?.cue ?? d.cue ?? null,
         danmaku: d.danmaku ?? null,
         emotion_break: d.emotion_break ?? null,
       };
+
       const prev = get().stepHistory;
       const messages = get().chatMessages;
       const newMessages = [...messages];
@@ -332,6 +385,14 @@ function handleMessage(
         stepHistory: [...prev, stepEvent],
         chatMessages: newMessages,
         streamState: 'performing',
+        // v2 metadata for UI consumers
+        currentUnitIndex: v2_unit?.index ?? null,
+        currentLineInUnit: v2_line?.index_in_unit ?? null,
+        currentAxis: v2_unit?.axis ?? null,
+        currentRuptureKind: v2_unit?.rupture_kind ?? null,
+        currentAcoustic: v2_unit?.acoustic ?? null,
+        totalUnits: v2_show?.total_units ?? null,
+        totalLines: v2_show?.total_lines ?? null,
         ...(isFirstStep ? { liveStartedAt: get().liveStartedAt ?? Date.now() } : {}),
       });
       break;
