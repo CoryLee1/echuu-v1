@@ -3,7 +3,8 @@
 import React, { useEffect, useRef } from 'react';
 import { useEchuuWebSocket } from '@/hooks/use-echuu-websocket';
 import { useEchuuConfigStore } from '@/stores/use-echuu-config-store';
-import { createEchuuAudioQueue } from '@/lib/echuu-audio';
+import { createEchuuAudioQueue, normalizeAudioSource } from '@/lib/echuu-audio';
+import { resolveEchuuMediaUrl } from '@/lib/echuu-client';
 
 /**
  * 主应用内实时播放 ECHUU WebSocket 返回的语音，并同步 cue/playing 到 store（驱动 VRM 嘴型）。
@@ -65,10 +66,19 @@ export function EchuuLiveAudio() {
   // Enqueue audio and prepare pending caption
   useEffect(() => {
     const step = currentStep?.step;
-    const audio = currentStep?.audio_b64;
+    const audioUrl = currentStep?.audio_url;
+    const audioB64 = currentStep?.audio_b64;
     const speech = currentStep?.speech;
     if (step == null) return;
-    const key = `${step}-${audio ? audio.slice(0, 24) : 'no-audio'}`;
+
+    // 后端现在发 audio_url（/audio/.. 静态文件）；audio_b64 为旧路径兜底。
+    const src = audioUrl
+      ? resolveEchuuMediaUrl(audioUrl)
+      : audioB64
+        ? normalizeAudioSource(audioB64)
+        : '';
+
+    const key = `${step}-${src ? src.slice(-32) : 'no-audio'}`;
     if (lastEnqueuedKeyRef.current === key) return;
     lastEnqueuedKeyRef.current = key;
 
@@ -78,10 +88,10 @@ export function EchuuLiveAudio() {
       : '';
     pendingCaptionRef.current = captionText;
 
-    if (audio) {
+    if (src) {
       // 清除上一句的 duration，等新音频 onloadedmetadata 重新设置
       setEchuuSegmentDurationMs(null);
-      audioQueueRef.current.enqueue(audio);
+      audioQueueRef.current.enqueue(src);
     } else {
       // 没有音频 → 直接展示字幕（用 fallback 速度）
       if (captionText) {
@@ -89,10 +99,10 @@ export function EchuuLiveAudio() {
         setEchuuCaptionText(captionText);
       }
       if (speech && process.env.NODE_ENV === 'development') {
-        console.warn('[EchuuLiveAudio] Step has speech but no audio_b64 – backend TTS may have failed');
+        console.warn('[EchuuLiveAudio] Step has speech but no audio_url/audio_b64 – backend TTS may have failed');
       }
     }
-  }, [currentStep?.step, currentStep?.audio_b64, currentStep?.speech, echuuConfig.characterName, setEchuuSegmentDurationMs, setEchuuCaptionText]);
+  }, [currentStep?.step, currentStep?.audio_url, currentStep?.audio_b64, currentStep?.speech, echuuConfig.characterName, setEchuuSegmentDurationMs, setEchuuCaptionText]);
 
   // Cleanup
   useEffect(() => {

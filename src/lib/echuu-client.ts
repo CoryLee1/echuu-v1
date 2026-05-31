@@ -1,5 +1,15 @@
-const ECHUU_API_BASE =
+export const ECHUU_API_BASE =
   (typeof process !== 'undefined' && process.env?.NEXT_PUBLIC_ECHUU_API_URL) || 'http://localhost:8000';
+
+/**
+ * Resolve a backend media path (e.g. step audio `/audio/{session}/step_0.wav`)
+ * to an absolute URL the browser can load. Passes through full URLs / data URIs.
+ */
+export function resolveEchuuMediaUrl(url: string): string {
+  if (!url) return '';
+  if (/^https?:\/\//i.test(url) || url.startsWith('data:')) return url;
+  return `${ECHUU_API_BASE}${url.startsWith('/') ? '' : '/'}${url}`;
+}
 
 /** 检查后端是否可达（用于调试/连通性验证） */
 export async function checkBackendHealth(): Promise<{ ok: boolean; error?: string }> {
