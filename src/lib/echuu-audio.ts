@@ -45,25 +45,35 @@ export function normalizeAudioSource(audioB64: string): string {
   return `data:${mime};base64,${audioB64}`;
 }
 
+/** 段与段之间的自然停顿（ms），避免语音糊成一片、留出喘气和弹幕互动的空间 */
+const SEGMENT_GAP_MS = 3500;
+
 class EchuuAudioQueue {
+  /** 队列里存的是「可直接播放的源」：绝对 URL 或 data: URI */
   private queue: string[] = [];
   private audio: HTMLAudioElement | null = null;
   private callbacks: PlaybackCallbacks;
   private isPlaying = false;
+  private gapTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(callbacks: PlaybackCallbacks) {
     this.callbacks = callbacks;
   }
 
-  enqueue(audioB64: string) {
-    if (!audioB64) return;
-    this.queue.push(audioB64);
+  /** src 必须是已就绪的播放源（绝对 URL 或 data:URI），调用方负责归一化 */
+  enqueue(src: string) {
+    if (!src) return;
+    this.queue.push(src);
     if (!this.isPlaying) {
       this.playNext();
     }
   }
 
   stop() {
+    if (this.gapTimer) {
+      clearTimeout(this.gapTimer);
+      this.gapTimer = null;
+    }
     if (this.audio) {
       this.audio.pause();
       this.audio.src = '';
@@ -71,6 +81,21 @@ class EchuuAudioQueue {
     this.queue = [];
     this.isPlaying = false;
     this.callbacks.onEnd?.();
+  }
+
+  /** 一段结束 → 留 SEGMENT_GAP_MS 的停顿再播下一段（不截断、有呼吸感） */
+  private scheduleNext() {
+    if (this.gapTimer) clearTimeout(this.gapTimer);
+    if (this.queue.length === 0) {
+      // 没有后续段：直接结束，不必空等
+      this.isPlaying = false;
+      this.callbacks.onEnd?.();
+      return;
+    }
+    this.gapTimer = setTimeout(() => {
+      this.gapTimer = null;
+      this.playNext();
+    }, SEGMENT_GAP_MS);
   }
 
   private playNext() {
@@ -81,7 +106,7 @@ class EchuuAudioQueue {
       return;
     }
 
-    const audio = new Audio(normalizeAudioSource(next));
+    const audio = new Audio(next);
     this.audio = audio;
     this.isPlaying = true;
 
@@ -92,14 +117,12 @@ class EchuuAudioQueue {
     };
 
     audio.onended = () => {
-      this.isPlaying = false;
-      this.playNext();
+      this.scheduleNext();
     };
 
     audio.onerror = (event) => {
-      this.isPlaying = false;
       this.callbacks.onError?.(event);
-      this.playNext();
+      this.scheduleNext();
     };
 
     // play() 返回 Promise — resolve 时音频真正开始播放，此时 metadata 已就绪
@@ -107,9 +130,8 @@ class EchuuAudioQueue {
       // 音频真正开始播放 → 通知上层
       this.callbacks.onStart?.();
     }).catch((error) => {
-      this.isPlaying = false;
       this.callbacks.onError?.(error);
-      this.playNext();
+      this.scheduleNext();
     });
   }
 }
