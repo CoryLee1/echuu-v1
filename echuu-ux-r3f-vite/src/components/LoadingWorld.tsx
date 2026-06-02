@@ -1,54 +1,84 @@
-import { Canvas, useFrame, useLoader } from '@react-three/fiber';
+import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber';
 import { Environment, Preload } from '@react-three/drei';
-import { EffectComposer, Bloom, Vignette } from '@react-three/postprocessing';
 import { VRMLoaderPlugin, VRMUtils, type VRM } from '@pixiv/three-vrm';
-import { memo, useEffect, useMemo, useRef } from 'react';
+import { memo, Suspense, useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { remapAnimationToVrm } from '../lib/vrmRetarget';
 import { publicUrl } from '../lib/publicUrl';
+import { computeAvatarNormalization } from './lab/viewport/avatarNormalization';
 
-function TorusSignal() {
-  const knotRef = useRef<THREE.Mesh>(null);
-  const material = useMemo(
-    () =>
-      new THREE.MeshStandardMaterial({
-        color: '#f5fff8',
-        emissive: '#66ffd1',
-        emissiveIntensity: 0.8,
-        roughness: 0.18,
-        metalness: 0.35,
-        transparent: true,
-        opacity: 0.32,
-      }),
-    []
-  );
+const RUNNER_BASE_Y = -1.08;
+const RUNNER_REFLECTION_Y = -2.02;
+const LOADING_HDR_PATH = 'assets/loading/HDR_IntoTheClouds.hdr';
 
-  useFrame((state, delta) => {
-    if (knotRef.current) {
-      knotRef.current.rotation.x += delta * 0.25;
-      knotRef.current.rotation.y += delta * 0.38;
-    }
+function CoryAnimationDriver({ vrm }: { vrm: VRM }) {
+  const fbx = useLoader(FBXLoader, publicUrl('assets/loading/Running.fbx'));
+  const mixerRef = useRef<THREE.AnimationMixer | null>(null);
+
+  useEffect(() => {
+    const clip = remapAnimationToVrm(vrm, fbx);
+    if (!clip) return undefined;
+    clip.tracks = clip.tracks.filter((track) => !(track instanceof THREE.VectorKeyframeTrack));
+
+    const mixer = new THREE.AnimationMixer(vrm.scene);
+    const action = mixer.clipAction(clip);
+    action.setLoop(THREE.LoopRepeat, Infinity);
+    action.reset().fadeIn(0.16).play();
+    mixerRef.current = mixer;
+
+    return () => {
+      action.stop();
+      mixer.stopAllAction();
+      mixer.uncacheRoot(vrm.scene);
+      mixerRef.current = null;
+    };
+  }, [fbx, vrm]);
+
+  useFrame((_, delta) => {
+    mixerRef.current?.update(Math.min(delta, 1 / 24));
   });
 
-  return (
-    <mesh ref={knotRef} material={material} position={[0, 0.2, -0.42]} scale={0.05}>
-      <torusKnotGeometry args={[0.72, 0.055, 220, 18]} />
-    </mesh>
-  );
+  return null;
+}
+
+function SubtleSkyDrift() {
+  const { camera, scene } = useThree();
+
+  useFrame((state) => {
+    const rotatingScene = scene as THREE.Scene & {
+      backgroundRotation?: THREE.Euler | unknown;
+      environmentRotation?: THREE.Euler | unknown;
+    };
+    const elapsed = state.clock.elapsedTime;
+    const backgroundY = Math.PI / 2 + elapsed * 0.42;
+    const environmentY = Math.PI / 2 + elapsed * 0.16;
+    const backgroundRotation =
+      rotatingScene.backgroundRotation instanceof THREE.Euler ? rotatingScene.backgroundRotation : new THREE.Euler();
+    const environmentRotation =
+      rotatingScene.environmentRotation instanceof THREE.Euler ? rotatingScene.environmentRotation : new THREE.Euler();
+    backgroundRotation.set(0, backgroundY, 0);
+    environmentRotation.set(0, environmentY, 0);
+    rotatingScene.backgroundRotation = backgroundRotation;
+    rotatingScene.environmentRotation = environmentRotation;
+
+    // The sky canvas is background-only, so a tiny camera pan makes HDR drift
+    // visible even when the equirectangular map has soft, low-contrast clouds.
+    camera.rotation.set(0, Math.sin(elapsed * 0.08) * 0.08, 0);
+  });
+
+  return null;
 }
 
 function CoryRunner({ reflection = false }: { reflection?: boolean }) {
   const gltf = useLoader(GLTFLoader, publicUrl('assets/loading/corynorootbone.vrm'), (loader) => {
     loader.register((parser) => new VRMLoaderPlugin(parser));
   });
-  const fbx = useLoader(FBXLoader, publicUrl('assets/loading/Running.fbx'));
   const groupRef = useRef<THREE.Group>(null);
-  const mixerRef = useRef<THREE.AnimationMixer | null>(null);
-  const actionRef = useRef<THREE.AnimationAction | null>(null);
   const vrm = (gltf as any).userData.vrm as VRM;
+  const normalization = useMemo(() => computeAvatarNormalization(vrm), [vrm]);
   const renderScene = useMemo(() => {
     if (!reflection) return vrm.scene;
     const reflected = cloneSkeleton(vrm.scene);
@@ -59,16 +89,14 @@ function CoryRunner({ reflection = false }: { reflection?: boolean }) {
         mesh.material = materials.map((material) => {
           const cloned = material.clone();
           cloned.transparent = true;
-          cloned.opacity = 0.34;
-          cloned.side = THREE.DoubleSide;
+          cloned.opacity = 0.32;
           cloned.depthWrite = false;
-          cloned.depthTest = false;
+          cloned.side = THREE.DoubleSide;
           if ('color' in cloned && cloned.color instanceof THREE.Color) {
-            cloned.color.multiplyScalar(0.35);
+            cloned.color.lerp(new THREE.Color('#8bffea'), 0.22);
           }
           return cloned;
         }) as THREE.Material[];
-        mesh.renderOrder = -1;
       }
     });
     return reflected;
@@ -77,7 +105,6 @@ function CoryRunner({ reflection = false }: { reflection?: boolean }) {
   useEffect(() => {
     VRMUtils.removeUnnecessaryVertices(vrm.scene);
     VRMUtils.removeUnnecessaryJoints(vrm.scene);
-    VRMUtils.rotateVRM0(vrm);
     vrm.scene.traverse((child) => {
       if ((child as THREE.Mesh).isMesh) {
         child.frustumCulled = false;
@@ -87,38 +114,12 @@ function CoryRunner({ reflection = false }: { reflection?: boolean }) {
     });
   }, [vrm]);
 
-  const clip = useMemo(() => {
-    const remapped = remapAnimationToVrm(vrm, fbx);
-    if (!remapped) return null;
-    remapped.tracks = remapped.tracks.filter((track) => !(track instanceof THREE.VectorKeyframeTrack));
-    return remapped;
-  }, [fbx, vrm]);
-
-  useEffect(() => {
-    if (!clip) return;
-    const mixer = new THREE.AnimationMixer(renderScene);
-    const action = mixer.clipAction(clip);
-    action.setLoop(THREE.LoopRepeat, Infinity);
-    action.reset().fadeIn(0.16).play();
-    mixerRef.current = mixer;
-    actionRef.current = action;
-
-    return () => {
-      action.fadeOut(0.12);
-      action.stop();
-      mixer.stopAllAction();
-      mixer.uncacheRoot(renderScene);
-    };
-  }, [clip, renderScene]);
-
   useFrame((state, delta) => {
-    mixerRef.current?.update(delta);
-    if (!reflection) {
-      vrm.update(delta);
-    }
+    if (!reflection) vrm.update(delta);
 
     if (groupRef.current) {
-      groupRef.current.position.y = (reflection ? -0.56 : -0.36) + Math.abs(Math.sin(state.clock.elapsedTime * 7.2)) * 0.009;
+      const hop = Math.abs(Math.sin(state.clock.elapsedTime * 7.2)) * (reflection ? 0.008 : 0.012);
+      groupRef.current.position.y = (reflection ? RUNNER_REFLECTION_Y : RUNNER_BASE_Y) + hop;
       groupRef.current.rotation.y = Math.PI / 2 + Math.sin(state.clock.elapsedTime * 0.28) * 0.025;
     }
   });
@@ -126,11 +127,18 @@ function CoryRunner({ reflection = false }: { reflection?: boolean }) {
   return (
     <group
       ref={groupRef}
-      position={[0, reflection ? -0.56 : -0.36, reflection ? 0.12 : 0.2]}
+      position={[0, reflection ? RUNNER_REFLECTION_Y : RUNNER_BASE_Y, reflection ? 0.1 : 0.12]}
       rotation={[0, Math.PI / 2, 0]}
-      scale={[0.33, reflection ? -0.24 : 0.33, 0.33]}
+      scale={[1, reflection ? -0.82 : 1, 1]}
     >
-      <primitive object={renderScene} />
+      <group position={normalization.offset}>
+        <primitive object={renderScene} />
+        {!reflection ? (
+          <Suspense fallback={null}>
+            <CoryAnimationDriver vrm={vrm} />
+          </Suspense>
+        ) : null}
+      </group>
     </group>
   );
 }
@@ -143,7 +151,8 @@ export const LoadingSky = memo(function LoadingSky() {
       dpr={[1, 1.5]}
       gl={{ antialias: false, alpha: false, powerPreference: 'high-performance' }}
     >
-      <Environment files={publicUrl('assets/loading/HDR_IntoTheClouds__38_.HDR')} background backgroundRotation={[0, 90, 0]} />
+      <Environment files={publicUrl(LOADING_HDR_PATH)} background backgroundRotation={[0, Math.PI / 2, 0]} />
+      <SubtleSkyDrift />
       <Preload all />
     </Canvas>
   );
@@ -153,22 +162,19 @@ const LoadingWorld = memo(function LoadingWorld() {
   return (
     <Canvas
       className="loading-canvas"
-      camera={{ position: [0, 0.68, 6.25], fov: 34 }}
+      camera={{ position: [0, 3.2, 28], fov: 24 }}
       dpr={[1, 2]}
       shadows
       gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
     >
-      <ambientLight intensity={0.015} />
-      <directionalLight position={[-3.4, 2.2, -4.2]} intensity={0.28} castShadow />
-      <directionalLight position={[2.8, 1.2, -3.6]} intensity={0.05} />
-      <Environment files={publicUrl('assets/loading/HDR_IntoTheClouds__38_.HDR')} environmentIntensity={0.025} />
-      <CoryRunner reflection />
-      <CoryRunner />
-      <TorusSignal />
-      <EffectComposer>
-        <Bloom luminanceThreshold={0.25} intensity={0.62} mipmapBlur />
-        <Vignette offset={0.2} darkness={0.12} />
-      </EffectComposer>
+      <ambientLight intensity={0.035} />
+      <hemisphereLight args={['#a8f7ff', '#071112', 0.06]} />
+      <directionalLight position={[-3.4, 2.2, -4.2]} intensity={0.34} castShadow />
+      <directionalLight position={[2.8, 1.2, -3.6]} intensity={0.08} />
+      <Suspense fallback={null}>
+        <CoryRunner reflection />
+        <CoryRunner />
+      </Suspense>
       <Preload all />
     </Canvas>
   );

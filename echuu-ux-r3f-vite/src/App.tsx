@@ -1,4 +1,4 @@
-import { type ChangeEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, type ChangeEvent, type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Camera, Mic2, Play, RotateCcw, SendHorizontal, Wifi } from 'lucide-react';
 import LoadingWorld, { LoadingSky } from './components/LoadingWorld';
 import { OnboardingStage } from './components/onboarding/OnboardingStage';
@@ -25,6 +25,15 @@ import { publicUrl } from './lib/publicUrl';
 
 const voices = ['Cory soft JP', 'Angel bright EN', 'Night radio ZH'];
 const streamRoomAsset = (file: string) => publicUrl(`figma/stream-room/${file}`);
+const OPENING_LOADING_DURATION_MS = 30000;
+const OPENING_LOADING_PROGRESS_END = 0.86;
+const OPENING_LISSAJOUS_INTRO_MS = 1500;
+const DEFAULT_LOADING_COLOR = {
+  brightness: 1,
+  contrast: 1.06,
+  saturation: 1.12,
+  hue: 0,
+};
 const streamerTools = [
   { id: 'character', label: 'Character Setting', icon: streamRoomAsset('tool-character.png') },
   { id: 'live', label: 'Live Setting', icon: streamRoomAsset('tool-tv.png') },
@@ -83,35 +92,306 @@ function usePreviewHotkeys(setStageId: (id: StageId) => void, next: () => void, 
 }
 
 function LoadingStage({ onComplete }: { onComplete: () => void }) {
+  const [colorPanelOpen, setColorPanelOpen] = useState(false);
+  const [color, setColor] = useState(DEFAULT_LOADING_COLOR);
+
   useEffect(() => {
-    const timer = window.setTimeout(onComplete, 9200);
+    const timer = window.setTimeout(onComplete, OPENING_LOADING_DURATION_MS);
     return () => window.clearTimeout(timer);
   }, [onComplete]);
 
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target?.tagName === 'INPUT' || target?.tagName === 'TEXTAREA') return;
+      if (event.key.toLowerCase() === 'c') {
+        event.preventDefault();
+        setColorPanelOpen((current) => !current);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   return (
     <section className="screen loading-screen">
-      <div className="loading-design-frame">
+      <div
+        className="loading-design-frame"
+        style={{
+          '--loading-brightness': color.brightness,
+          '--loading-contrast': color.contrast,
+          '--loading-saturation': color.saturation,
+          '--loading-hue': `${color.hue}deg`,
+        } as CSSProperties}
+      >
+        <div className="loading-scene-layer" aria-hidden="true">
+          <Suspense fallback={<div className="loading-sky-fallback" />}>
+            <LoadingSky />
+          </Suspense>
+        </div>
         <div className="loading-sky-soften" />
-        <LoadingWorld />
         <div className="loading-vrm-reflection" />
-        <div className="loading-halo-ring" />
         <div className="loading-reveal-mask" aria-hidden="true">
           <span className="loading-mask-panel loading-mask-top" />
           <span className="loading-mask-panel loading-mask-bottom" />
           <span className="loading-mask-panel loading-mask-left" />
           <span className="loading-mask-panel loading-mask-right" />
         </div>
+        <LoadingLissajousCurve />
         <div className="loading-year">2025-2026</div>
         <div className="loading-progress">
           <span />
         </div>
+        <LoadingWorld />
         <div className="loading-narration">「……聞こえる？今、あなたを見つけた。」</div>
+        {colorPanelOpen ? (
+          <LoadingColorTuner
+            value={color}
+            onChange={setColor}
+            onReset={() => setColor(DEFAULT_LOADING_COLOR)}
+            onClose={() => setColorPanelOpen(false)}
+          />
+        ) : (
+          <button type="button" className="loading-color-shortcut" onClick={() => setColorPanelOpen(true)} title="Open color tuner (C)">
+            Color C
+          </button>
+        )}
       </div>
       <button className="primary floating-next" onClick={onComplete}>
         Skip opening <ArrowRight size={16} />
       </button>
     </section>
   );
+}
+
+function LoadingColorTuner({
+  value,
+  onChange,
+  onReset,
+  onClose,
+}: {
+  value: typeof DEFAULT_LOADING_COLOR;
+  onChange: (next: typeof DEFAULT_LOADING_COLOR) => void;
+  onReset: () => void;
+  onClose: () => void;
+}) {
+  const update = (key: keyof typeof DEFAULT_LOADING_COLOR, next: number) => {
+    onChange({ ...value, [key]: next });
+  };
+
+  return (
+    <aside className="loading-color-tuner" aria-label="Loading color tuner">
+      <div className="loading-color-tuner__head">
+        <div>
+          <b>Loading Color</b>
+          <span>Press C</span>
+        </div>
+        <button type="button" onClick={onClose} aria-label="Close loading color tuner">×</button>
+      </div>
+      <LoadingColorSlider label="Brightness" value={value.brightness} min={0.65} max={1.35} step={0.01} onChange={(next) => update('brightness', next)} />
+      <LoadingColorSlider label="Contrast" value={value.contrast} min={0.75} max={1.45} step={0.01} onChange={(next) => update('contrast', next)} />
+      <LoadingColorSlider label="Saturation" value={value.saturation} min={0.6} max={1.65} step={0.01} onChange={(next) => update('saturation', next)} />
+      <LoadingColorSlider label="Hue" value={value.hue} min={-40} max={40} step={1} suffix="deg" onChange={(next) => update('hue', next)} />
+      <button type="button" className="loading-color-tuner__reset" onClick={onReset}>Reset</button>
+    </aside>
+  );
+}
+
+function LoadingColorSlider({
+  label,
+  value,
+  min,
+  max,
+  step,
+  suffix = '',
+  onChange,
+}: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  suffix?: string;
+  onChange: (next: number) => void;
+}) {
+  return (
+    <label className="loading-color-slider">
+      <span>
+        {label}
+        <b>{value.toFixed(step >= 1 ? 0 : 2)}{suffix}</b>
+      </span>
+      <input
+        type="range"
+        value={value}
+        min={min}
+        max={max}
+        step={step}
+        onChange={(event) => onChange(Number(event.target.value))}
+      />
+    </label>
+  );
+}
+
+function LoadingLissajousCurve() {
+  const svgRef = useRef<SVGSVGElement>(null);
+  const pathRef = useRef<SVGPathElement>(null);
+
+  useEffect(() => {
+    let frameId = 0;
+    const startedAt = performance.now();
+
+    const tick = (now: number) => {
+      const elapsed = (now - startedAt) % OPENING_LOADING_DURATION_MS;
+      const progress = elapsed / OPENING_LOADING_DURATION_MS;
+      const shape = getLoadingLissajousShape(progress, elapsed);
+
+      if (pathRef.current) {
+        pathRef.current.setAttribute('d', generateLoadingLissajousPath(shape));
+        pathRef.current.style.strokeWidth = `${shape.strokeWidth}`;
+        pathRef.current.style.opacity = `${shape.opacity}`;
+      }
+      if (svgRef.current) {
+        svgRef.current.style.setProperty('--loading-lissajous-scale', `${shape.scale}`);
+        svgRef.current.style.setProperty('--loading-lissajous-opacity', `${shape.opacity}`);
+        svgRef.current.style.setProperty('--loading-lissajous-glow', `${shape.glow}`);
+      }
+
+      frameId = window.requestAnimationFrame(tick);
+    };
+
+    frameId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(frameId);
+  }, []);
+
+  return (
+    <svg
+      ref={svgRef}
+      className="loading-lissajous-curve"
+      viewBox="0 0 100 100"
+      role="img"
+      aria-labelledby="loading-lissajous-title loading-lissajous-desc"
+      preserveAspectRatio="none"
+    >
+      <title id="loading-lissajous-title">Opening loading Lissajous curve</title>
+      <desc id="loading-lissajous-desc">A staged glowing curve that draws, breathes, bursts, settles, and opens the loading scene.</desc>
+      <path ref={pathRef} />
+    </svg>
+  );
+}
+
+function getLoadingLissajousShape(progress: number, elapsedMs: number) {
+  const loadingProgress = Math.min(progress / OPENING_LOADING_PROGRESS_END, 1);
+  const introProgress = Math.min(elapsedMs / OPENING_LISSAJOUS_INTRO_MS, 1);
+  const burstProgress = Math.max((progress - OPENING_LOADING_PROGRESS_END) / (1 - OPENING_LOADING_PROGRESS_END), 0);
+  const overlap = 0.15;
+  const ratios = [
+    { a: 1, b: 1 },
+    { a: 1, b: 2 },
+    { a: 1, b: 3 },
+  ];
+  let freqX = 1;
+  let freqY = 1;
+  let phase = 0;
+  let drawLimit = Math.PI * 2 + overlap;
+  let scale = 1;
+  let opacity = 0.98;
+  let glow = 30;
+  let strokeWidth = 3.8;
+
+  if (introProgress < 1) {
+    const t = easeOutCubic(introProgress);
+    drawLimit = (Math.PI * 2 + overlap) * t;
+    opacity = 0.75 + t * 0.2;
+    glow = 30;
+  } else if (loadingProgress < 1) {
+    drawLimit = Math.PI * 2 + overlap;
+    freqX = 1;
+    freqY = 1;
+    phase = elapsedMs * 0.0015;
+    glow = 30;
+  } else {
+    if (burstProgress < 0.55) {
+      const currentFrame = burstProgress / 0.55 * 750;
+      const segmentLength = 325;
+      const lineIndex = Math.min(2, Math.floor(currentFrame / segmentLength));
+      const remainder = Math.min(currentFrame % segmentLength, lineIndex >= 2 ? 299 : segmentLength);
+      if (remainder < 300) {
+        const localProgress = remainder / 299;
+        freqX = ratios[lineIndex].a;
+        freqY = ratios[lineIndex].b;
+        phase = lerp(0, Math.PI, localProgress);
+      } else {
+        const transProgress = easeInOutCubic((remainder - 300) / 25);
+        const nextLineIndex = Math.min(lineIndex + 1, 2);
+        freqX = lerp(ratios[lineIndex].a, ratios[nextLineIndex].a, transProgress);
+        freqY = lerp(ratios[lineIndex].b, ratios[nextLineIndex].b, transProgress);
+        phase = lerp(Math.PI, 0, transProgress);
+      }
+      glow = lerp(30, 45, (remainder % segmentLength) / segmentLength);
+    } else if (burstProgress < 0.78) {
+      const settleProgress = easeInOutCubic((burstProgress - 0.55) / 0.23);
+      freqX = 1;
+      freqY = lerp(3, 1, settleProgress);
+      phase = lerp(Math.PI, Math.PI / 2, settleProgress);
+      glow = lerp(45, 55, settleProgress);
+    } else {
+      const zoomProgress = (burstProgress - 0.78) / 0.22;
+      freqX = 1;
+      freqY = 1;
+      phase = Math.PI / 2;
+      if (zoomProgress < 0.2) {
+        const antProgress = easeInOutCubic(zoomProgress / 0.2);
+        scale = lerp(1, 0.83, antProgress);
+        glow = lerp(55, 75, antProgress);
+      } else {
+        const blowProgress = easeOutQuint((zoomProgress - 0.2) / 0.8);
+        scale = lerp(0.83, 2.9, blowProgress);
+        glow = lerp(75, 0, blowProgress);
+        opacity = lerp(0.98, 0, blowProgress);
+      }
+    }
+  }
+
+  return { freqX, freqY, phase, drawLimit, scale, opacity, glow, strokeWidth };
+}
+
+function generateLoadingLissajousPath({
+  freqX,
+  freqY,
+  phase,
+  drawLimit,
+}: {
+  freqX: number;
+  freqY: number;
+  phase: number;
+  drawLimit: number;
+}) {
+  const samples = 260;
+  let path = '';
+  for (let i = 0; i <= samples; i += 1) {
+    const t = (i / samples) * Math.max(drawLimit, 0.001);
+    const x = Math.sin(freqX * t + Math.PI / 2 + phase) * 32 + 50;
+    const y = Math.sin(freqY * t) * 42 + 50;
+    path += i === 0 ? `M ${x.toFixed(3)} ${y.toFixed(3)}` : ` L ${x.toFixed(3)} ${y.toFixed(3)}`;
+  }
+  return path;
+}
+
+function lerp(from: number, to: number, progress: number) {
+  return from + (to - from) * progress;
+}
+
+function easeOutCubic(value: number) {
+  return 1 - Math.pow(1 - Math.min(Math.max(value, 0), 1), 3);
+}
+
+function easeInOutCubic(value: number) {
+  const t = Math.min(Math.max(value, 0), 1);
+  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+}
+
+function easeOutQuint(value: number) {
+  return 1 - Math.pow(1 - Math.min(Math.max(value, 0), 1), 5);
 }
 
 function LandingStage({

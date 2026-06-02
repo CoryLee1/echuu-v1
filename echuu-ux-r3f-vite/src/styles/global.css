@@ -323,6 +323,14 @@ button {
 }
 
 .loading-design-frame {
+  --loading-brightness: 1;
+  --loading-contrast: 1.06;
+  --loading-saturation: 1.12;
+  --loading-hue: 0deg;
+  --loading-window-size: clamp(112px, 7.2vw, 150px);
+  --loading-window-top: 40.35%;
+  --loading-window-side: calc((100vw - var(--loading-window-size)) / 2);
+  --loading-window-bottom-start: calc(var(--loading-window-top) + var(--loading-window-size));
   position: absolute;
   inset: 0;
   width: 100vw;
@@ -331,28 +339,36 @@ button {
   transform: none;
   overflow: hidden;
   background: transparent;
-  filter: saturate(1.12) contrast(1.06);
+  filter:
+    brightness(var(--loading-brightness))
+    contrast(var(--loading-contrast))
+    saturate(var(--loading-saturation))
+    hue-rotate(var(--loading-hue));
 }
 
 .loading-canvas {
   position: absolute !important;
   inset: 0;
-  z-index: 5;
-  filter: brightness(0.58) contrast(1.18);
+  z-index: 10;
+  filter:
+    brightness(0.64)
+    contrast(1.12)
+    drop-shadow(0 0 8px rgba(139, 255, 234, 0.22))
+    drop-shadow(0 0 20px rgba(72, 211, 255, 0.1));
   pointer-events: none;
 }
 
 .loading-vrm-reflection {
   position: absolute;
-  z-index: 6;
-  left: 44.9%;
-  top: 59.3%;
+  z-index: 9;
+  left: 50%;
+  top: 59.55%;
   width: 10.5%;
-  height: 16.5%;
+  height: 19%;
   background: url("/figma/loading/loading-avatar-reflection.png") center top / contain no-repeat;
-  opacity: 0.18;
-  filter: blur(1.1px) brightness(0.48);
-  transform: translateX(-50%) scaleX(0.72) scaleY(0.58);
+  opacity: 0.32;
+  filter: blur(0.85px) brightness(0.72) saturate(1.24);
+  transform: translateX(-50%) scaleX(0.78) scaleY(0.64);
   transform-origin: top center;
   mix-blend-mode: multiply;
   pointer-events: none;
@@ -367,11 +383,36 @@ button {
   background: #3f92ff;
 }
 
+.loading-scene-layer::before,
+.loading-sky-fallback {
+  position: absolute;
+  inset: -6%;
+  z-index: 0;
+  content: "";
+  background:
+    radial-gradient(ellipse at 52% 42%, rgba(180, 225, 255, 0.32), rgba(85, 173, 221, 0.18) 42%, rgba(42, 112, 154, 0.12) 72%),
+    linear-gradient(180deg, rgba(169, 214, 255, 0.16), rgba(73, 166, 213, 0.2));
+  filter:
+    blur(1.2px)
+    saturate(calc(var(--loading-saturation) * 0.9))
+    brightness(calc(var(--loading-brightness) * 1.08))
+    contrast(calc(var(--loading-contrast) * 0.94));
+  transform: scale(1.03);
+}
+
+.loading-sky-fallback {
+  z-index: 1;
+}
+
 .loading-sky-canvas {
   position: absolute !important;
   inset: 0;
-  z-index: 1;
-  filter: blur(2px) saturate(1.06) brightness(1.08);
+  z-index: 2;
+  filter:
+    blur(2px)
+    saturate(calc(var(--loading-saturation) * 0.95))
+    brightness(calc(var(--loading-brightness) * 1.08))
+    contrast(calc(var(--loading-contrast) * 0.98));
   transform: scale(1.035);
   pointer-events: none;
 }
@@ -389,7 +430,7 @@ button {
 
 .loading-reveal-mask {
   position: absolute;
-  z-index: 7;
+  z-index: 4;
   inset: 0;
   pointer-events: none;
 }
@@ -409,44 +450,37 @@ button {
 
 .loading-mask-left,
 .loading-mask-right {
-  top: 38.6%;
-  height: 10.56%;
+  top: var(--loading-window-top);
+  height: var(--loading-window-size);
 }
 
 .loading-mask-top {
   top: 0;
-  height: 38.6%;
-  animation: loadingMaskTop 9.2s cubic-bezier(0.2, 0.82, 0.2, 1) forwards;
+  height: var(--loading-window-top);
+  animation: loadingMaskTop 30s cubic-bezier(0.2, 0.82, 0.2, 1) forwards;
 }
 
 .loading-mask-bottom {
-  top: 49.16%;
-  height: 50.84%;
-  animation: loadingMaskBottom 9.2s cubic-bezier(0.2, 0.82, 0.2, 1) forwards;
+  top: var(--loading-window-bottom-start);
+  height: calc(100% - var(--loading-window-bottom-start));
+  animation: loadingMaskBottom 30s cubic-bezier(0.2, 0.82, 0.2, 1) forwards;
 }
 
 .loading-mask-left {
   left: 0;
-  width: 47.03%;
-  animation: loadingMaskLeft 9.2s cubic-bezier(0.2, 0.82, 0.2, 1) forwards;
+  width: var(--loading-window-side);
+  animation: loadingMaskLeft 30s cubic-bezier(0.2, 0.82, 0.2, 1) forwards;
 }
 
 .loading-mask-right {
-  left: 52.96%;
-  width: 47.04%;
-  animation: loadingMaskRight 9.2s cubic-bezier(0.2, 0.82, 0.2, 1) forwards;
+  left: calc(var(--loading-window-side) + var(--loading-window-size));
+  width: var(--loading-window-side);
+  animation: loadingMaskRight 30s cubic-bezier(0.2, 0.82, 0.2, 1) forwards;
 }
 
 @keyframes loadingMaskTop {
-  0%, 36% {
-    height: 38.6%;
-    opacity: 1;
-  }
-  55% {
-    height: 40.48%;
-  }
-  74% {
-    height: 31.07%;
+  0%, 86% {
+    height: var(--loading-window-top);
     opacity: 1;
   }
   92% {
@@ -460,18 +494,9 @@ button {
 }
 
 @keyframes loadingMaskBottom {
-  0%, 36% {
-    top: 49.16%;
-    height: 50.84%;
-    opacity: 1;
-  }
-  55% {
-    top: 54.02%;
-    height: 45.98%;
-  }
-  74% {
-    top: 63.61%;
-    height: 36.39%;
+  0%, 86% {
+    top: var(--loading-window-bottom-start);
+    height: calc(100% - var(--loading-window-bottom-start));
     opacity: 1;
   }
   92% {
@@ -487,24 +512,11 @@ button {
 }
 
 @keyframes loadingMaskLeft {
-  0%, 36% {
+  0%, 86% {
     left: 0;
-    top: 38.6%;
-    width: 47.03%;
-    height: 10.56%;
-    opacity: 1;
-  }
-  55% {
-    left: 0;
-    top: 40.48%;
-    width: 0;
-    height: 13.54%;
-  }
-  74% {
-    left: 0;
-    top: 31.07%;
-    width: 0;
-    height: 32.54%;
+    top: var(--loading-window-top);
+    width: var(--loading-window-side);
+    height: var(--loading-window-size);
     opacity: 1;
   }
   92% {
@@ -524,24 +536,11 @@ button {
 }
 
 @keyframes loadingMaskRight {
-  0%, 36% {
-    left: 52.96%;
-    top: 38.6%;
-    width: 47.04%;
-    height: 10.56%;
-    opacity: 1;
-  }
-  55% {
-    left: 100%;
-    top: 40.48%;
-    width: 0;
-    height: 13.54%;
-  }
-  74% {
-    left: 100%;
-    top: 31.07%;
-    width: 0;
-    height: 32.54%;
+  0%, 86% {
+    left: calc(var(--loading-window-side) + var(--loading-window-size));
+    top: var(--loading-window-top);
+    width: var(--loading-window-side);
+    height: var(--loading-window-size);
     opacity: 1;
   }
   92% {
@@ -560,51 +559,58 @@ button {
   }
 }
 
-.loading-halo-ring {
+.loading-lissajous-curve {
+  --loading-lissajous-scale: 1;
+  --loading-lissajous-opacity: 0.98;
+  --loading-lissajous-glow: 34;
   position: absolute;
-  z-index: 3;
-  left: 46.85%;
-  top: 47.03%;
-  width: 6.18%;
-  height: 5.21%;
-  border: max(2px, 0.29vw) solid rgba(236, 255, 248, 0.92);
-  border-radius: 50%;
+  z-index: 7;
+  left: var(--loading-window-side);
+  top: var(--loading-window-top);
+  width: var(--loading-window-size);
+  height: var(--loading-window-size);
+  overflow: visible;
+  pointer-events: none;
   mix-blend-mode: plus-lighter;
-  box-shadow: 0 4px 10.8px 5px rgba(161, 228, 255, 0.46);
-  transform: rotate(-47deg);
-  animation: loadingHaloGrow 9.2s cubic-bezier(0.18, 0.86, 0.18, 1) forwards;
+  filter:
+    drop-shadow(0 0 calc(var(--loading-lissajous-glow) * 0.22px) rgba(139, 255, 234, 0.3))
+    drop-shadow(0 0 calc(var(--loading-lissajous-glow) * 0.58px) rgba(255, 255, 255, 0.3));
+  opacity: var(--loading-lissajous-opacity);
+  transform: rotate(-35deg) scale(var(--loading-lissajous-scale));
+  transform-origin: center;
+  animation: loadingLissajousGrow 30s cubic-bezier(0.18, 0.86, 0.18, 1) forwards;
 }
 
-@keyframes loadingHaloGrow {
-  0%, 36% {
-    left: 46.85%;
-    top: 47.03%;
-    width: 6.18%;
-    height: 5.21%;
-    border-width: max(2px, 0.29vw);
-    opacity: 0.94;
+.loading-lissajous-curve path {
+  fill: none;
+  stroke: rgba(246, 255, 252, 0.96);
+  stroke-width: 3.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+@keyframes loadingLissajousGrow {
+  0%, 86% {
+    left: var(--loading-window-side);
+    top: var(--loading-window-top);
+    width: var(--loading-window-size);
+    height: var(--loading-window-size);
+    transform: rotate(-35deg) scale(calc(var(--loading-lissajous-scale) * 0.72));
   }
-  55% {
-    left: 46.91%;
-    top: 47.94%;
-    width: 6.18%;
-    height: 5.21%;
-    border-width: max(2px, 0.29vw);
-  }
-  74% {
-    left: 45.02%;
-    top: 43.92%;
-    width: 9.88%;
-    height: 8.33%;
-    border-width: max(3px, 0.34vw);
+  90% {
+    left: var(--loading-window-side);
+    top: var(--loading-window-top);
+    width: var(--loading-window-size);
+    height: var(--loading-window-size);
+    transform: rotate(-35deg) scale(calc(var(--loading-lissajous-scale) * 0.88));
   }
   100% {
-    left: 23.2%;
-    top: 24.2%;
-    width: 53.6%;
-    height: 45.2%;
-    border-width: max(7px, 0.58vw);
-    opacity: 0.98;
+    left: 24%;
+    top: 12.8%;
+    width: 52%;
+    height: 75%;
+    transform: rotate(-35deg) scale(var(--loading-lissajous-scale));
   }
 }
 
@@ -618,7 +624,7 @@ button {
 }
 
 .loading-year {
-  z-index: 8;
+  z-index: 9;
   top: 33.37%;
   width: 12.57%;
   color: #ffffff;
@@ -627,7 +633,7 @@ button {
   line-height: 1;
   letter-spacing: 2.71em;
   white-space: nowrap;
-  animation: loadingYearMove 9.2s ease forwards;
+  animation: loadingYearMove 30s ease forwards;
 }
 
 @keyframes loadingYearMove {
@@ -648,15 +654,15 @@ button {
 }
 
 .loading-progress {
-  z-index: 8;
-  top: 54.86%;
-  width: 14.91%;
-  height: 1px;
+  z-index: 9;
+  top: 59%;
+  width: 17.2%;
+  height: 2px;
   border-radius: 999px;
   background: #d9d9d9;
   overflow: hidden;
   mix-blend-mode: plus-lighter;
-  animation: loadingProgressMove 9.2s ease forwards;
+  animation: loadingProgressMove 30s ease forwards;
 }
 
 .loading-progress span {
@@ -665,20 +671,16 @@ button {
   height: 100%;
   border-radius: 999px;
   background: #8bffea;
-  animation: loadingProgressFill 9.2s ease forwards;
+  animation: loadingProgressFill 30s ease forwards;
 }
 
 @keyframes loadingProgressMove {
-  0%, 36% {
-    top: 54.86%;
-    background: #d9d9d9;
-  }
-  55%, 74% {
-    top: 59.46%;
+  0%, 86% {
+    top: 59%;
     background: #d9d9d9;
   }
   100% {
-    top: 59.46%;
+    top: 59%;
     background: #868686;
   }
 }
@@ -688,7 +690,11 @@ button {
     width: 0;
     background: #8bffea;
   }
-  34%, 74% {
+  70% {
+    width: 78%;
+    background: #8bffea;
+  }
+  86% {
     width: 100%;
     background: #8bffea;
   }
@@ -716,6 +722,115 @@ button {
 
 .loading-screen .floating-next {
   display: none;
+}
+
+.loading-color-shortcut {
+  position: absolute;
+  right: 24px;
+  top: 24px;
+  z-index: 20;
+  height: 34px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 999px;
+  padding: 0 12px;
+  background: rgba(10, 14, 18, 0.48);
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0;
+  cursor: pointer;
+  backdrop-filter: blur(18px) saturate(130%);
+  -webkit-backdrop-filter: blur(18px) saturate(130%);
+}
+
+.loading-color-tuner {
+  position: absolute;
+  right: 24px;
+  top: 24px;
+  z-index: 21;
+  width: min(280px, calc(100vw - 48px));
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 10px;
+  padding: 12px;
+  background: rgba(10, 14, 18, 0.58);
+  color: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.28);
+  backdrop-filter: blur(22px) saturate(135%);
+  -webkit-backdrop-filter: blur(22px) saturate(135%);
+}
+
+.loading-color-tuner__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.loading-color-tuner__head b,
+.loading-color-tuner__head span {
+  display: block;
+}
+
+.loading-color-tuner__head b {
+  font-size: 12px;
+  line-height: 1.2;
+}
+
+.loading-color-tuner__head span {
+  margin-top: 2px;
+  color: rgba(255, 255, 255, 0.52);
+  font-size: 10px;
+}
+
+.loading-color-tuner__head button {
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.82);
+  cursor: pointer;
+}
+
+.loading-color-slider {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.loading-color-slider span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: rgba(255, 255, 255, 0.66);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.loading-color-slider b {
+  color: rgba(255, 255, 255, 0.9);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.loading-color-slider input {
+  width: 100%;
+  accent-color: #8bffea;
+}
+
+.loading-color-tuner__reset {
+  width: 100%;
+  height: 30px;
+  margin-top: 12px;
+  border: 1px solid rgba(139, 255, 234, 0.25);
+  border-radius: 8px;
+  background: rgba(139, 255, 234, 0.1);
+  color: rgba(255, 255, 255, 0.86);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
 }
 
 .loading-caption {
