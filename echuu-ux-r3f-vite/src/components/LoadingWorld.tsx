@@ -13,6 +13,9 @@ import { computeAvatarNormalization } from './lab/viewport/avatarNormalization';
 const RUNNER_BASE_Y = -1.08;
 const RUNNER_REFLECTION_Y = -2.02;
 const LOADING_HDR_PATH = 'assets/loading/HDR_IntoTheClouds.hdr';
+/** Shared sky: one full HDR revolution every N seconds (Y axis). Lower = faster. */
+const SKY_HDR_REVOLUTION_SECONDS = 60;
+const SKY_HDR_INITIAL_Y = Math.PI / 2;
 
 function CoryAnimationDriver({ vrm }: { vrm: VRM }) {
   const fbx = useLoader(FBXLoader, publicUrl('assets/loading/Running.fbx'));
@@ -45,34 +48,20 @@ function CoryAnimationDriver({ vrm }: { vrm: VRM }) {
 }
 
 function SubtleSkyDrift() {
-  const { camera, scene } = useThree();
+  const { camera } = useThree();
+  const angularSpeed = (Math.PI * 2) / SKY_HDR_REVOLUTION_SECONDS;
 
   useFrame((state) => {
-    const rotatingScene = scene as THREE.Scene & {
-      backgroundRotation?: THREE.Euler | unknown;
-      environmentRotation?: THREE.Euler | unknown;
-    };
     const elapsed = state.clock.elapsedTime;
-    const backgroundY = Math.PI / 2 + elapsed * 0.42;
-    const environmentY = Math.PI / 2 + elapsed * 0.16;
-    const backgroundRotation =
-      rotatingScene.backgroundRotation instanceof THREE.Euler ? rotatingScene.backgroundRotation : new THREE.Euler();
-    const environmentRotation =
-      rotatingScene.environmentRotation instanceof THREE.Euler ? rotatingScene.environmentRotation : new THREE.Euler();
-    backgroundRotation.set(0, backgroundY, 0);
-    environmentRotation.set(0, environmentY, 0);
-    rotatingScene.backgroundRotation = backgroundRotation;
-    rotatingScene.environmentRotation = environmentRotation;
-
-    // The sky canvas is background-only, so a tiny camera pan makes HDR drift
-    // visible even when the equirectangular map has soft, low-contrast clouds.
-    camera.rotation.set(0, Math.sin(elapsed * 0.08) * 0.08, 0);
+    const rotationY = SKY_HDR_INITIAL_Y + elapsed * angularSpeed;
+    // three@0.159 has no scene.backgroundRotation — rotate the sky camera instead.
+    camera.rotation.set(0, rotationY, 0);
   });
 
   return null;
 }
 
-function CoryRunner({ reflection = false }: { reflection?: boolean }) {
+function CoryRunner({ reflection = false, onReady }: { reflection?: boolean; onReady?: () => void }) {
   const gltf = useLoader(GLTFLoader, publicUrl('assets/loading/corynorootbone.vrm'), (loader) => {
     loader.register((parser) => new VRMLoaderPlugin(parser));
   });
@@ -102,6 +91,8 @@ function CoryRunner({ reflection = false }: { reflection?: boolean }) {
     return reflected;
   }, [reflection, vrm.scene]);
 
+  const readyRef = useRef(false);
+
   useEffect(() => {
     VRMUtils.removeUnnecessaryVertices(vrm.scene);
     VRMUtils.removeUnnecessaryJoints(vrm.scene);
@@ -112,7 +103,11 @@ function CoryRunner({ reflection = false }: { reflection?: boolean }) {
         child.receiveShadow = true;
       }
     });
-  }, [vrm]);
+    if (!reflection && !readyRef.current) {
+      readyRef.current = true;
+      onReady?.();
+    }
+  }, [onReady, reflection, vrm]);
 
   useFrame((state, delta) => {
     if (!reflection) vrm.update(delta);
@@ -151,14 +146,14 @@ export const LoadingSky = memo(function LoadingSky() {
       dpr={[1, 1.5]}
       gl={{ antialias: false, alpha: false, powerPreference: 'high-performance' }}
     >
-      <Environment files={publicUrl(LOADING_HDR_PATH)} background backgroundRotation={[0, Math.PI / 2, 0]} />
+      <Environment files={publicUrl(LOADING_HDR_PATH)} background backgroundRotation={[0, SKY_HDR_INITIAL_Y, 0]} />
       <SubtleSkyDrift />
       <Preload all />
     </Canvas>
   );
 });
 
-const LoadingWorld = memo(function LoadingWorld() {
+const LoadingWorld = memo(function LoadingWorld({ onRunnerReady }: { onRunnerReady?: () => void }) {
   return (
     <Canvas
       className="loading-canvas"
@@ -173,7 +168,7 @@ const LoadingWorld = memo(function LoadingWorld() {
       <directionalLight position={[2.8, 1.2, -3.6]} intensity={0.08} />
       <Suspense fallback={null}>
         <CoryRunner reflection />
-        <CoryRunner />
+        <CoryRunner onReady={onRunnerReady} />
       </Suspense>
       <Preload all />
     </Canvas>
