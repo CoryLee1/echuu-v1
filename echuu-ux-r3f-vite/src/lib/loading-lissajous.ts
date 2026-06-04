@@ -49,6 +49,33 @@ let burstEndFreqX = 1;
 let burstEndFreqY = 1;
 let burstEndPhase = 0;
 
+export function getHeroBrandLissajousShape(elapsedMs: number): LoadingLissajousShape {
+  const frame = elapsedMs / (1000 / 60);
+  const freqX = 1;
+  const phase = (frame * 0.015) % TWO_PI;
+  const rawFreqY = lerp(1, 3, 0);
+
+  let freqY = 1;
+  if (rawFreqY > 2.92) {
+    freqY = 3;
+  } else if (Math.abs(rawFreqY - 2) < 0.06) {
+    freqY = 2;
+  } else {
+    freqY = rawFreqY;
+  }
+
+  return {
+    freqX,
+    freqY,
+    phase,
+    drawLimit: TWO_PI + DRAW_OVERLAP,
+    scale: 1,
+    opacity: 0.98,
+    glow: 30,
+    strokeWidth: LISSAJOUS_STROKE_WIDTH,
+  };
+}
+
 export function getLoadingLissajousShape(elapsedMs: number): LoadingLissajousShape {
   const clampedElapsed = Math.max(0, elapsedMs);
   let freqX = 1;

@@ -616,14 +616,18 @@ button {
 }
 
 .loading-year {
+  --loading-year-tracking: 12px;
   z-index: 9;
   top: calc(var(--loading-window-top) - clamp(30px, 4.95vw, 70px));
-  width: var(--loading-window-size);
+  left: 0;
+  right: 0;
+  width: 100%;
+  transform: translateX(calc(var(--loading-year-tracking) / 2));
   color: #ffffff;
   font-size: clamp(7px, 0.72vw, 12px);
   font-weight: 500;
   line-height: 1;
-  letter-spacing: 0;
+  letter-spacing: var(--loading-year-tracking);
   white-space: nowrap;
   opacity: 0.92;
 }
@@ -1343,8 +1347,18 @@ button {
   width: 24px;
   height: 24px;
   display: block;
-  object-fit: contain;
+  flex-shrink: 0;
+  overflow: visible;
   pointer-events: none;
+  --hero-brand-lissajous-glow: 30;
+  filter:
+    drop-shadow(0 0 calc(var(--hero-brand-lissajous-glow) * 0.12px) rgba(255, 255, 255, 0.55))
+    drop-shadow(0 0 calc(var(--hero-brand-lissajous-glow) * 0.28px) rgba(139, 255, 234, 0.35));
+}
+
+.hero-brand__wing path {
+  vector-effect: non-scaling-stroke;
+  stroke-width: 1.35;
 }
 
 .hero-brand__title {

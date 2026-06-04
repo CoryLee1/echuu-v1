@@ -10,6 +10,7 @@ import { ReferenceStrip } from './components/ReferenceStrip';
 import { StageChrome } from './components/StageChrome';
 import { AudienceLiveRoom } from './components/AudienceLiveRoom';
 import { PlaygroundTopChrome } from './components/PlaygroundTopChrome';
+import { HeroBrandLissajousMark } from './components/HeroBrandLissajousMark';
 import { SiteFooterNote } from './components/SiteFooterNote';
 import { CreatorDashboard, type DashboardView } from './components/CreatorDashboard';
 import {
@@ -233,7 +234,7 @@ function LandingStage({
           <header className="thin-header landing-auth-thin-header">
             <span className="hero-tagline-left">{SITE_CHROME_HEADER.leftTagline}</span>
             <div className="hero-brand">
-              <img className="hero-brand__wing" src={LANDING_HERO_FIGMA_1146.wingMark} alt="" width={24} height={24} />
+              <HeroBrandLissajousMark className="hero-brand__wing" />
               <span className="hero-brand__title">{SITE_CHROME_HEADER.brandName} {SITE_CHROME_HEADER.brandSubtitle}</span>
             </div>
             <span className="hero-tagline-right">{SITE_CHROME_HEADER.rightTagline}</span>
@@ -334,7 +335,7 @@ function LandingStage({
           <header className="thin-header">
             <span className="hero-tagline-left">{SITE_CHROME_HEADER.leftTagline}</span>
             <div className="hero-brand">
-              <img className="hero-brand__wing" src={LANDING_HERO_FIGMA_1146.wingMark} alt="" width={24} height={24} />
+              <HeroBrandLissajousMark className="hero-brand__wing" />
               <span className="hero-brand__title">{SITE_CHROME_HEADER.brandName} {SITE_CHROME_HEADER.brandSubtitle}</span>
             </div>
             <span className="hero-tagline-right">{SITE_CHROME_HEADER.rightTagline}</span>
