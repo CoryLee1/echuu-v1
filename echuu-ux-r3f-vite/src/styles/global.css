@@ -77,19 +77,19 @@ button {
 }
 
 .shared-sky-backdrop .loading-sky-canvas {
-  filter: blur(2px) saturate(1.12) contrast(1.05) brightness(1.06);
+  filter: blur(2px);
   transform: scale(1.04);
 }
 
 .shared-sky-backdrop--landing .loading-sky-canvas {
-  filter: blur(2px) saturate(1.1) contrast(1.05) brightness(1.06);
+  filter: blur(2px);
   transform: scale(1.04);
 }
 
-/* Playground / 观众房：与内嵌 PlaygroundSky 观感对齐（根部仍为同一 Canvas，仅调色一致） */
+/* Playground / 观众房：与内嵌 PlaygroundSky 观感对齐（根部仍为同一 Canvas，仅 blur） */
 .shared-sky-backdrop--playground .loading-sky-canvas,
 .shared-sky-backdrop--live .loading-sky-canvas {
-  filter: saturate(1.1) brightness(1.06);
+  filter: blur(2px);
   transform: scale(1.08);
   transform-origin: center center;
 }
@@ -339,11 +339,21 @@ button {
   transform: none;
   overflow: hidden;
   background: transparent;
-  filter:
-    brightness(var(--loading-brightness))
-    contrast(var(--loading-contrast))
-    saturate(var(--loading-saturation))
-    hue-rotate(var(--loading-hue));
+}
+
+.app-grade-stack {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  will-change: filter;
+}
+
+.app-color-grade-svg {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
 }
 
 .loading-canvas {
@@ -351,10 +361,9 @@ button {
   inset: 0;
   z-index: 10;
   filter:
-    brightness(0.64)
-    contrast(1.12)
     drop-shadow(0 0 8px rgba(139, 255, 234, 0.22))
-    drop-shadow(0 0 20px rgba(72, 211, 255, 0.1));
+    drop-shadow(0 0 20px rgba(72, 211, 255, 0.1))
+    drop-shadow(0 0 34px rgba(139, 255, 234, 0.08));
   pointer-events: none;
 }
 
@@ -366,13 +375,18 @@ button {
   width: 10.5%;
   height: 19%;
   background: url("/figma/loading/loading-avatar-reflection.png") center top / contain no-repeat;
-  opacity: 0.32;
-  filter: blur(0.85px) brightness(0.72) saturate(1.24);
+  opacity: 0;
+  filter: blur(0.85px);
   transform: translateX(-50%) scaleX(0.78) scaleY(0.64);
   transform-origin: top center;
   mix-blend-mode: multiply;
   pointer-events: none;
   mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.62), rgba(0, 0, 0, 0));
+  transition: opacity 360ms ease-out;
+}
+
+.loading-design-frame.is-runner-ready .loading-vrm-reflection {
+  opacity: 0.32;
 }
 
 .loading-scene-layer {
@@ -392,11 +406,7 @@ button {
   background:
     radial-gradient(ellipse at 52% 42%, rgba(180, 225, 255, 0.32), rgba(85, 173, 221, 0.18) 42%, rgba(42, 112, 154, 0.12) 72%),
     linear-gradient(180deg, rgba(169, 214, 255, 0.16), rgba(73, 166, 213, 0.2));
-  filter:
-    blur(1.2px)
-    saturate(calc(var(--loading-saturation) * 0.9))
-    brightness(calc(var(--loading-brightness) * 1.08))
-    contrast(calc(var(--loading-contrast) * 0.94));
+  filter: blur(1.2px);
   transform: scale(1.03);
 }
 
@@ -408,11 +418,7 @@ button {
   position: absolute !important;
   inset: 0;
   z-index: 2;
-  filter:
-    blur(2px)
-    saturate(calc(var(--loading-saturation) * 0.95))
-    brightness(calc(var(--loading-brightness) * 1.08))
-    contrast(calc(var(--loading-contrast) * 0.98));
+  filter: blur(2px);
   transform: scale(1.035);
   pointer-events: none;
 }
@@ -479,83 +485,69 @@ button {
 }
 
 @keyframes loadingMaskTop {
-  0%, 86% {
+  0%, 76% {
     height: var(--loading-window-top);
     opacity: 1;
   }
-  92% {
-    height: 0;
+  86% {
+    height: var(--loading-window-top);
     opacity: 1;
   }
   100% {
     height: 0;
-    opacity: 0;
+    opacity: 1;
   }
 }
 
 @keyframes loadingMaskBottom {
-  0%, 86% {
+  0%, 76% {
     top: var(--loading-window-bottom-start);
     height: calc(100% - var(--loading-window-bottom-start));
     opacity: 1;
   }
-  92% {
-    top: 100%;
-    height: 0;
+  86% {
+    top: var(--loading-window-bottom-start);
+    height: calc(100% - var(--loading-window-bottom-start));
     opacity: 1;
   }
   100% {
     top: 100%;
     height: 0;
-    opacity: 0;
+    opacity: 1;
   }
 }
 
 @keyframes loadingMaskLeft {
-  0%, 86% {
+  0%, 76% {
     left: 0;
     top: var(--loading-window-top);
     width: var(--loading-window-side);
     height: var(--loading-window-size);
     opacity: 1;
   }
-  92% {
+  86%, 100% {
     left: 0;
-    top: 0;
     width: 0;
-    height: 100%;
+    top: var(--loading-window-top);
+    height: var(--loading-window-size);
     opacity: 1;
-  }
-  100% {
-    left: 0;
-    top: 0;
-    width: 0;
-    height: 100%;
-    opacity: 0;
   }
 }
 
 @keyframes loadingMaskRight {
-  0%, 86% {
+  0%, 76% {
     left: calc(var(--loading-window-side) + var(--loading-window-size));
     top: var(--loading-window-top);
     width: var(--loading-window-side);
     height: var(--loading-window-size);
     opacity: 1;
   }
-  92% {
+  86%, 100% {
     left: 100%;
-    top: 0;
+    top: var(--loading-window-top);
     width: 0;
-    height: 100%;
+    height: var(--loading-window-size);
     opacity: 1;
-  }
-  100% {
-    left: 100%;
-    top: 0;
-    width: 0;
-    height: 100%;
-    opacity: 0;
   }
 }
 
@@ -625,32 +617,15 @@ button {
 
 .loading-year {
   z-index: 9;
-  top: 33.37%;
-  width: 12.57%;
+  top: calc(var(--loading-window-top) - clamp(30px, 4.95vw, 70px));
+  width: var(--loading-window-size);
   color: #ffffff;
-  font-size: clamp(5px, 0.7vw, 12px);
+  font-size: clamp(7px, 0.72vw, 12px);
   font-weight: 500;
   line-height: 1;
-  letter-spacing: 2.71em;
+  letter-spacing: 0;
   white-space: nowrap;
-  animation: loadingYearMove 30s ease forwards;
-}
-
-@keyframes loadingYearMove {
-  0%, 36% {
-    top: 33.37%;
-    width: 12.57%;
-    font-size: clamp(5px, 0.47vw, 8px);
-    letter-spacing: 2.71em;
-    opacity: 0.76;
-  }
-  55%, 100% {
-    top: 37.97%;
-    width: 3.58%;
-    font-size: clamp(8px, 0.7vw, 12px);
-    letter-spacing: 0;
-    opacity: 0.92;
-  }
+  opacity: 0.92;
 }
 
 .loading-progress {
@@ -660,6 +635,9 @@ button {
   height: 2px;
   border-radius: 999px;
   background: #d9d9d9;
+  box-shadow:
+    0 0 10px rgba(139, 255, 234, 0.22),
+    0 0 24px rgba(139, 255, 234, 0.1);
   overflow: hidden;
   mix-blend-mode: plus-lighter;
   animation: loadingProgressMove 30s ease forwards;
@@ -724,11 +702,11 @@ button {
   display: none;
 }
 
-.loading-color-shortcut {
-  position: absolute;
+.app-color-shortcut {
+  position: fixed;
   right: 24px;
   top: 24px;
-  z-index: 20;
+  z-index: 1200;
   height: 34px;
   border: 1px solid rgba(255, 255, 255, 0.22);
   border-radius: 999px;
@@ -743,14 +721,16 @@ button {
   -webkit-backdrop-filter: blur(18px) saturate(130%);
 }
 
-.loading-color-tuner {
-  position: absolute;
+.app-color-tuner {
+  position: fixed;
   right: 24px;
   top: 24px;
-  z-index: 21;
-  width: min(280px, calc(100vw - 48px));
+  z-index: 1201;
+  width: min(410px, calc(100vw - 48px));
+  max-height: calc(100vh - 48px);
+  overflow: auto;
   border: 1px solid rgba(255, 255, 255, 0.22);
-  border-radius: 10px;
+  border-radius: 12px;
   padding: 12px;
   background: rgba(10, 14, 18, 0.58);
   color: rgba(255, 255, 255, 0.9);
@@ -759,7 +739,7 @@ button {
   -webkit-backdrop-filter: blur(22px) saturate(135%);
 }
 
-.loading-color-tuner__head {
+.app-color-tuner__head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -767,23 +747,23 @@ button {
   margin-bottom: 10px;
 }
 
-.loading-color-tuner__head b,
-.loading-color-tuner__head span {
+.app-color-tuner__head b,
+.app-color-tuner__head span {
   display: block;
 }
 
-.loading-color-tuner__head b {
+.app-color-tuner__head b {
   font-size: 12px;
   line-height: 1.2;
 }
 
-.loading-color-tuner__head span {
+.app-color-tuner__head span {
   margin-top: 2px;
   color: rgba(255, 255, 255, 0.52);
   font-size: 10px;
 }
 
-.loading-color-tuner__head button {
+.app-color-tuner__head button {
   width: 24px;
   height: 24px;
   border: 0;
@@ -793,13 +773,28 @@ button {
   cursor: pointer;
 }
 
-.loading-color-slider {
+.app-color-tuner__section {
+  display: grid;
+  gap: 4px;
+  padding: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.app-color-tuner__section--compact {
+  margin-top: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 10px;
+}
+
+.app-color-slider {
   display: grid;
   gap: 6px;
   margin-top: 10px;
 }
 
-.loading-color-slider span {
+.app-color-slider span {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -808,22 +803,167 @@ button {
   font-weight: 700;
 }
 
-.loading-color-slider b {
+.app-color-slider b {
   color: rgba(255, 255, 255, 0.9);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 10px;
   font-weight: 700;
 }
 
-.loading-color-slider input {
+.app-color-slider input {
   width: 100%;
   accent-color: #8bffea;
 }
 
-.loading-color-tuner__reset {
+.app-color-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  color: rgba(255, 255, 255, 0.76);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0;
+}
+
+.app-color-toggle input {
+  accent-color: #8bffea;
+}
+
+.app-color-wheel-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.app-color-wheel-card,
+.app-curve-editor {
+  min-width: 0;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.055);
+}
+
+.app-color-wheel-card {
+  display: grid;
+  justify-items: center;
+  gap: 7px;
+  padding: 8px;
+}
+
+.app-color-wheel-card__head,
+.app-curve-editor__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 8px;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.app-color-wheel-card__head button,
+.app-curve-editor__head button {
+  border: 0;
+  border-radius: 6px;
+  padding: 3px 6px;
+  background: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.66);
+  font-size: 9px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.app-hsv-wheel {
+  touch-action: none;
+}
+
+.app-color-wheel-card__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+}
+
+.app-color-wheel-card__chip span {
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35);
+}
+
+.app-color-wheel-card__chip code {
+  color: rgba(255, 255, 255, 0.68);
+  font-size: 9px;
+}
+
+.app-curve-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.app-curve-editor {
+  padding: 8px;
+}
+
+.app-curve-editor__canvas {
+  width: 100%;
+  height: 88px;
+  margin-top: 7px;
+  overflow: visible;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.app-curve-editor__canvas line {
+  stroke: rgba(255, 255, 255, 0.09);
+  stroke-width: 0.6;
+}
+
+.app-curve-editor__diagonal {
+  stroke: rgba(255, 255, 255, 0.16) !important;
+  stroke-dasharray: 2 2;
+}
+
+.app-curve-editor__anchors {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.18);
+  stroke-width: 0.8;
+  stroke-dasharray: 2 2;
+}
+
+.app-curve-editor__curve {
+  fill: none;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 5px rgba(139, 255, 234, 0.2));
+}
+
+.app-curve-editor__canvas circle {
+  stroke: rgba(8, 12, 14, 0.85);
+  stroke-width: 1.4;
+}
+
+.app-color-export {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.app-color-export > div {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.app-color-export button,
+.app-color-tuner__reset {
   width: 100%;
   height: 30px;
-  margin-top: 12px;
   border: 1px solid rgba(139, 255, 234, 0.25);
   border-radius: 8px;
   background: rgba(139, 255, 234, 0.1);
@@ -831,6 +971,20 @@ button {
   font-size: 11px;
   font-weight: 700;
   cursor: pointer;
+}
+
+.app-color-export textarea {
+  width: 100%;
+  min-height: 80px;
+  resize: vertical;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  padding: 8px;
+  background: rgba(0, 0, 0, 0.28);
+  color: rgba(255, 255, 255, 0.76);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 9px;
+  line-height: 1.35;
 }
 
 .loading-caption {
