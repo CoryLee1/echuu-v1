@@ -1914,9 +1914,7 @@ button {
 
 .landing-footer {
   z-index: 1;
-  display: flex;
-  justify-content: center;
-  align-items: flex-end;
+  display: block;
   width: 100%;
   min-height: calc(61px * var(--site-chrome-scale, 1));
   padding: 0;
@@ -1935,7 +1933,7 @@ button {
   min-height: 61px;
   margin-left: calc((100vw - 1348px * var(--site-chrome-scale, 1)) / 2);
   margin-right: 0;
-  padding: 0 429px;
+  padding: 0;
   font-size: 12px;
   transform: scale(var(--site-chrome-scale, 1));
   transform-origin: bottom left;
@@ -1949,7 +1947,8 @@ button {
 
 .landing-footer__copy {
   margin: 0;
-  width: 40.833em;
+  width: auto;
+  max-width: none;
   flex: 0 0 auto;
   text-align: center;
   font-family: var(--font-deco);
