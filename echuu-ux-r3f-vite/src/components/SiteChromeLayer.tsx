@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion';
+import { useSiteChromeScale } from '../hooks/useSiteChromeScale';
 import { getSiteChromeActions } from '../lib/siteChromeActions';
 import { LandingFooter } from './LandingFooter';
 import { LandingHeader } from './LandingHeader';
@@ -13,6 +14,7 @@ type SiteChromeLayerProps = {
 /** Loading 之后全站常驻顶栏 + 底栏（与 shared-sky 同级） */
 export function SiteChromeLayer({ footerVariant = 'default', onPlayground, onProfileFallback }: SiteChromeLayerProps) {
   const reduceMotion = usePrefersReducedMotion();
+  const layerRef = useSiteChromeScale<HTMLDivElement>();
   const [entered, setEntered] = useState(reduceMotion);
 
   useEffect(() => {
@@ -46,7 +48,7 @@ export function SiteChromeLayer({ footerVariant = 'default', onPlayground, onPro
     .join(' ');
 
   return (
-    <div className={layerClassName} aria-hidden={false}>
+    <div ref={layerRef} className={layerClassName} aria-hidden={false}>
       <LandingHeader onAbout={handleAbout} onPlayground={onPlayground} onProfile={handleProfile} />
       <LandingFooter variant={footerVariant} />
     </div>
