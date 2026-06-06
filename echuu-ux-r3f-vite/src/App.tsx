@@ -9,9 +9,7 @@ import { MockAvatar } from './components/MockAvatar';
 import { ReferenceStrip } from './components/ReferenceStrip';
 import { StageChrome } from './components/StageChrome';
 import { AudienceLiveRoom } from './components/AudienceLiveRoom';
-import { PlaygroundTopChrome } from './components/PlaygroundTopChrome';
-import { HeroBrandLissajousMark } from './components/HeroBrandLissajousMark';
-import { SiteFooterNote } from './components/SiteFooterNote';
+import { SiteChromeLayer } from './components/SiteChromeLayer';
 import { CreatorDashboard, type DashboardView } from './components/CreatorDashboard';
 import {
   type PlaygroundStreamCard,
@@ -22,12 +20,14 @@ import {
 } from './data/playgroundStreams';
 import { LANDING_HERO_FIGMA_1146 } from './data/landingHeroAssets';
 import { stageOrder, stages, type StageId } from './data/uxFlow';
-import { SITE_CHROME_HEADER } from './data/siteChrome';
 import {
   generateLoadingLissajousPath,
   getLoadingLissajousShape,
   OPENING_LOADING_DURATION_MS,
 } from './lib/loading-lissajous';
+import { useLandingBackgroundMusic } from './hooks/useLandingBackgroundMusic';
+import { LANDING_BGM_ENABLED } from './lib/landing-background-music';
+import { useRegisterSiteChromeActions } from './hooks/useRegisterSiteChromeActions';
 import { publicUrl } from './lib/publicUrl';
 
 const voices = ['Cory soft JP', 'Angel bright EN', 'Night radio ZH'];
@@ -217,6 +217,11 @@ function LandingStage({
 
   const isAuth = mode === 'login' || mode === 'signup';
 
+  useRegisterSiteChromeActions({
+    onAbout: () => setMode('about'),
+    onProfile: goLogin,
+  });
+
   return (
     <section className={`screen hero-screen mode-${mode}`}>
       {isAuth ? (
@@ -231,15 +236,6 @@ function LandingStage({
             </div>
             <img className="landing-auth-hero-decor__character" src={LANDING_HERO_FIGMA_1146.characterFigure} alt="" />
           </div>
-          <header className="thin-header landing-auth-thin-header">
-            <span className="hero-tagline-left">{SITE_CHROME_HEADER.leftTagline}</span>
-            <div className="hero-brand">
-              <HeroBrandLissajousMark className="hero-brand__wing" />
-              <span className="hero-brand__title">{SITE_CHROME_HEADER.brandName} {SITE_CHROME_HEADER.brandSubtitle}</span>
-            </div>
-            <span className="hero-tagline-right">{SITE_CHROME_HEADER.rightTagline}</span>
-            <span className="hero-email">{SITE_CHROME_HEADER.contactEmail}</span>
-          </header>
           <button type="button" className="landing-auth-side-link" onClick={mode === 'signup' ? goSignup : goLogin}>
             {mode === 'signup' ? 'Sign UP' : 'Log in'}
           </button>
@@ -301,7 +297,6 @@ function LandingStage({
               </p>
             </div>
           </div>
-          <SiteFooterNote variant="auth" className="landing-auth-footer-note" />
         </>
       ) : (
         <>
@@ -332,36 +327,12 @@ function LandingStage({
               </button>
             </div>
           </div>
-          <header className="thin-header">
-            <span className="hero-tagline-left">{SITE_CHROME_HEADER.leftTagline}</span>
-            <div className="hero-brand">
-              <HeroBrandLissajousMark className="hero-brand__wing" />
-              <span className="hero-brand__title">{SITE_CHROME_HEADER.brandName} {SITE_CHROME_HEADER.brandSubtitle}</span>
-            </div>
-            <span className="hero-tagline-right">{SITE_CHROME_HEADER.rightTagline}</span>
-            <span className="hero-email">{SITE_CHROME_HEADER.contactEmail}</span>
-          </header>
-          <div className="orb-nav">
-            <button type="button" className="hero-nav-button hero-about-button" onClick={() => setMode('about')}>
-              About
-            </button>
-            <button type="button" className="hero-nav-button hero-create-button" onClick={goLogin}>
-              Create Streamer
-            </button>
-            <button type="button" className="hero-nav-button hero-playground-button" onClick={onPlayground}>
-              Playground
-            </button>
-            <button type="button" className="hero-nav-button hero-brandbook-button" onClick={() => window.open('#brandbook', '_blank')}>
-              Brandbook
-            </button>
-          </div>
           {mode === 'about' ? (
             <div className="landing-copy">
               <h2>What is Echuu?</h2>
               <p>A one-take AI VTuber studio for original characters, live scenes, persona memory, and audience interaction.</p>
             </div>
           ) : null}
-          <SiteFooterNote variant="default" className="footer-note" />
         </>
       )}
     </section>
@@ -446,6 +417,10 @@ function PlaygroundStage({
     setQuickStream((value) => ({ ...value, [field]: event.target.value }));
   };
 
+  useRegisterSiteChromeActions({
+    onProfile: () => setProfileOpen((value) => !value),
+  });
+
   return (
     <section
       className="screen infinite-playground"
@@ -467,7 +442,6 @@ function PlaygroundStage({
         <div className="playground-sky-r3f-bloom" />
         <div className="playground-sky-r3f-mist" />
       </div>
-      <PlaygroundTopChrome />
       <div className="profile-menu-root" onPointerDown={(event) => event.stopPropagation()}>
         <button className="profile-avatar-button" onClick={() => setProfileOpen((value) => !value)} aria-label="Open profile menu">
           <span className="profile-avatar-art" />
@@ -904,6 +878,8 @@ function App() {
   const stageIndex = stages.findIndex((stage) => stage.id === stageId);
   const stage = stages[stageIndex] ?? stages[0];
 
+  useLandingBackgroundMusic(LANDING_BGM_ENABLED && (stageId === 'loading' || stageId === 'landing'));
+
   useEffect(() => {
     if (shotIndex >= stage.shots.length) setShotIndex(0);
   }, [shotIndex, stage.shots.length]);
@@ -990,6 +966,8 @@ function App() {
           ? 'loading'
           : 'landing';
   const isLandingView = stageId === 'landing';
+  const showSiteChrome = stageId !== 'loading' && stageId !== 'ending';
+  const siteChromeFooterVariant = stageId === 'landing' && shotIndex >= 1 && shotIndex <= 2 ? 'auth' : 'default';
   const hasVisibleStage =
     stageId === 'loading' ||
     (isFigmaDriven && Boolean(currentShot)) ||
@@ -1002,7 +980,7 @@ function App() {
   return (
     <AppColorGradeProvider>
       <div
-        className={`app ${usesSharedSky ? 'has-shared-sky' : ''} ${isLandingView ? 'is-landing' : ''} ${isFigmaDriven ? 'is-figma-driven' : ''} ${stageId === 'playground' ? 'is-playground' : ''} ${stageId === 'live' && shotIndex === 0 ? 'is-audience-live' : ''} ${stageId === 'live' && shotIndex !== 0 ? 'is-streamer-live' : ''}`}
+        className={`app ${usesSharedSky ? 'has-shared-sky' : ''} ${showSiteChrome ? 'has-site-chrome' : ''} ${isLandingView ? 'is-landing' : ''} ${isFigmaDriven ? 'is-figma-driven' : ''} ${stageId === 'playground' ? 'is-playground' : ''} ${stageId === 'live' && shotIndex === 0 ? 'is-audience-live' : ''} ${stageId === 'live' && shotIndex !== 0 ? 'is-streamer-live' : ''}`}
       >
         <AppColorGradeStack>
           <div className={`shared-sky-backdrop shared-sky-backdrop--${sharedSkyVariant}`} aria-hidden="true">
@@ -1078,6 +1056,13 @@ function App() {
             ) : null}
           </div>
         </AppColorGradeStack>
+        {showSiteChrome ? (
+          <SiteChromeLayer
+            footerVariant={siteChromeFooterVariant}
+            onPlayground={() => goToIndex(2)}
+            onProfileFallback={goLogin}
+          />
+        ) : null}
         {showPreviewChrome && stageId !== 'playground' ? (
           <div className="global-user-menu">
             <button className="profile-avatar-button" onClick={() => setGlobalUserOpen((value) => !value)} aria-label="Open user menu">

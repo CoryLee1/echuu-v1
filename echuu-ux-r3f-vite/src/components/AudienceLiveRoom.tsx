@@ -15,9 +15,6 @@ import { PlaygroundSky } from './PlaygroundSky';
 import { PLAYGROUND_PLAY_ICON, type PlaygroundStreamCard } from '../data/playgroundStreams';
 import { AUDIENCE_SOCIAL_ITEMS, AUDIENCE_VIEW_FIGMA_1147 } from '../data/audienceViewAssets';
 import { LANDING_HERO_FIGMA_1146 } from '../data/landingHeroAssets';
-import { PlaygroundTopChrome } from './PlaygroundTopChrome';
-import { SiteFooterNote } from './SiteFooterNote';
-
 type PlayerHandle = ComponentRef<typeof ReactPlayer>;
 
 const DEMO_STREAM_URL =
@@ -162,8 +159,6 @@ export function AudienceLiveRoom({
       <button type="button" className="audience-live__back-fab" onClick={onBack}>
         ← Playground
       </button>
-
-      <PlaygroundTopChrome />
 
       <div className="audience-live__layout">
         <aside className="audience-live__rec-col">
@@ -385,7 +380,6 @@ export function AudienceLiveRoom({
         </div>
       </div>
 
-      <SiteFooterNote variant="default" className="footer-note" />
     </section>
   );
 }

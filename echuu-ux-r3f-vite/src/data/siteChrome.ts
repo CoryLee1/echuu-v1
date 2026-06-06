@@ -8,6 +8,8 @@ export const SITE_CHROME_HEADER = {
   leftTagline: 'Turn Your Original Character into AI Vtuber',
   brandName: 'ECHUU',
   brandSubtitle: 'AI Vtuber Live Streaming Platform',
+  /** Landing hero 顶栏单行品牌标题（上方 Lissajous 图标为品牌 mark） */
+  landingBrandTitle: 'Echuu AI Vtuber Live Streaming',
   rightTagline: 'To Recreate Life out of Live',
   contactEmail: 'cory@anngel.live',
 } as const;
@@ -15,17 +17,17 @@ export const SITE_CHROME_HEADER = {
 /** 底栏 copy：各页面仅样式 class 不同 */
 export const SITE_CHROME_FOOTER = {
   default: {
-    beforeStrong: 'Welcome to Join our ',
+    beforeStrong: 'Welcome to Join our',
     discordLabel: 'Discord Channel',
-    mid: ' and ',
+    mid: 'and',
     weixinLabel: 'Weixin group',
-    after: ' to meet more friends and asking for help',
+    after: 'to meet more friends and asking for help',
   },
   auth: {
-    beforeStrong: 'Welcome to join our ',
+    beforeStrong: 'Welcome to join our',
     discordLabel: 'Discord Channel',
-    mid: ' and ',
+    mid: 'and',
     weixinLabel: 'Weixin group',
-    after: ' to meet more vtuber friends',
+    after: 'to meet more vtuber friends',
   },
 } as const;
