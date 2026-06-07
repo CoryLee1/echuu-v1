@@ -1916,7 +1916,7 @@ button {
   column-gap: 24px;
   width: 100%;
   height: 90px;
-  padding: 0 46px 0 var(--site-chrome-gutter-left, 50px);
+  padding: 0 46px 0 var(--site-chrome-gutter-left, 58px);
   pointer-events: auto;
 }
 
