@@ -65,18 +65,14 @@ void main() {
   float blendK = mix(0.06, 0.14, uIntro);
   float dUnion = smin(d0, smin(d1, d2, blendK), blendK);
 
-  // Side hover fill only — center ring/fill comes from Figma SVG layers.
-  float fill0 = ellipseFill(d0, uHover.x);
-  float fill2 = ellipseFill(d2, uHover.z);
-  float fill = max(fill0, fill2);
-
-  float unionGlow = exp(-abs(dUnion) * 32.0) * 0.12 * uIntro;
+  // DOM SVG layers own hover fill for all three ellipses. The shader only adds
+  // a shared soft union tint so stroke/fill weight stays consistent.
+  float unionGlow = exp(-abs(dUnion) * 32.0) * 0.08 * uIntro;
 
   vec3 mint = vec3(0.48, 0.98, 0.86);
-  vec3 col = mint * fill;
-  col += mint * unionGlow;
+  vec3 col = mint * unionGlow;
 
-  float alpha = clamp(fill * 0.38 + unionGlow * 0.22, 0.0, 0.55);
+  float alpha = clamp(unionGlow * 0.18, 0.0, 0.18);
   gl_FragColor = vec4(col, alpha);
 }
 `;
@@ -212,7 +208,7 @@ export const LandingOrbitalField = memo(function LandingOrbitalField({
   characterSrc = LANDING_HERO_FIGMA_1146.characterFigure,
   playIconSrc = LANDING_HERO_FIGMA_1146.play,
   ellipseLeftSrc = LANDING_HERO_FIGMA_1146.ellipseLeft,
-  ellipseRightSrc = LANDING_HERO_FIGMA_1146.ellipseRight,
+  ellipseRightSrc = LANDING_HERO_FIGMA_1146.ellipseLeft,
   ellipseCenterFillSrc = LANDING_HERO_FIGMA_1146.ellipseCenterB,
   ellipseCenterRingSrc = LANDING_HERO_FIGMA_1146.ellipseLeft,
 }: LandingOrbitalFieldProps) {
@@ -257,7 +253,8 @@ export const LandingOrbitalField = memo(function LandingOrbitalField({
         aria-hidden
       >
         <div className="hero-orbit__tilt hero-orbit__tilt--left">
-          <img className="hero-orbit__ring" src={ellipseLeftSrc} alt="" />
+          <img className="hero-orbit__fill" src={ellipseCenterFillSrc} alt="" />
+          <img className="hero-orbit__ring" src={ellipseCenterRingSrc || ellipseLeftSrc} alt="" />
           <span className="landing-orbital-chip landing-orbital-chip--left">About</span>
         </div>
       </div>
@@ -267,7 +264,8 @@ export const LandingOrbitalField = memo(function LandingOrbitalField({
         aria-hidden
       >
         <div className="hero-orbit__tilt hero-orbit__tilt--right">
-          <img className="hero-orbit__ring" src={ellipseRightSrc} alt="" />
+          <img className="hero-orbit__fill" src={ellipseCenterFillSrc} alt="" />
+          <img className="hero-orbit__ring" src={ellipseCenterRingSrc || ellipseRightSrc} alt="" />
           <span className="landing-orbital-chip landing-orbital-chip--right">Playground</span>
         </div>
       </div>

@@ -1144,28 +1144,37 @@ button {
   pointer-events: auto;
 }
 
+:root {
+  --landing-orbital-width: min(53.6vw, 912px);
+  --landing-orbital-ratio: 912.47 / 432.191;
+}
+
 /* 与中间 hero-middle-oval-stack__tilt 同为 -47°，并锁定 Figma 椭圆长宽比，避免在方形容器里被拉成近圆 */
 .hero-orbit__tilt {
   position: relative;
   flex-shrink: 0;
-  width: min(48vw, 820px);
-  max-width: 100%;
+  width: var(--landing-orbital-width);
+  max-width: none;
+  aspect-ratio: var(--landing-orbital-ratio);
   transform: rotate(-47deg);
   transform-origin: center center;
 }
 
 .hero-orbit__tilt--left {
-  aspect-ratio: 903.547 / 446.711;
+  aspect-ratio: var(--landing-orbital-ratio);
 }
 
 .hero-orbit__tilt--right {
-  aspect-ratio: 912.47 / 432.191;
+  aspect-ratio: var(--landing-orbital-ratio);
 }
 
 .hero-orbit__fill {
-  display: none;
+  opacity: 0;
+  z-index: 0;
+  transition: opacity 0.35s ease, filter 0.35s ease;
 }
 
+.hero-orbit__fill,
 .hero-orbit__ring {
   position: absolute;
   inset: 0;
@@ -1173,9 +1182,13 @@ button {
   height: 100%;
   object-fit: contain;
   display: block;
-  z-index: 1;
   pointer-events: none;
   filter: none;
+}
+
+.hero-orbit__ring {
+  z-index: 1;
+  transition: opacity 0.35s ease, filter 0.35s ease;
 }
 
 .hero-orbit-left {
@@ -1207,9 +1220,9 @@ button {
 
 .hero-middle-oval-stack__tilt {
   position: relative;
-  width: min(53.6vw, 912px);
+  width: var(--landing-orbital-width);
   max-width: min(94vw, 912px);
-  aspect-ratio: 912.47 / 432.191;
+  aspect-ratio: var(--landing-orbital-ratio);
   flex-shrink: 0;
   transform: rotate(-47deg);
   transform-origin: center center;
@@ -1362,8 +1375,14 @@ button {
   }
 }
 
+.landing-orbital-side.is-hovered .hero-orbit__fill {
+  opacity: 1;
+  filter: saturate(1.04) brightness(1.02);
+}
+
 .landing-orbital-side.is-hovered .hero-orbit__ring {
-  filter: drop-shadow(0 0 18px rgba(139, 255, 220, 0.55)) brightness(1.08);
+  opacity: 0;
+  filter: none;
 }
 
 .landing-orbital-chip {
@@ -1387,18 +1406,19 @@ button {
 }
 
 .landing-orbital-chip--left {
-  left: 46%;
-  top: 52%;
+  left: 50%;
+  top: 50%;
 }
 
 .landing-orbital-chip--right {
-  left: 54%;
-  top: 48%;
+  left: 50%;
+  top: 50%;
 }
 
 .landing-orbital-chip--center {
-  top: 58%;
-  opacity: 0;
+  left: 50%;
+  top: 50%;
+  opacity: 0.92;
   transition: opacity 0.35s ease;
 }
 
