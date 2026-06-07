@@ -9,6 +9,9 @@ import {
 } from '../lib/landing-orbital-config';
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion';
 
+const LANDING_ORBITAL_RING_PATH =
+  'M451.773 10C572.14 10 681.601 32.9576 761.344 70.5146C840.305 107.704 893.547 161.056 893.547 223.355C893.547 285.655 840.305 339.007 761.344 376.196C681.601 413.753 572.14 436.711 451.773 436.711C331.407 436.711 221.945 413.753 142.202 376.196C63.2409 339.007 10 285.655 10 223.355C10 161.056 63.2409 107.704 142.202 70.5146C221.945 32.9575 331.407 10 451.773 10Z';
+
 const ORBITAL_VERTEX = /* glsl */ `
 varying vec2 vUv;
 void main() {
@@ -314,6 +317,33 @@ export const LandingOrbitalField = memo(function LandingOrbitalField({
             alt=""
             aria-hidden
           />
+          <svg
+            className="landing-orbital-draw-ring"
+            viewBox="0 0 903.547 446.711"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+          >
+            <defs>
+              <linearGradient
+                id="landing-orbital-draw-gradient"
+                x1="504.393"
+                y1="426.711"
+                x2="241.935"
+                y2="232.851"
+                gradientUnits="userSpaceOnUse"
+              >
+                <stop stopColor="white" />
+                <stop offset="0.533654" stopColor="#A1FFB4" />
+                <stop offset="1" stopColor="#8BFFEA" />
+              </linearGradient>
+            </defs>
+            <path
+              d={LANDING_ORBITAL_RING_PATH}
+              pathLength={1}
+              stroke="url(#landing-orbital-draw-gradient)"
+              strokeWidth={20}
+            />
+          </svg>
           <span className="landing-orbital-chip landing-orbital-chip--center">Create Streamer</span>
         </div>
       </div>

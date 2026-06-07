@@ -146,7 +146,7 @@ function LoadingLissajousCurve() {
 
       if (pathRef.current) {
         pathRef.current.setAttribute('d', generateLoadingLissajousPath(shape));
-        pathRef.current.style.strokeWidth = `${shape.strokeWidth}`;
+        pathRef.current.style.strokeWidth = `${shape.strokeWeight}`;
         pathRef.current.style.opacity = `${shape.opacity}`;
       }
       if (svgRef.current) {
@@ -173,7 +173,14 @@ function LoadingLissajousCurve() {
     >
       <title id="loading-lissajous-title">Opening loading Lissajous curve</title>
       <desc id="loading-lissajous-desc">A staged glowing curve that draws, breathes, bursts, settles, and opens the loading scene.</desc>
-      <path ref={pathRef} />
+      <defs>
+        <linearGradient id="loading-lissajous-gradient" x1="74%" y1="96%" x2="26%" y2="52%">
+          <stop stopColor="#ffffff" />
+          <stop offset="0.53" stopColor="#A1FFB4" />
+          <stop offset="1" stopColor="#8BFFEA" />
+        </linearGradient>
+      </defs>
+      <path ref={pathRef} stroke="url(#loading-lissajous-gradient)" />
     </svg>
   );
 }

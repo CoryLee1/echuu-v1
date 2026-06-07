@@ -587,7 +587,7 @@ button {
 
 .loading-lissajous-curve path {
   fill: none;
-  stroke: rgba(246, 255, 252, 0.96);
+  stroke: url("#loading-lissajous-gradient");
   stroke-width: 3.8;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -1237,7 +1237,8 @@ button {
 }
 
 .hero-middle-oval-stack__fill,
-.hero-middle-oval-stack__ring {
+.hero-middle-oval-stack__ring,
+.landing-orbital-draw-ring {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -1261,7 +1262,58 @@ button {
 .hero-middle-oval-stack__ring {
   z-index: 3;
   filter: none;
+  animation: landingOrbitalBaseRingReveal 0.72s cubic-bezier(0.23, 1, 0.32, 1) both;
   transition: opacity 0.35s ease, filter 0.35s ease;
+}
+
+.landing-orbital-draw-ring {
+  z-index: 4;
+  overflow: visible;
+  pointer-events: none;
+  animation: landingOrbitalDrawRingFade 0.9s cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+
+.landing-orbital-draw-ring path {
+  fill: none;
+  stroke: url("#landing-orbital-draw-gradient");
+  stroke-width: 20;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: landingOrbitalDrawRing 0.72s cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+
+@keyframes landingOrbitalBaseRingReveal {
+  0%,
+  62% {
+    opacity: 0;
+  }
+
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes landingOrbitalDrawRing {
+  0% {
+    stroke-dashoffset: 1;
+  }
+
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes landingOrbitalDrawRingFade {
+  0%,
+  78% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+  }
 }
 
 .hero-middle-oval-stack__tilt:hover .hero-middle-oval-stack__ring {
@@ -1559,6 +1611,16 @@ button {
 
   .landing-orbital-center-stack {
     transition: none;
+  }
+
+  .hero-middle-oval-stack__ring,
+  .landing-orbital-draw-ring,
+  .landing-orbital-draw-ring path {
+    animation: none;
+  }
+
+  .landing-orbital-draw-ring {
+    opacity: 0;
   }
 
   .landing-orbital-center-stack.is-hovered {

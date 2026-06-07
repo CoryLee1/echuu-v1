@@ -22,7 +22,8 @@ const RATIOS = [
 
 /** sketch: width * 0.04 on 800px canvas → 32 */
 export const LISSAJOUS_BASE_RADIUS = 32;
-export const LISSAJOUS_STROKE_WIDTH = 3.8;
+export const LISSAJOUS_STROKE_WEIGHT = 3.8;
+export const LISSAJOUS_HANDOFF_STROKE_WEIGHT = 14;
 export const LISSAJOUS_SAMPLE_STEP = 0.01;
 
 const FRAMES_TO_BURST =
@@ -44,7 +45,7 @@ export type LoadingLissajousShape = {
   scale: number;
   opacity: number;
   glow: number;
-  strokeWidth: number;
+  strokeWeight: number;
 };
 
 let burstEndFreqX = 1;
@@ -74,7 +75,7 @@ export function getHeroBrandLissajousShape(elapsedMs: number): LoadingLissajousS
     scale: 1,
     opacity: 0.98,
     glow: 30,
-    strokeWidth: LISSAJOUS_STROKE_WIDTH,
+    strokeWeight: LISSAJOUS_STROKE_WEIGHT,
   };
 }
 
@@ -87,7 +88,7 @@ export function getLoadingLissajousShape(elapsedMs: number): LoadingLissajousSha
   let scale = 1;
   let opacity = 0.98;
   let glow = 30;
-  const strokeWidth = LISSAJOUS_STROKE_WIDTH;
+  let strokeWeight = LISSAJOUS_STROKE_WEIGHT;
 
   if (clampedElapsed < BURST_START_MS) {
     const equivFrames = (clampedElapsed / BURST_START_MS) * FRAMES_TO_BURST;
@@ -169,13 +170,14 @@ export function getLoadingLissajousShape(elapsedMs: number): LoadingLissajousSha
       } else {
         const handoffProgress = easeOutQuint((zoomProgress - 0.2) / 0.8);
         scale = lerp(0.83, LANDING_ORBITAL_HANDOFF_SCALE, handoffProgress);
+        strokeWeight = lerp(LISSAJOUS_STROKE_WEIGHT, LISSAJOUS_HANDOFF_STROKE_WEIGHT, handoffProgress);
         glow = lerp(75, 55, handoffProgress);
         opacity = 0.98;
       }
     }
   }
 
-  return { freqX, freqY, phase, drawLimit, scale, opacity, glow, strokeWidth };
+  return { freqX, freqY, phase, drawLimit, scale, opacity, glow, strokeWeight };
 }
 
 /** Final loading pose — 1:1 circle at π/2, held visible for landing handoff. */
@@ -188,7 +190,7 @@ export function getLandingLissajousHandoffShape(): LoadingLissajousShape {
     scale: LANDING_ORBITAL_HANDOFF_SCALE,
     opacity: 0.98,
     glow: 55,
-    strokeWidth: LISSAJOUS_STROKE_WIDTH,
+    strokeWeight: LISSAJOUS_HANDOFF_STROKE_WEIGHT,
   };
 }
 
