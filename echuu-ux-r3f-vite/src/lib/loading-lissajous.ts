@@ -3,6 +3,8 @@
  * Frame semantics: 60fps p5 draw loop unless noted.
  */
 
+import { LANDING_ORBITAL_HANDOFF_SCALE } from './landing-orbital-config';
+
 export const OPENING_LOADING_DURATION_MS = 30000;
 export const OPENING_LOADING_PROGRESS_END = 0.86;
 
@@ -165,15 +167,29 @@ export function getLoadingLissajousShape(elapsedMs: number): LoadingLissajousSha
         opacity = 0.98;
         glow = lerp(55, 75, antProgress);
       } else {
-        const blowProgress = easeOutQuint((zoomProgress - 0.2) / 0.8);
-        scale = lerp(0.83, 2.9, blowProgress);
-        glow = lerp(75, 0, blowProgress);
-        opacity = lerp(0.98, 0, blowProgress);
+        const handoffProgress = easeOutQuint((zoomProgress - 0.2) / 0.8);
+        scale = lerp(0.83, LANDING_ORBITAL_HANDOFF_SCALE, handoffProgress);
+        glow = lerp(75, 55, handoffProgress);
+        opacity = 0.98;
       }
     }
   }
 
   return { freqX, freqY, phase, drawLimit, scale, opacity, glow, strokeWidth };
+}
+
+/** Final loading pose — 1:1 circle at π/2, held visible for landing handoff. */
+export function getLandingLissajousHandoffShape(): LoadingLissajousShape {
+  return {
+    freqX: RATIOS[0].a,
+    freqY: RATIOS[0].b,
+    phase: HALF_PI,
+    drawLimit: TWO_PI + DRAW_OVERLAP,
+    scale: LANDING_ORBITAL_HANDOFF_SCALE,
+    opacity: 0.98,
+    glow: 55,
+    strokeWidth: LISSAJOUS_STROKE_WIDTH,
+  };
 }
 
 /** sketch: x = sin(freqX*t + phase), y = sin(freqY*t) — centered in viewBox */

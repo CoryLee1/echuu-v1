@@ -10,6 +10,7 @@ import { ReferenceStrip } from './components/ReferenceStrip';
 import { StageChrome } from './components/StageChrome';
 import { AudienceLiveRoom } from './components/AudienceLiveRoom';
 import { SiteChromeLayer } from './components/SiteChromeLayer';
+import { LandingOrbitalField } from './components/LandingOrbitalField';
 import { CreatorDashboard, type DashboardView } from './components/CreatorDashboard';
 import {
   type PlaygroundStreamCard,
@@ -301,32 +302,13 @@ function LandingStage({
       ) : (
         <>
           <div className="hero-sky-soften" aria-hidden />
-          <div className="hero-orbit hero-orbit-left" aria-hidden>
-            <div className="hero-orbit__tilt hero-orbit__tilt--left">
-              <img className="hero-orbit__ring" src={LANDING_HERO_FIGMA_1146.ellipseLeft} alt="" />
-            </div>
-          </div>
-          <div className="hero-orbit hero-orbit-right" aria-hidden>
-            <div className="hero-orbit__tilt hero-orbit__tilt--right">
-              <img className="hero-orbit__ring" src={LANDING_HERO_FIGMA_1146.ellipseRight} alt="" />
-            </div>
-          </div>
-          {/* 人物与播放键与椭圆同 -47° 容器对齐；hover 整体略放大并加强渐变 */}
-          <div className="hero-middle-oval-stack">
-            <div className="hero-middle-oval-stack__tilt">
-              <img className="hero-middle-oval-stack__fill" src={LANDING_HERO_FIGMA_1146.ellipseCenterB} alt="" aria-hidden />
-              <img
-                className="hero-vrm-silhouette"
-                src={LANDING_HERO_FIGMA_1146.characterFigure}
-                alt=""
-                aria-hidden
-              />
-              <img className="hero-middle-oval-stack__ring" src={LANDING_HERO_FIGMA_1146.ellipseCenterA} alt="" aria-hidden />
-              <button type="button" className="hero-play" onClick={goLogin} aria-label="Create Streamer">
-                <img src={LANDING_HERO_FIGMA_1146.play} alt="" />
-              </button>
-            </div>
-          </div>
+          <Suspense fallback={null}>
+            <LandingOrbitalField
+              onCenterAction={goLogin}
+              characterSrc={LANDING_HERO_FIGMA_1146.characterFigure}
+              playIconSrc={LANDING_HERO_FIGMA_1146.play}
+            />
+          </Suspense>
           {mode === 'about' ? (
             <div className="landing-copy">
               <h2>What is Echuu?</h2>
