@@ -13,7 +13,7 @@ type StepCharacterProps = {
   onSelect: (index: number) => void;
   name: string;
   onName: (value: string) => void;
-  onUpload: () => void;
+  onUpload: (file: File) => void;
   onNext: () => void;
   stepIndex?: number;
 };
@@ -54,7 +54,7 @@ export function StepCharacter({
     const file = event.target.files?.[0];
     if (file) {
       onName(file.name.replace(/\.(vrm|glb|gltf)$/i, '').slice(0, 20));
-      onUpload();
+      onUpload(file);
     }
     event.target.value = '';
   };
