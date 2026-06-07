@@ -8,15 +8,22 @@ import {
 type OrbitalDrawRingProps = {
   className?: string;
   style?: CSSProperties;
+  /** Unique gradient id when multiple rings share the DOM (avoids url(#…) collisions). */
+  gradientId?: string;
+  /** When true, path stays hidden until draw animation runs (stroke-only handoff ring). */
+  drawOn?: boolean;
 };
 
 export const OrbitalDrawRing = memo(function OrbitalDrawRing({
   className = '',
   style,
+  gradientId = 'landing-orbital-draw-gradient',
+  drawOn = false,
 }: OrbitalDrawRingProps) {
+  const drawClass = drawOn ? ' landing-orbital-draw-ring--draw-on' : '';
   return (
     <svg
-      className={`landing-orbital-draw-ring${className ? ` ${className}` : ''}`}
+      className={`landing-orbital-draw-ring${drawClass}${className ? ` ${className}` : ''}`}
       viewBox={LANDING_ORBITAL_RING_VIEWBOX}
       preserveAspectRatio="none"
       aria-hidden="true"
@@ -24,7 +31,7 @@ export const OrbitalDrawRing = memo(function OrbitalDrawRing({
     >
       <defs>
         <linearGradient
-          id="landing-orbital-draw-gradient"
+          id={gradientId}
           x1="504.393"
           y1="426.711"
           x2="241.935"
@@ -39,7 +46,7 @@ export const OrbitalDrawRing = memo(function OrbitalDrawRing({
       <path
         d={LANDING_ORBITAL_RING_PATH}
         pathLength={1}
-        stroke="url(#landing-orbital-draw-gradient)"
+        stroke={`url(#${gradientId})`}
         strokeWidth={LANDING_ORBITAL_RING_STROKE}
       />
     </svg>

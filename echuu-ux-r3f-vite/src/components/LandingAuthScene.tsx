@@ -1,0 +1,169 @@
+import { memo, type FormEvent } from 'react';
+import { LANDING_HERO_FIGMA_1146 } from '../data/landingHeroAssets';
+import type { AuthOrbitalPhase } from '../lib/auth-orbital-config';
+import { OrbitalDrawRing } from './OrbitalDrawRing';
+
+export type LandingAuthMode = 'login' | 'signup';
+
+type LandingAuthSceneProps = {
+  mode: LandingAuthMode;
+  phase: AuthOrbitalPhase;
+  instant?: boolean;
+  email: string;
+  password: string;
+  onEmailChange: (value: string) => void;
+  onPasswordChange: (value: string) => void;
+  onAuthSubmit: () => void;
+  onSwitchMode: (mode: LandingAuthMode) => void;
+  onSideLinkClick: () => void;
+};
+
+export const LandingAuthScene = memo(function LandingAuthScene({
+  mode,
+  phase,
+  instant = false,
+  email,
+  password,
+  onEmailChange,
+  onPasswordChange,
+  onAuthSubmit,
+  onSwitchMode,
+  onSideLinkClick,
+}: LandingAuthSceneProps) {
+  const title =
+    mode === 'signup' ? 'Create Your Own Account' : 'Login your Own Account';
+  const showDecor =
+    instant ||
+    phase === 'flatten' ||
+    phase === 'dragRing' ||
+    phase === 'content' ||
+    phase === 'ready';
+  const showContent = instant || phase === 'content' || phase === 'ready';
+  const decorPhase = instant ? 'ready' : phase;
+
+  const handleSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    onAuthSubmit();
+  };
+
+  if (!showDecor && !showContent) return null;
+
+  return (
+    <>
+      {showDecor ? (
+        <div
+          className={`landing-auth-hero-decor landing-auth-hero-decor--phase-${decorPhase}${instant ? ' landing-auth-hero-decor--instant' : ''}`}
+          aria-hidden
+        >
+          <div className="landing-auth-hero-decor__middle">
+            <div className="landing-auth-hero-decor__tilt">
+              <img
+                className="landing-auth-hero-decor__fill"
+                src={LANDING_HERO_FIGMA_1146.ellipseCenterB}
+                alt=""
+              />
+              <OrbitalDrawRing
+                className="landing-auth-hero-decor__ring-svg landing-orbital-static-ring landing-orbital-static-ring--center"
+                gradientId="landing-auth-main-ring-gradient"
+              />
+            </div>
+          </div>
+          <div className="landing-auth-hero-decor__lower-ring-wrap">
+            <OrbitalDrawRing
+              className="landing-auth-hero-decor__lower-ring-svg landing-orbital-static-ring"
+              gradientId="landing-auth-lower-ring-gradient"
+              drawOn
+            />
+          </div>
+          <img
+            className="landing-auth-hero-decor__character"
+            src={LANDING_HERO_FIGMA_1146.characterFigure}
+            alt=""
+          />
+        </div>
+      ) : null}
+
+      {showContent ? (
+        <>
+          <button
+            type="button"
+            className="landing-auth-side-link landing-auth-ui-reveal"
+            onClick={onSideLinkClick}
+          >
+            {mode === 'signup' ? 'Sign UP' : 'Log in'}
+          </button>
+          <button
+            type="button"
+            className="landing-auth-side-play landing-auth-ui-reveal"
+            onClick={onAuthSubmit}
+            aria-label={mode === 'signup' ? 'Sign up' : 'Log in'}
+          >
+            <img src={LANDING_HERO_FIGMA_1146.play} alt="" />
+          </button>
+          <div className="landing-auth-arc-title landing-auth-ui-reveal" aria-hidden="true">
+            <svg viewBox="0 0 600 200" xmlns="http://www.w3.org/2000/svg" className="landing-auth-arc-svg">
+              <defs>
+                <path id="authArcPath" d="M 60,40 Q 300,160 540,40" fill="none" />
+              </defs>
+              <text>
+                <textPath href="#authArcPath" startOffset="50%" textAnchor="middle">
+                  {title}
+                </textPath>
+              </text>
+            </svg>
+          </div>
+          <h1 className="sr-only" id="landing-auth-heading">
+            {title}
+          </h1>
+          <div className="landing-auth-stage landing-auth-ui-reveal">
+            <form
+              className="landing-auth-card"
+              aria-labelledby="landing-auth-heading"
+              onSubmit={handleSubmit}
+            >
+              <div className="landing-auth-fields">
+                <label className="landing-auth-label landing-auth-label--email">
+                  <span>Email :</span>
+                  <input
+                    type="email"
+                    name="email"
+                    autoComplete="email"
+                    value={email}
+                    onChange={(event) => onEmailChange(event.target.value)}
+                  />
+                </label>
+                <label className="landing-auth-label landing-auth-label--password">
+                  <span>Password :</span>
+                  <input
+                    type="password"
+                    name="password"
+                    autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+                    value={password}
+                    onChange={(event) => onPasswordChange(event.target.value)}
+                  />
+                </label>
+                <button type="submit" className="landing-auth-submit">
+                  {mode === 'signup' ? 'Sign UP' : 'Log in'}
+                </button>
+              </div>
+              <button type="button" className="landing-auth-google" onClick={onAuthSubmit}>
+                <span className="landing-auth-google__mark">G</span>
+                Continue with google
+              </button>
+              <p className="landing-auth-switch">
+                Already have account? Click{' '}
+                <button
+                  type="button"
+                  onClick={() => onSwitchMode(mode === 'signup' ? 'login' : 'signup')}
+                >
+                  Here
+                </button>
+                {mode === 'signup' ? ' to Log in' : ' to Sign UP'}
+              </p>
+            </form>
+          </div>
+        </>
+      ) : null}
+    </>
+  );
+});

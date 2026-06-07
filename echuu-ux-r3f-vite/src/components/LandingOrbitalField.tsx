@@ -8,6 +8,7 @@ import {
   LANDING_ORBITAL_ELLIPSES,
   LANDING_ORBITAL_TILT_RAD,
 } from '../lib/landing-orbital-config';
+import type { AuthOrbitalPhase } from '../lib/auth-orbital-config';
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion';
 
 const ORBITAL_VERTEX = /* glsl */ `
@@ -199,6 +200,8 @@ type LandingOrbitalFieldProps = {
   ellipseRightSrc?: string;
   ellipseCenterFillSrc?: string;
   ellipseCenterRingSrc?: string;
+  /** When set, side ellipses collapse into center for auth transition. */
+  authTransitionPhase?: AuthOrbitalPhase;
 };
 
 export const LandingOrbitalField = memo(function LandingOrbitalField({
@@ -211,6 +214,7 @@ export const LandingOrbitalField = memo(function LandingOrbitalField({
   ellipseRightSrc = LANDING_HERO_FIGMA_1146.ellipseLeft,
   ellipseCenterFillSrc = LANDING_HERO_FIGMA_1146.ellipseCenterB,
   ellipseCenterRingSrc = LANDING_HERO_FIGMA_1146.ellipseCenterA,
+  authTransitionPhase = 'idle',
 }: LandingOrbitalFieldProps) {
   const reducedMotion = usePrefersReducedMotion();
   const introRef = useRef(reducedMotion ? 1 : 0);
@@ -246,15 +250,28 @@ export const LandingOrbitalField = memo(function LandingOrbitalField({
     setHoverIndex(index);
   };
 
+  const isAuthCollapsing = authTransitionPhase === 'collapse';
+  const isAuthFlattening =
+    authTransitionPhase === 'flatten' ||
+    authTransitionPhase === 'dragRing' ||
+    authTransitionPhase === 'content' ||
+    authTransitionPhase === 'ready';
+
   return (
-    <div className="landing-orbital-field" aria-hidden={false}>
+    <div
+      className={`landing-orbital-field landing-orbital-field--auth-phase-${authTransitionPhase}${isAuthFlattening ? ' landing-orbital-field--auth-handoff' : ''}`}
+      aria-hidden={false}
+    >
       <div
         className={`hero-orbit hero-orbit-left landing-orbital-side landing-orbital-side--left${hoverIndex === 0 ? ' is-hovered' : ''}`}
         aria-hidden
       >
         <div className="hero-orbit__tilt hero-orbit__tilt--left">
           <img className="hero-orbit__fill" src={ellipseCenterFillSrc} alt="" />
-          <OrbitalDrawRing className="hero-orbit__ring landing-orbital-static-ring" />
+          <OrbitalDrawRing
+            className="hero-orbit__ring landing-orbital-static-ring"
+            gradientId="landing-orbital-ring-gradient-left"
+          />
           <span className="landing-orbital-chip landing-orbital-chip--left">About</span>
         </div>
       </div>
@@ -265,7 +282,10 @@ export const LandingOrbitalField = memo(function LandingOrbitalField({
       >
         <div className="hero-orbit__tilt hero-orbit__tilt--right">
           <img className="hero-orbit__fill" src={ellipseCenterFillSrc} alt="" />
-          <OrbitalDrawRing className="hero-orbit__ring landing-orbital-static-ring" />
+          <OrbitalDrawRing
+            className="hero-orbit__ring landing-orbital-static-ring"
+            gradientId="landing-orbital-ring-gradient-right"
+          />
           <span className="landing-orbital-chip landing-orbital-chip--right">Playground</span>
         </div>
       </div>
@@ -309,12 +329,15 @@ export const LandingOrbitalField = memo(function LandingOrbitalField({
           {showCharacter && characterSrc ? (
             <img className="hero-vrm-silhouette" src={characterSrc} alt="" />
           ) : null}
-          <OrbitalDrawRing className="landing-orbital-static-ring landing-orbital-static-ring--center" />
+          <OrbitalDrawRing
+            className="landing-orbital-static-ring landing-orbital-static-ring--center"
+            gradientId="landing-orbital-ring-gradient-center"
+          />
           <span className="landing-orbital-chip landing-orbital-chip--center">Create Streamer</span>
         </div>
       </div>
 
-      <div className="landing-orbital-hit-zones">
+      <div className={`landing-orbital-hit-zones${isAuthCollapsing || isAuthFlattening ? ' landing-orbital-hit-zones--disabled' : ''}`}>
         <button
           type="button"
           className="landing-orbital-hit-zone landing-orbital-hit-zone--left"

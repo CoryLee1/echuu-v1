@@ -12,6 +12,7 @@ import { StageChrome } from './components/StageChrome';
 import { AudienceLiveRoom } from './components/AudienceLiveRoom';
 import { SiteChromeLayer } from './components/SiteChromeLayer';
 import { LandingOrbitalField } from './components/LandingOrbitalField';
+import { LandingAuthScene } from './components/LandingAuthScene';
 import { CreatorDashboard, type DashboardView } from './components/CreatorDashboard';
 import {
   type PlaygroundStreamCard,
@@ -38,6 +39,9 @@ import {
 import { useLandingBackgroundMusic } from './hooks/useLandingBackgroundMusic';
 import { LANDING_BGM_ENABLED } from './lib/landing-background-music';
 import { useRegisterSiteChromeActions } from './hooks/useRegisterSiteChromeActions';
+import { useAuthOrbitalTransition } from './hooks/useAuthOrbitalTransition';
+import { usePrefersReducedMotion } from './hooks/usePrefersReducedMotion';
+import type { AuthOrbitalPhase } from './lib/auth-orbital-config';
 import { publicUrl } from './lib/publicUrl';
 
 const voices = ['Cory soft JP', 'Angel bright EN', 'Night radio ZH'];
@@ -258,134 +262,122 @@ function LandingStage({
   initialAuth?: 'home' | 'login' | 'signup';
   onLandingShot?: (shotIndex: number) => void;
 }) {
+  const reducedMotion = usePrefersReducedMotion();
   const [mode, setMode] = useState<'home' | 'login' | 'signup' | 'about'>(() =>
     initialAuth === 'login' || initialAuth === 'signup' ? initialAuth : 'home',
   );
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
+  const [authInstant, setAuthInstant] = useState(
+    () => initialAuth === 'login' || initialAuth === 'signup',
+  );
+
+  const handleAuthReady = useCallback((target: 'login' | 'signup') => {
+    setMode(target);
+  }, []);
+
+  const { phase: authPhase, target: authTarget, start: startAuthTransition, skipToReady, isTransitioning, reset: resetAuthTransition } =
+    useAuthOrbitalTransition(reducedMotion, handleAuthReady);
 
   useEffect(() => {
     if (initialAuth === 'login' || initialAuth === 'signup') {
       setMode(initialAuth);
+      setAuthInstant(true);
+      skipToReady(initialAuth);
+    } else if (initialAuth === 'home') {
+      setMode('home');
+      setAuthInstant(false);
+      resetAuthTransition();
     }
-  }, [initialAuth]);
+  }, [initialAuth, resetAuthTransition, skipToReady]);
 
-  const goLogin = () => {
-    setMode('login');
-    onLandingShot?.(2);
-  };
-  const goSignup = () => {
-    setMode('signup');
-    onLandingShot?.(1);
-  };
-  const goHome = () => {
-    setMode('home');
-    onLandingShot?.(0);
-  };
+  const beginAuth = useCallback(
+    (target: 'login' | 'signup') => {
+      onLandingShot?.(target === 'signup' ? 1 : 2);
+      setAuthInstant(false);
+      if (mode === 'home' && !isTransitioning && authPhase === 'idle') {
+        startAuthTransition(target);
+        return;
+      }
+      setMode(target);
+      skipToReady(target);
+    },
+    [authPhase, isTransitioning, mode, onLandingShot, skipToReady, startAuthTransition],
+  );
+
+  const goLogin = useCallback(() => beginAuth('login'), [beginAuth]);
+  const goSignup = useCallback(() => beginAuth('signup'), [beginAuth]);
+
+  const switchAuthMode = useCallback(
+    (target: 'login' | 'signup') => {
+      onLandingShot?.(target === 'signup' ? 1 : 2);
+      setMode(target);
+      setAuthInstant(true);
+      skipToReady(target);
+    },
+    [onLandingShot, skipToReady],
+  );
 
   const isAuth = mode === 'login' || mode === 'signup';
+  const authMode: 'login' | 'signup' =
+    mode === 'signup' ? 'signup' : mode === 'login' ? 'login' : authTarget ?? 'login';
+  const displayPhase: AuthOrbitalPhase = authInstant ? 'ready' : authPhase;
+  const showOrbitals =
+    (mode === 'home' || mode === 'about') &&
+    (authPhase === 'idle' || authPhase === 'collapse' || authPhase === 'flatten');
+  const showAuthScene =
+    isAuth || authPhase === 'flatten' || authPhase === 'dragRing' || authPhase === 'content';
 
   useRegisterSiteChromeActions({
     onAbout: () => setMode('about'),
     onProfile: goLogin,
   });
 
+  const sectionMode = isAuth || isTransitioning ? authMode : mode;
+
   return (
-    <section className={`screen hero-screen mode-${mode}`}>
-      {isAuth ? (
-        <>
-          <div className="hero-sky-soften landing-auth-atmosphere-soften" aria-hidden />
-          <div className="landing-auth-hero-decor" aria-hidden>
-            <div className="landing-auth-hero-decor__middle">
-              <div className="landing-auth-hero-decor__tilt">
-                <img className="landing-auth-hero-decor__fill" src={LANDING_HERO_FIGMA_1146.ellipseCenterB} alt="" />
-                <img className="landing-auth-hero-decor__ring" src={LANDING_HERO_FIGMA_1146.ellipseCenterA} alt="" />
-              </div>
-            </div>
-            <img className="landing-auth-hero-decor__character" src={LANDING_HERO_FIGMA_1146.characterFigure} alt="" />
-          </div>
-          <button type="button" className="landing-auth-side-link" onClick={mode === 'signup' ? goSignup : goLogin}>
-            {mode === 'signup' ? 'Sign UP' : 'Log in'}
-          </button>
-          <button type="button" className="landing-auth-side-play" onClick={onAuthSubmit} aria-label={mode === 'signup' ? 'Sign up' : 'Log in'}>
-            <img src={LANDING_HERO_FIGMA_1146.play} alt="" />
-          </button>
-          <div className="landing-auth-arc-title" aria-hidden="true">
-            <svg viewBox="0 0 600 200" xmlns="http://www.w3.org/2000/svg" className="landing-auth-arc-svg">
-              <defs>
-                <path id="authArcPath" d="M 60,40 Q 300,160 540,40" fill="none" />
-              </defs>
-              <text>
-                <textPath href="#authArcPath" startOffset="50%" textAnchor="middle">
-                  {mode === 'signup' ? 'Create Your Own Account' : 'Login your Own Account'}
-                </textPath>
-              </text>
-            </svg>
-          </div>
-          <h1 className="sr-only" id="landing-auth-heading">
-            {mode === 'signup' ? 'Create Your Own Account' : 'Login your Own Account'}
-          </h1>
-          <div className="landing-auth-stage">
-            <div className="landing-auth-card" role="form" aria-labelledby="landing-auth-heading">
-              <div className="landing-auth-fields">
-                <label className="landing-auth-label landing-auth-label--email">
-                  <span>Email :</span>
-                  <input
-                    type="email"
-                    name="email"
-                    autoComplete="email"
-                    value={email}
-                    onChange={(event) => setEmail(event.target.value)}
-                  />
-                </label>
-                <label className="landing-auth-label landing-auth-label--password">
-                  <span>Password :</span>
-                  <input
-                    type="password"
-                    name="password"
-                    autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
-                    value={code}
-                    onChange={(event) => setCode(event.target.value)}
-                  />
-                </label>
-                <button type="button" className="landing-auth-submit" onClick={onAuthSubmit}>
-                  {mode === 'signup' ? 'Sign UP' : 'Log in'}
-                </button>
-              </div>
-              <button type="button" className="landing-auth-google" onClick={onAuthSubmit}>
-                <span className="landing-auth-google__mark">G</span>
-                Continue with google
-              </button>
-              <p className="landing-auth-switch">
-                {mode === 'signup' ? 'Already have account? Click ' : 'Already have account? Click '}
-                <button type="button" onClick={() => (mode === 'signup' ? goLogin() : goSignup())}>
-                  Here
-                </button>
-                {mode === 'signup' ? ' to Log in' : ' to Sign UP'}
-              </p>
-            </div>
-          </div>
-        </>
-      ) : (
-        <>
-          <div className="hero-sky-soften" aria-hidden />
-          <Suspense fallback={null}>
-            <LandingOrbitalField
-              onCenterAction={goLogin}
-              onLeftAction={() => setMode('about')}
-              onRightAction={onPlayground}
-              characterSrc={LANDING_HERO_FIGMA_1146.characterFigure}
-              playIconSrc={LANDING_HERO_FIGMA_1146.play}
-            />
-          </Suspense>
-          {mode === 'about' ? (
-            <div className="landing-copy">
-              <h2>What is Echuu?</h2>
-              <p>A one-take AI VTuber studio for original characters, live scenes, persona memory, and audience interaction.</p>
-            </div>
-          ) : null}
-        </>
-      )}
+    <section
+      className={`screen hero-screen mode-${sectionMode} auth-orbital-phase-${displayPhase}${authInstant ? ' auth-orbital-instant' : ''}`}
+    >
+      <div
+        className={`hero-sky-soften${isAuth || isTransitioning ? ' landing-auth-atmosphere-soften' : ''}`}
+        aria-hidden
+      />
+
+      {showOrbitals ? (
+        <Suspense fallback={null}>
+          <LandingOrbitalField
+            onCenterAction={goLogin}
+            onLeftAction={() => setMode('about')}
+            onRightAction={onPlayground}
+            characterSrc={LANDING_HERO_FIGMA_1146.characterFigure}
+            playIconSrc={LANDING_HERO_FIGMA_1146.play}
+            authTransitionPhase={authPhase}
+          />
+        </Suspense>
+      ) : null}
+
+      {showAuthScene ? (
+        <LandingAuthScene
+          mode={authMode}
+          phase={displayPhase}
+          instant={authInstant}
+          email={email}
+          password={code}
+          onEmailChange={setEmail}
+          onPasswordChange={setCode}
+          onAuthSubmit={onAuthSubmit}
+          onSwitchMode={switchAuthMode}
+          onSideLinkClick={() => switchAuthMode(authMode === 'signup' ? 'login' : 'signup')}
+        />
+      ) : null}
+
+      {mode === 'about' && authPhase === 'idle' ? (
+        <div className="landing-copy">
+          <h2>What is Echuu?</h2>
+          <p>A one-take AI VTuber studio for original characters, live scenes, persona memory, and audience interaction.</p>
+        </div>
+      ) : null}
     </section>
   );
 }
