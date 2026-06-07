@@ -3,9 +3,24 @@
 export const LANDING_ORBITAL_TILT_DEG = -47;
 export const LANDING_ORBITAL_TILT_RAD = (LANDING_ORBITAL_TILT_DEG * Math.PI) / 180;
 
+/** Center ellipse stroke draw-on duration (loading handoff + landing). */
+export const LANDING_ORBITAL_DRAW_MS = 720;
+/** Hold frozen Lissajous pose before the center stroke begins (ms). */
+export const LANDING_ORBITAL_HANDOFF_HOLD_MS = 180;
+/** Brief settle after landing mount before side ellipses slide in (ms). */
+export const LANDING_POST_MOUNT_SETTLE_MS = 200;
+
 /** Intro duration: center hold, then side ellipses slide in (ms). */
 export const LANDING_ORBITAL_INTRO_MS = 900;
 export const LANDING_ORBITAL_CENTER_HOLD_MS = 180;
+
+/** SVG path for center orbital ring (Figma 1146:251). */
+export const LANDING_ORBITAL_RING_PATH =
+  'M451.773 10C572.14 10 681.601 32.9576 761.344 70.5146C840.305 107.704 893.547 161.056 893.547 223.355C893.547 285.655 840.305 339.007 761.344 376.196C681.601 413.753 572.14 436.711 451.773 436.711C331.407 436.711 221.945 413.753 142.202 376.196C63.2409 339.007 10 285.655 10 223.355C10 161.056 63.2409 107.704 142.202 70.5146C221.945 32.9575 331.407 10 451.773 10Z';
+
+/** Side ellipse slide-in starts after landing mount settle + center hold. */
+export const LANDING_ORBITAL_SIDE_INTRO_DELAY_MS =
+  LANDING_POST_MOUNT_SETTLE_MS + LANDING_ORBITAL_CENTER_HOLD_MS;
 
 /** Normalized screen-space ellipse (center xy, radii rx/ry, 0–1 coords). */
 export type OrbitalEllipseDef = {
@@ -45,10 +60,11 @@ export function easeOrbitalIntro(t: number): number {
   return 1 - Math.pow(1 - x, 3);
 }
 
-/** Side ellipses start moving after center hold. */
+/** Side ellipses start moving after landing mount settle + center hold. */
 export function getOrbitalIntroProgress(elapsedMs: number, reducedMotion: boolean): number {
   if (reducedMotion) return 1;
-  if (elapsedMs <= LANDING_ORBITAL_CENTER_HOLD_MS) return 0;
+  if (elapsedMs <= LANDING_ORBITAL_SIDE_INTRO_DELAY_MS) return 0;
   const slideMs = LANDING_ORBITAL_INTRO_MS - LANDING_ORBITAL_CENTER_HOLD_MS;
-  return easeOrbitalIntro((elapsedMs - LANDING_ORBITAL_CENTER_HOLD_MS) / slideMs);
+  const slideElapsed = elapsedMs - LANDING_ORBITAL_SIDE_INTRO_DELAY_MS;
+  return easeOrbitalIntro(slideElapsed / slideMs);
 }

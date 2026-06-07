@@ -3,10 +3,26 @@
  * Frame semantics: 60fps p5 draw loop unless noted.
  */
 
-import { LANDING_ORBITAL_HANDOFF_SCALE } from './landing-orbital-config';
+import {
+  LANDING_ORBITAL_DRAW_MS,
+  LANDING_ORBITAL_HANDOFF_HOLD_MS,
+  LANDING_ORBITAL_HANDOFF_SCALE,
+} from './landing-orbital-config';
 
 export const OPENING_LOADING_DURATION_MS = 30000;
 export const OPENING_LOADING_PROGRESS_END = 0.86;
+
+/** Tail reserved on loading for hold + center stroke draw before landing mount. */
+export const OPENING_HANDOFF_TAIL_MS =
+  LANDING_ORBITAL_HANDOFF_HOLD_MS + LANDING_ORBITAL_DRAW_MS + 80;
+/** Lissajous reaches final handoff pose and freezes. */
+export const OPENING_ZOOM_COMPLETE_MS = OPENING_LOADING_DURATION_MS - OPENING_HANDOFF_TAIL_MS;
+/** Center ellipse stroke draw begins after the freeze hold. */
+export const OPENING_HANDOFF_DRAW_START_MS =
+  OPENING_ZOOM_COMPLETE_MS + LANDING_ORBITAL_HANDOFF_HOLD_MS;
+/** Ratio for CSS keyframes (loading Lissajous grow ends when handoff freezes). */
+export const OPENING_ZOOM_COMPLETE_RATIO =
+  OPENING_ZOOM_COMPLETE_MS / OPENING_LOADING_DURATION_MS;
 
 const INTRO_FRAME_COUNT = 50;
 const LOADING_PROGRESS_INC = 0.0416;
@@ -35,7 +51,7 @@ const ZOOM_DRAW_FRAMES = 1 / 0.02;
 const POST_BURST_DRAW_FRAMES = BURST_DRAW_FRAMES + SETTLE_DRAW_FRAMES + ZOOM_DRAW_FRAMES;
 
 const BURST_START_MS = OPENING_LOADING_DURATION_MS * OPENING_LOADING_PROGRESS_END;
-const POST_BURST_MS = OPENING_LOADING_DURATION_MS * (1 - OPENING_LOADING_PROGRESS_END);
+const POST_BURST_ACTIVE_MS = OPENING_ZOOM_COMPLETE_MS - BURST_START_MS;
 
 export type LoadingLissajousShape = {
   freqX: number;
@@ -113,9 +129,11 @@ export function getLoadingLissajousShape(elapsedMs: number): LoadingLissajousSha
       }
       glow = 30;
     }
+  } else if (clampedElapsed >= OPENING_ZOOM_COMPLETE_MS) {
+    return getLandingLissajousHandoffShape();
   } else {
     const postElapsed = clampedElapsed - BURST_START_MS;
-    const postProgress = Math.min(postElapsed / POST_BURST_MS, 1);
+    const postProgress = Math.min(postElapsed / POST_BURST_ACTIVE_MS, 1);
     const postSketchFrames = postProgress * POST_BURST_DRAW_FRAMES;
 
     if (postSketchFrames < BURST_DRAW_FRAMES) {
@@ -178,6 +196,14 @@ export function getLoadingLissajousShape(elapsedMs: number): LoadingLissajousSha
   }
 
   return { freqX, freqY, phase, drawLimit, scale, opacity, glow, strokeWeight };
+}
+
+/** Fade loading Lissajous while the center stroke draws on the handoff overlay. */
+export function getLoadingLissajousHandoffFade(elapsedMs: number): number {
+  if (elapsedMs < OPENING_HANDOFF_DRAW_START_MS) return 1;
+  const drawElapsed = elapsedMs - OPENING_HANDOFF_DRAW_START_MS;
+  if (drawElapsed >= LANDING_ORBITAL_DRAW_MS) return 0;
+  return 1 - drawElapsed / LANDING_ORBITAL_DRAW_MS;
 }
 
 /** Final loading pose — 1:1 circle at π/2, held visible for landing handoff. */

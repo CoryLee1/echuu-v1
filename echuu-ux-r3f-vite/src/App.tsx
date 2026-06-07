@@ -2,6 +2,7 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type Chang
 import { ArrowRight, Camera, Mic2, Play, RotateCcw, SendHorizontal, Wifi } from 'lucide-react';
 import { AppColorGradeProvider, AppColorGradeStack } from './components/AppColorGrade';
 import LoadingWorld, { LoadingSky } from './components/LoadingWorld';
+import { OrbitalDrawRing } from './components/OrbitalDrawRing';
 import { OnboardingStage } from './components/onboarding/OnboardingStage';
 import { StreamMonitor } from './components/streamroom/StreamMonitor';
 import { PlaygroundSky } from './components/PlaygroundSky';
@@ -23,9 +24,12 @@ import { LANDING_HERO_FIGMA_1146 } from './data/landingHeroAssets';
 import { stageOrder, stages, type StageId } from './data/uxFlow';
 import {
   generateLoadingLissajousPath,
+  getLoadingLissajousHandoffFade,
   getLoadingLissajousShape,
+  OPENING_HANDOFF_DRAW_START_MS,
   OPENING_LOADING_DURATION_MS,
 } from './lib/loading-lissajous';
+import { LANDING_ORBITAL_DRAW_MS } from './lib/landing-orbital-config';
 import { useLandingBackgroundMusic } from './hooks/useLandingBackgroundMusic';
 import { LANDING_BGM_ENABLED } from './lib/landing-background-music';
 import { useRegisterSiteChromeActions } from './hooks/useRegisterSiteChromeActions';
@@ -118,6 +122,15 @@ function LoadingStage({ onComplete }: { onComplete: () => void }) {
           <span className="loading-mask-panel loading-mask-right" />
         </div>
         <LoadingLissajousCurve />
+        <div
+          className="loading-orbital-handoff-draw"
+          style={{
+            ['--opening-handoff-draw-delay' as string]: `${OPENING_HANDOFF_DRAW_START_MS}ms`,
+            ['--opening-orbital-draw-duration' as string]: `${LANDING_ORBITAL_DRAW_MS}ms`,
+          }}
+        >
+          <OrbitalDrawRing className="loading-orbital-handoff-draw__ring" />
+        </div>
         <div className="loading-year">2025-2026</div>
         <div className="loading-progress">
           <span />
@@ -143,15 +156,19 @@ function LoadingLissajousCurve() {
     const tick = (now: number) => {
       const elapsed = now - startedAt;
       const shape = getLoadingLissajousShape(elapsed);
+      const handoffFade = getLoadingLissajousHandoffFade(elapsed);
 
       if (pathRef.current) {
         pathRef.current.setAttribute('d', generateLoadingLissajousPath(shape));
         pathRef.current.style.strokeWidth = `${shape.strokeWeight}`;
-        pathRef.current.style.opacity = `${shape.opacity}`;
+        pathRef.current.style.opacity = `${shape.opacity * handoffFade}`;
       }
       if (svgRef.current) {
         svgRef.current.style.setProperty('--loading-lissajous-scale', `${shape.scale}`);
-        svgRef.current.style.setProperty('--loading-lissajous-opacity', `${shape.opacity}`);
+        svgRef.current.style.setProperty(
+          '--loading-lissajous-opacity',
+          `${shape.opacity * handoffFade}`,
+        );
         svgRef.current.style.setProperty('--loading-lissajous-glow', `${shape.glow}`);
       }
 

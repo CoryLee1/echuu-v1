@@ -328,10 +328,13 @@ button {
   --loading-contrast: 1.06;
   --loading-saturation: 1.12;
   --loading-hue: 0deg;
-  --loading-window-size: clamp(112px, 7.2vw, 150px);
+  --loading-window-size: clamp(98px, 6.35vw, 130px);
   --loading-window-top: 40.35%;
   --loading-window-side: calc((100vw - var(--loading-window-size)) / 2);
   --loading-window-bottom-start: calc(var(--loading-window-top) + var(--loading-window-size));
+  --loading-reflection-gap: clamp(16px, 2.1vw, 26px);
+  --loading-bar-gap: clamp(50px, 5.6vw, 70px);
+  --loading-progress-top: calc(var(--loading-window-bottom-start) + var(--loading-bar-gap));
   position: absolute;
   inset: 0;
   width: 100vw;
@@ -372,7 +375,7 @@ button {
   position: absolute;
   z-index: 9;
   left: 50%;
-  top: 59.55%;
+  top: calc(var(--loading-window-bottom-start) + var(--loading-reflection-gap));
   width: 10.5%;
   height: 19%;
   background: url("/figma/loading/loading-avatar-reflection.png") center top / contain no-repeat;
@@ -609,6 +612,7 @@ button {
     height: var(--loading-window-size);
     transform: rotate(-35deg) scale(calc(var(--loading-lissajous-scale) * 0.88));
   }
+  96.73%,
   100% {
     left: 50%;
     top: 50%;
@@ -616,6 +620,30 @@ button {
     height: calc(min(53.6vw, 912px) * 0.474);
     transform: translate(-50%, -50%) rotate(-47deg) scale(var(--loading-lissajous-scale));
   }
+}
+
+.loading-orbital-handoff-draw {
+  position: absolute;
+  z-index: 8;
+  left: 50%;
+  top: 50%;
+  width: min(53.6vw, 912px);
+  height: calc(min(53.6vw, 912px) * 0.474);
+  transform: translate(-50%, -50%) rotate(-47deg);
+  transform-origin: center center;
+  pointer-events: none;
+}
+
+.loading-orbital-handoff-draw__ring.landing-orbital-draw-ring {
+  animation: landingOrbitalDrawRingFade var(--opening-orbital-draw-duration, 720ms)
+    cubic-bezier(0.23, 1, 0.32, 1) both;
+  animation-delay: var(--opening-handoff-draw-delay, 0ms);
+}
+
+.loading-orbital-handoff-draw__ring.landing-orbital-draw-ring path {
+  animation: landingOrbitalDrawRing var(--opening-orbital-draw-duration, 720ms)
+    cubic-bezier(0.23, 1, 0.32, 1) both;
+  animation-delay: var(--opening-handoff-draw-delay, 0ms);
 }
 
 .loading-year,
@@ -628,16 +656,16 @@ button {
 }
 
 .loading-year {
-  --loading-year-tracking: 12px;
+  --loading-year-tracking: 11px;
   z-index: 9;
-  top: calc(var(--loading-window-top) - clamp(30px, 4.95vw, 70px));
+  top: calc(var(--loading-window-top) - clamp(28px, 4.4vw, 62px));
   left: 0;
   right: 0;
   width: 100%;
   transform: translateX(calc(var(--loading-year-tracking) / 2));
   color: #ffffff;
   font-family: var(--font-deco);
-  font-size: var(--font-size-deco);
+  font-size: clamp(10px, 0.78vw, 12px);
   font-weight: 300;
   line-height: 1.25;
   letter-spacing: var(--loading-year-tracking);
@@ -647,7 +675,7 @@ button {
 
 .loading-progress {
   z-index: 9;
-  top: 59%;
+  top: var(--loading-progress-top);
   width: 17.2%;
   height: 2px;
   border-radius: 999px;
@@ -671,11 +699,9 @@ button {
 
 @keyframes loadingProgressMove {
   0%, 86% {
-    top: 59%;
     background: #d9d9d9;
   }
   100% {
-    top: 59%;
     background: #868686;
   }
 }
@@ -1266,6 +1292,21 @@ button {
   transition: opacity 0.35s ease, filter 0.35s ease;
 }
 
+.landing-orbital-field .hero-middle-oval-stack__ring {
+  animation: none;
+  opacity: 1;
+}
+
+.landing-orbital-draw-ring--precomplete {
+  opacity: 0;
+  animation: none !important;
+}
+
+.landing-orbital-draw-ring--precomplete path {
+  stroke-dashoffset: 0;
+  animation: none !important;
+}
+
 .landing-orbital-draw-ring {
   z-index: 4;
   overflow: visible;
@@ -1395,11 +1436,11 @@ button {
 
 @media (prefers-reduced-motion: no-preference) {
   .landing-orbital-side--left {
-    animation: landingOrbitalLeftIn 0.72s cubic-bezier(0.22, 1, 0.36, 1) 0.18s both;
+    animation: landingOrbitalLeftIn 0.72s cubic-bezier(0.22, 1, 0.36, 1) 0.38s both;
   }
 
   .landing-orbital-side--right {
-    animation: landingOrbitalRightIn 0.72s cubic-bezier(0.22, 1, 0.36, 1) 0.18s both;
+    animation: landingOrbitalRightIn 0.72s cubic-bezier(0.22, 1, 0.36, 1) 0.38s both;
   }
 }
 
@@ -1446,9 +1487,9 @@ button {
   border-radius: 0;
   background: transparent;
   color: rgba(255, 255, 255, 0.94);
-  font-family: var(--font-deco-medium);
-  font-size: clamp(12px, 1.05vw, 15px);
-  font-weight: 500;
+  font-family: var(--font-deco);
+  font-size: clamp(14px, 1.28vw, 18px);
+  font-weight: 300;
   letter-spacing: 0.035em;
   line-height: 1;
   white-space: nowrap;
@@ -1602,6 +1643,15 @@ button {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .loading-orbital-handoff-draw__ring.landing-orbital-draw-ring,
+  .loading-orbital-handoff-draw__ring.landing-orbital-draw-ring path {
+    animation: none;
+  }
+
+  .loading-orbital-handoff-draw__ring.landing-orbital-draw-ring path {
+    stroke-dashoffset: 0;
+  }
+
   .landing-orbital-side--left,
   .landing-orbital-side--right {
     opacity: 1;
