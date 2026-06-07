@@ -305,6 +305,8 @@ function LandingStage({
           <Suspense fallback={null}>
             <LandingOrbitalField
               onCenterAction={goLogin}
+              onLeftAction={() => setMode('about')}
+              onRightAction={onPlayground}
               characterSrc={LANDING_HERO_FIGMA_1146.characterFigure}
               playIconSrc={LANDING_HERO_FIGMA_1146.play}
             />

@@ -19,21 +19,21 @@ export type OrbitalEllipseDef = {
 export const LANDING_ORBITAL_ELLIPSES: readonly OrbitalEllipseDef[] = [
   {
     id: 'left',
-    center: [0.26, 0.5],
-    radii: [0.22, 0.105],
-    enterFrom: [0.08, -0.22],
+    center: [0.235, 0.52],
+    radii: [0.255, 0.12],
+    enterFrom: [0.06, -0.28],
   },
   {
     id: 'center',
-    center: [0.5, 0.5],
-    radii: [0.24, 0.112],
-    enterFrom: [0.5, 0.5],
+    center: [0.5, 0.54],
+    radii: [0.268, 0.125],
+    enterFrom: [0.5, 0.54],
   },
   {
     id: 'right',
-    center: [0.74, 0.5],
-    radii: [0.23, 0.108],
-    enterFrom: [0.92, 1.22],
+    center: [0.765, 0.5],
+    radii: [0.26, 0.12],
+    enterFrom: [0.94, 1.28],
   },
 ] as const;
 

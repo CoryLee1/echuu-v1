@@ -1198,7 +1198,7 @@ button {
 .hero-middle-oval-stack {
   position: absolute;
   inset: 0;
-  z-index: 3;
+  z-index: 5;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1235,7 +1235,7 @@ button {
 }
 
 .hero-middle-oval-stack__fill {
-  opacity: 0.97;
+  opacity: 0;
   z-index: 0;
   transition: opacity 0.35s ease, filter 0.35s ease;
 }
@@ -1298,7 +1298,7 @@ button {
   object-fit: contain;
 }
 
-/* Landing orbital SDF field (replaces hero-orbit / hero-middle-oval-stack images) */
+/* Landing orbital SDF field (SVG rings + WebGL hover/fusion overlay) */
 .landing-orbital-field {
   position: absolute;
   inset: 0;
@@ -1312,6 +1312,119 @@ button {
   inset: 0 !important;
   width: 100% !important;
   height: 100% !important;
+  z-index: 4;
+  mix-blend-mode: screen;
+  pointer-events: none;
+}
+
+.landing-orbital-side {
+  z-index: 2;
+}
+
+.landing-orbital-side--left,
+.landing-orbital-side--right {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .landing-orbital-side--left {
+    animation: landingOrbitalLeftIn 0.72s cubic-bezier(0.22, 1, 0.36, 1) 0.18s both;
+  }
+
+  .landing-orbital-side--right {
+    animation: landingOrbitalRightIn 0.72s cubic-bezier(0.22, 1, 0.36, 1) 0.18s both;
+  }
+}
+
+@keyframes landingOrbitalLeftIn {
+  from {
+    opacity: 0;
+    transform: translate(-12vw, -36vh);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate(0, 0);
+  }
+}
+
+@keyframes landingOrbitalRightIn {
+  from {
+    opacity: 0;
+    transform: translate(12vw, 36vh);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate(0, 0);
+  }
+}
+
+.landing-orbital-side.is-hovered .hero-orbit__ring {
+  filter: drop-shadow(0 0 18px rgba(139, 255, 220, 0.55)) brightness(1.08);
+}
+
+.landing-orbital-chip {
+  position: absolute;
+  z-index: 6;
+  left: 50%;
+  top: 50%;
+  padding: 0.35rem 0.85rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.82);
+  color: rgba(12, 28, 24, 0.88);
+  font-family: var(--font-blur, 'BlurWeb', system-ui, sans-serif);
+  font-size: clamp(11px, 1.05vw, 14px);
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  transform: translate(-50%, -50%) rotate(47deg);
+  transform-origin: center center;
+  pointer-events: none;
+  opacity: 0.92;
+}
+
+.landing-orbital-chip--left {
+  left: 46%;
+  top: 52%;
+}
+
+.landing-orbital-chip--right {
+  left: 54%;
+  top: 48%;
+}
+
+.landing-orbital-chip--center {
+  top: 58%;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+
+.hero-middle-oval-stack__tilt.is-hovered .landing-orbital-chip--center,
+.hero-middle-oval-stack__tilt:hover .landing-orbital-chip--center {
+  opacity: 0.95;
+}
+
+.hero-middle-oval-stack__tilt.is-hovered,
+.hero-middle-oval-stack__tilt:hover {
+  transform: rotate(-47deg) scale(1.04);
+}
+
+.hero-middle-oval-stack__tilt.is-hovered .hero-middle-oval-stack__fill,
+.hero-middle-oval-stack__tilt:hover .hero-middle-oval-stack__fill {
+  opacity: 1;
+  filter: saturate(1.06) brightness(1.03);
+}
+
+.hero-middle-oval-stack__tilt.is-hovered .hero-middle-oval-stack__ring,
+.hero-middle-oval-stack__tilt:hover .hero-middle-oval-stack__ring {
+  filter: drop-shadow(0 0 12px rgba(160, 255, 220, 0.35));
+}
+
+.hero-middle-oval-stack__tilt.is-hovered .hero-vrm-silhouette,
+.hero-middle-oval-stack__tilt:hover .hero-vrm-silhouette {
+  opacity: 1;
 }
 
 .landing-orbital-hit-zones {
@@ -1412,6 +1525,13 @@ button {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .landing-orbital-side--left,
+  .landing-orbital-side--right {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+
   .landing-orbital-center-stack {
     transition: none;
   }

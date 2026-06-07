@@ -1,6 +1,7 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { memo, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import * as THREE from 'three';
+import { LANDING_HERO_FIGMA_1146 } from '../data/landingHeroAssets';
 import {
   getOrbitalIntroProgress,
   LANDING_ORBITAL_ELLIPSES,
@@ -31,41 +32,10 @@ uniform vec2 uRadii2;
 
 varying vec2 vUv;
 
-float sdEllipse(vec2 p, vec2 ab) {
-  p = abs(p);
-  if (p.y > p.x) {
-    p = p.yx;
-    ab = ab.yx;
-  }
-  float l = ab.y * ab.y - ab.x * ab.x;
-  float m = ab.x * p.x / l;
-  float n = ab.y * p.y / l;
-  float m2 = m * m;
-  float n2 = n * n;
-  float c = (m2 + n2 - 1.0) / 3.0;
-  float c3 = c * c * c;
-  float q = c3 + m2 * n2 * 2.0;
-  float d = c3 + m2 * n2;
-  float g = m + m * n2;
-  float co;
-  if (d < 0.0) {
-    float h = acos(q / c3) / 3.0;
-    float s = cos(h);
-    float t = sin(h) * sqrt(3.0);
-    float rx = sqrt(-c * (s + t + 2.0) + m2);
-    float ry = sqrt(-c * (s - t + 2.0) + m2);
-    co = (ry + sign(ab.y - ab.x) * rx + abs(g) / (rx * ry) - m) / 2.0;
-  } else {
-    float h = 2.0 * m * n * sqrt(d);
-    float s = sign(q + h + 0.5) * pow(abs(q + h), 1.0 / 3.0);
-    float u = sign(q - h + 0.5) * pow(abs(q - h), 1.0 / 3.0);
-    float rx = -s - u - c * 4.0 + 2.0 * m2;
-    float ry = (s - u) * sqrt(3.0);
-    float rm = sqrt(rx * rx + ry * ry);
-    co = (ry / sqrt(rm - rx) * (2.0 * m / rm) - m) / 2.0;
-  }
-  vec2 r = ab * vec2(co, sqrt(max(0.0, 1.0 - co * co)));
-  return length(r - p) * sign(p.y - r.y);
+float sdEllipse(vec2 p, vec2 r) {
+  p /= max(r, vec2(0.0001));
+  float k = length(p);
+  return (k - 1.0) * min(r.x, r.y);
 }
 
 float sdEllipseOriented(vec2 p, vec2 center, vec2 radii, float angle) {
@@ -82,28 +52,29 @@ float smin(float a, float b, float k) {
 }
 
 float ellipseOutline(float d, float width) {
-  return 1.0 - smoothstep(width, width + 0.0035, abs(d));
+  return 1.0 - smoothstep(width * 0.35, width, abs(d));
 }
 
 float ellipseFill(float d, float fillAmt) {
-  return fillAmt * (1.0 - smoothstep(-0.001, 0.012, d));
+  return fillAmt * (1.0 - smoothstep(-0.002, 0.018, d));
 }
 
 void main() {
-  vec2 p = (vUv - 0.5) * vec2(uAspect, 1.0);
+  vec2 p = vec2((vUv.x - 0.5) * uAspect * 2.0, (vUv.y - 0.5) * -2.0);
 
   float d0 = sdEllipseOriented(p, uCenter0, uRadii0, uTilt);
   float d1 = sdEllipseOriented(p, uCenter1, uRadii1, uTilt);
   float d2 = sdEllipseOriented(p, uCenter2, uRadii2, uTilt);
 
-  float blendK = mix(0.04, 0.11, uIntro);
+  float blendK = mix(0.06, 0.14, uIntro);
   float dUnion = smin(d0, smin(d1, d2, blendK), blendK);
 
-  float pulse = 0.92 + 0.08 * sin(uTime * 1.6);
-  float outlineUnion = ellipseOutline(dUnion, 0.0065) * pulse;
-  float outline0 = ellipseOutline(d0, 0.0065);
-  float outline1 = ellipseOutline(d1, 0.0065);
-  float outline2 = ellipseOutline(d2, 0.0065);
+  float stroke = 0.016;
+  float pulse = 0.88 + 0.12 * sin(uTime * 1.4);
+  float outlineUnion = ellipseOutline(dUnion, stroke) * pulse;
+  float outline0 = ellipseOutline(d0, stroke);
+  float outline1 = ellipseOutline(d1, stroke);
+  float outline2 = ellipseOutline(d2, stroke);
   float outline = max(outlineUnion, max(outline0, max(outline1, outline2)));
 
   float fill0 = ellipseFill(d0, uHover.x);
@@ -111,15 +82,15 @@ void main() {
   float fill2 = ellipseFill(d2, uHover.z);
   float fill = max(fill0, max(fill1, fill2));
 
-  vec3 mint = vec3(0.545, 1.0, 0.918);
-  vec3 white = vec3(0.965, 1.0, 0.992);
-  vec3 glowMint = vec3(0.42, 0.98, 0.86);
+  float unionGlow = exp(-abs(dUnion) * 22.0) * 0.28 * uIntro;
 
-  vec3 col = white * outline;
-  col = mix(col, glowMint, outline * 0.35);
-  col = mix(col, mint, fill * 0.72);
+  vec3 mint = vec3(0.48, 0.98, 0.86);
+  vec3 ring = vec3(0.94, 1.0, 0.98);
+  vec3 col = ring * outline;
+  col = mix(col, mint, fill * 0.78);
+  col += mint * unionGlow;
 
-  float alpha = clamp(outline * 0.92 + fill * 0.52, 0.0, 1.0);
+  float alpha = clamp(outline * 0.55 + fill * 0.62 + unionGlow * 0.45, 0.0, 0.92);
   gl_FragColor = vec4(col, alpha);
 }
 `;
@@ -139,11 +110,11 @@ type OrbitalUniforms = {
 };
 
 function toAspectCenter(x: number, y: number, aspect: number): THREE.Vector2 {
-  return new THREE.Vector2((x - 0.5) * aspect, -(y - 0.5));
+  return new THREE.Vector2((x - 0.5) * 2 * aspect, -(y - 0.5) * 2);
 }
 
 function toAspectRadii(rx: number, ry: number, aspect: number): THREE.Vector2 {
-  return new THREE.Vector2(rx * aspect, ry);
+  return new THREE.Vector2(rx * 2 * aspect, ry * 2);
 }
 
 function lerpCenter(
@@ -166,7 +137,7 @@ const OrbitalPlane = memo(function OrbitalPlane({
   hoverRef: MutableRefObject<[number, number, number]>;
   reducedMotion: boolean;
 }) {
-  const { size } = useThree();
+  const { size, viewport } = useThree();
   const aspect = size.width / Math.max(size.height, 1);
   const materialRef = useRef<THREE.ShaderMaterial>(null);
   const timeRef = useRef(0);
@@ -218,8 +189,8 @@ const OrbitalPlane = memo(function OrbitalPlane({
   });
 
   return (
-    <mesh>
-      <planeGeometry args={[2, 2]} />
+    <mesh scale={[viewport.width, viewport.height, 1]}>
+      <planeGeometry args={[1, 1]} />
       <shaderMaterial
         ref={materialRef}
         uniforms={uniforms}
@@ -227,7 +198,7 @@ const OrbitalPlane = memo(function OrbitalPlane({
         fragmentShader={ORBITAL_FRAGMENT}
         transparent
         depthWrite={false}
-        blending={THREE.AdditiveBlending}
+        blending={THREE.NormalBlending}
       />
     </mesh>
   );
@@ -235,16 +206,28 @@ const OrbitalPlane = memo(function OrbitalPlane({
 
 type LandingOrbitalFieldProps = {
   onCenterAction?: () => void;
+  onLeftAction?: () => void;
+  onRightAction?: () => void;
   showCharacter?: boolean;
   characterSrc?: string;
   playIconSrc?: string;
+  ellipseLeftSrc?: string;
+  ellipseRightSrc?: string;
+  ellipseCenterFillSrc?: string;
+  ellipseCenterRingSrc?: string;
 };
 
 export const LandingOrbitalField = memo(function LandingOrbitalField({
   onCenterAction,
+  onLeftAction,
+  onRightAction,
   showCharacter = true,
-  characterSrc,
-  playIconSrc,
+  characterSrc = LANDING_HERO_FIGMA_1146.characterFigure,
+  playIconSrc = LANDING_HERO_FIGMA_1146.play,
+  ellipseLeftSrc = LANDING_HERO_FIGMA_1146.ellipseLeft,
+  ellipseRightSrc = LANDING_HERO_FIGMA_1146.ellipseRight,
+  ellipseCenterFillSrc = LANDING_HERO_FIGMA_1146.ellipseCenterB,
+  ellipseCenterRingSrc = LANDING_HERO_FIGMA_1146.ellipseCenterA,
 }: LandingOrbitalFieldProps) {
   const reducedMotion = usePrefersReducedMotion();
   const introRef = useRef(reducedMotion ? 1 : 0);
@@ -282,26 +265,98 @@ export const LandingOrbitalField = memo(function LandingOrbitalField({
 
   return (
     <div className="landing-orbital-field" aria-hidden={false}>
+      <div
+        className={`hero-orbit hero-orbit-left landing-orbital-side landing-orbital-side--left${hoverIndex === 0 ? ' is-hovered' : ''}`}
+        aria-hidden
+      >
+        <div className="hero-orbit__tilt hero-orbit__tilt--left">
+          <img className="hero-orbit__ring" src={ellipseLeftSrc} alt="" />
+          <span className="landing-orbital-chip landing-orbital-chip--left">About</span>
+        </div>
+      </div>
+
+      <div
+        className={`hero-orbit hero-orbit-right landing-orbital-side landing-orbital-side--right${hoverIndex === 2 ? ' is-hovered' : ''}`}
+        aria-hidden
+      >
+        <div className="hero-orbit__tilt hero-orbit__tilt--right">
+          <img className="hero-orbit__ring" src={ellipseRightSrc} alt="" />
+          <span className="landing-orbital-chip landing-orbital-chip--right">Playground</span>
+        </div>
+      </div>
+
       <Canvas
         className="landing-orbital-field__canvas"
         orthographic
         camera={{ position: [0, 0, 1], zoom: 1, near: 0.1, far: 10 }}
         dpr={[1, 1.5]}
+        frameloop="always"
         gl={{ alpha: true, antialias: true, powerPreference: 'high-performance' }}
         style={{ pointerEvents: 'none' }}
       >
         <OrbitalPlane introRef={introRef} hoverRef={hoverRef} reducedMotion={reducedMotion} />
       </Canvas>
 
+      <div className="hero-middle-oval-stack">
+        <div
+          className={`hero-middle-oval-stack__tilt${hoverIndex === 1 ? ' is-hovered' : ''}`}
+          onMouseEnter={() => setHover(1)}
+          onMouseLeave={() => setHover(null)}
+          onFocus={() => setHover(1)}
+          onBlur={() => setHover(null)}
+          onClick={onCenterAction}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              onCenterAction?.();
+            }
+          }}
+          role="button"
+          tabIndex={0}
+          aria-label="Create Streamer"
+        >
+          <img
+            className="hero-middle-oval-stack__fill"
+            src={ellipseCenterFillSrc}
+            alt=""
+            aria-hidden
+          />
+          {showCharacter && characterSrc ? (
+            <img className="hero-vrm-silhouette" src={characterSrc} alt="" />
+          ) : null}
+          <img
+            className="hero-middle-oval-stack__ring"
+            src={ellipseCenterRingSrc}
+            alt=""
+            aria-hidden
+          />
+          {playIconSrc ? (
+            <button
+              type="button"
+              className="hero-play"
+              onClick={(event) => {
+                event.stopPropagation();
+                onCenterAction?.();
+              }}
+              aria-label="Create Streamer"
+            >
+              <img src={playIconSrc} alt="" />
+            </button>
+          ) : null}
+          <span className="landing-orbital-chip landing-orbital-chip--center">Create Streamer</span>
+        </div>
+      </div>
+
       <div className="landing-orbital-hit-zones">
         <button
           type="button"
           className="landing-orbital-hit-zone landing-orbital-hit-zone--left"
-          aria-label="Left orbit"
+          aria-label="About"
           onMouseEnter={() => setHover(0)}
           onMouseLeave={() => setHover(null)}
           onFocus={() => setHover(0)}
           onBlur={() => setHover(null)}
+          onClick={onLeftAction}
         />
         <button
           type="button"
@@ -316,30 +371,13 @@ export const LandingOrbitalField = memo(function LandingOrbitalField({
         <button
           type="button"
           className="landing-orbital-hit-zone landing-orbital-hit-zone--right"
-          aria-label="Right orbit"
+          aria-label="Playground"
           onMouseEnter={() => setHover(2)}
           onMouseLeave={() => setHover(null)}
           onFocus={() => setHover(2)}
           onBlur={() => setHover(null)}
+          onClick={onRightAction}
         />
-      </div>
-
-      <div
-        className={`landing-orbital-center-stack${hoverIndex === 1 ? ' is-hovered' : ''}`}
-      >
-        {showCharacter && characterSrc ? (
-          <img className="landing-orbital-center-stack__character" src={characterSrc} alt="" />
-        ) : null}
-        {playIconSrc ? (
-          <button
-            type="button"
-            className="landing-orbital-center-stack__play hero-play"
-            onClick={onCenterAction}
-            aria-label="Create Streamer"
-          >
-            <img src={playIconSrc} alt="" />
-          </button>
-        ) : null}
       </div>
     </div>
   );
