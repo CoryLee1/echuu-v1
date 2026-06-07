@@ -14,9 +14,11 @@ export const LANDING_POST_MOUNT_SETTLE_MS = 200;
 export const LANDING_ORBITAL_INTRO_MS = 900;
 export const LANDING_ORBITAL_CENTER_HOLD_MS = 180;
 
-/** SVG path for center orbital ring (Figma 1146:251). */
+/** Thin SVG path for center orbital ring (Figma 1146:251 / ellipse-center-a). */
 export const LANDING_ORBITAL_RING_PATH =
-  'M451.773 10C572.14 10 681.601 32.9576 761.344 70.5146C840.305 107.704 893.547 161.056 893.547 223.355C893.547 285.655 840.305 339.007 761.344 376.196C681.601 413.753 572.14 436.711 451.773 436.711C331.407 436.711 221.945 413.753 142.202 376.196C63.2409 339.007 10 285.655 10 223.355C10 161.056 63.2409 107.704 142.202 70.5146C221.945 32.9575 331.407 10 451.773 10Z';
+  'M456.235 2C581.992 2.00003 695.747 26.1478 777.986 65.1006C860.379 104.126 910.471 157.646 910.471 216.096C910.47 274.546 860.378 328.065 777.986 367.09C695.747 406.043 581.992 430.19 456.235 430.19C330.478 430.19 216.724 406.043 134.484 367.09C52.0922 328.065 2.00025 274.546 2 216.096C2 157.646 52.092 104.126 134.484 65.1006C216.724 26.1478 330.478 2 456.235 2Z';
+
+export const LANDING_ORBITAL_RING_VIEWBOX = '0 0 912.47 432.191';
 
 /** Side ellipse slide-in starts after landing mount settle + center hold. */
 export const LANDING_ORBITAL_SIDE_INTRO_DELAY_MS =
@@ -52,7 +54,18 @@ export const LANDING_ORBITAL_ELLIPSES: readonly OrbitalEllipseDef[] = [
   },
 ] as const;
 
-export const LANDING_ORBITAL_HANDOFF_SCALE = 1.65;
+/** Shared orbital ring stroke in viewBox units (912.47 × 432.191). */
+export const LANDING_ORBITAL_RING_STROKE = 6;
+/** Peak zoom scale while the Lissajous still lives in the small loading window. */
+export const LANDING_ORBITAL_ZOOM_PEAK_SCALE = 1.65;
+/**
+ * Final parametric Lissajous scale before it switches to the real orbital path.
+ * The math curve has radius 32 in a 100x100 viewBox, so 50 / 32 fills the box.
+ */
+export const LANDING_ORBITAL_HANDOFF_SCALE = 50 / 32;
+
+/** Screen-pixel stroke for Lissajous at handoff; matches the shared ring visual weight. */
+export const LISSAJOUS_HANDOFF_STROKE_PX = 6;
 
 /** Ease-out cubic for intro progress. */
 export function easeOrbitalIntro(t: number): number {

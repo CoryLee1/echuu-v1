@@ -1,5 +1,9 @@
 import { memo, type CSSProperties } from 'react';
-import { LANDING_ORBITAL_RING_PATH } from '../lib/landing-orbital-config';
+import {
+  LANDING_ORBITAL_RING_PATH,
+  LANDING_ORBITAL_RING_STROKE,
+  LANDING_ORBITAL_RING_VIEWBOX,
+} from '../lib/landing-orbital-config';
 
 type OrbitalDrawRingProps = {
   className?: string;
@@ -13,7 +17,7 @@ export const OrbitalDrawRing = memo(function OrbitalDrawRing({
   return (
     <svg
       className={`landing-orbital-draw-ring${className ? ` ${className}` : ''}`}
-      viewBox="0 0 903.547 446.711"
+      viewBox={LANDING_ORBITAL_RING_VIEWBOX}
       preserveAspectRatio="none"
       aria-hidden="true"
       style={style}
@@ -36,7 +40,7 @@ export const OrbitalDrawRing = memo(function OrbitalDrawRing({
         d={LANDING_ORBITAL_RING_PATH}
         pathLength={1}
         stroke="url(#landing-orbital-draw-gradient)"
-        strokeWidth={20}
+        strokeWidth={LANDING_ORBITAL_RING_STROKE}
       />
     </svg>
   );

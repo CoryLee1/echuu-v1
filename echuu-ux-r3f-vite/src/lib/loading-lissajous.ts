@@ -7,6 +7,7 @@ import {
   LANDING_ORBITAL_DRAW_MS,
   LANDING_ORBITAL_HANDOFF_HOLD_MS,
   LANDING_ORBITAL_HANDOFF_SCALE,
+  LISSAJOUS_HANDOFF_STROKE_PX,
 } from './landing-orbital-config';
 
 export const OPENING_LOADING_DURATION_MS = 30000;
@@ -20,6 +21,7 @@ export const OPENING_ZOOM_COMPLETE_MS = OPENING_LOADING_DURATION_MS - OPENING_HA
 /** Center ellipse stroke draw begins after the freeze hold. */
 export const OPENING_HANDOFF_DRAW_START_MS =
   OPENING_ZOOM_COMPLETE_MS + LANDING_ORBITAL_HANDOFF_HOLD_MS;
+const OPENING_HANDOFF_FREEZE_FADE_MS = 80;
 /** Ratio for CSS keyframes (loading Lissajous grow ends when handoff freezes). */
 export const OPENING_ZOOM_COMPLETE_RATIO =
   OPENING_ZOOM_COMPLETE_MS / OPENING_LOADING_DURATION_MS;
@@ -39,7 +41,6 @@ const RATIOS = [
 /** sketch: width * 0.04 on 800px canvas → 32 */
 export const LISSAJOUS_BASE_RADIUS = 32;
 export const LISSAJOUS_STROKE_WEIGHT = 3.8;
-export const LISSAJOUS_HANDOFF_STROKE_WEIGHT = 14;
 export const LISSAJOUS_SAMPLE_STEP = 0.01;
 
 const FRAMES_TO_BURST =
@@ -187,9 +188,11 @@ export function getLoadingLissajousShape(elapsedMs: number): LoadingLissajousSha
         glow = lerp(55, 75, antProgress);
       } else {
         const handoffProgress = easeOutQuint((zoomProgress - 0.2) / 0.8);
+        // Scale the parametric curve to fill the landing-sized box before switching
+        // to the real orbital path, which is rendered at scale(1).
         scale = lerp(0.83, LANDING_ORBITAL_HANDOFF_SCALE, handoffProgress);
-        strokeWeight = lerp(LISSAJOUS_STROKE_WEIGHT, LISSAJOUS_HANDOFF_STROKE_WEIGHT, handoffProgress);
-        glow = lerp(75, 55, handoffProgress);
+        strokeWeight = lerp(LISSAJOUS_STROKE_WEIGHT, LISSAJOUS_HANDOFF_STROKE_PX, handoffProgress);
+        glow = lerp(75, 26, handoffProgress);
         opacity = 0.98;
       }
     }
@@ -198,12 +201,17 @@ export function getLoadingLissajousShape(elapsedMs: number): LoadingLissajousSha
   return { freqX, freqY, phase, drawLimit, scale, opacity, glow, strokeWeight };
 }
 
+/** True once the curve should use the landing center ring path (not parametric Lissajous). */
+export function isLoadingOrbitalHandoffPath(elapsedMs: number): boolean {
+  return elapsedMs >= OPENING_ZOOM_COMPLETE_MS;
+}
+
 /** Fade loading Lissajous while the center stroke draws on the handoff overlay. */
 export function getLoadingLissajousHandoffFade(elapsedMs: number): number {
   if (elapsedMs < OPENING_HANDOFF_DRAW_START_MS) return 1;
   const drawElapsed = elapsedMs - OPENING_HANDOFF_DRAW_START_MS;
-  if (drawElapsed >= LANDING_ORBITAL_DRAW_MS) return 0;
-  return 1 - drawElapsed / LANDING_ORBITAL_DRAW_MS;
+  if (drawElapsed >= OPENING_HANDOFF_FREEZE_FADE_MS) return 0;
+  return 1 - drawElapsed / OPENING_HANDOFF_FREEZE_FADE_MS;
 }
 
 /** Final loading pose — 1:1 circle at π/2, held visible for landing handoff. */
@@ -215,8 +223,8 @@ export function getLandingLissajousHandoffShape(): LoadingLissajousShape {
     drawLimit: TWO_PI + DRAW_OVERLAP,
     scale: LANDING_ORBITAL_HANDOFF_SCALE,
     opacity: 0.98,
-    glow: 55,
-    strokeWeight: LISSAJOUS_HANDOFF_STROKE_WEIGHT,
+    glow: 0,
+    strokeWeight: LISSAJOUS_HANDOFF_STROKE_PX,
   };
 }
 

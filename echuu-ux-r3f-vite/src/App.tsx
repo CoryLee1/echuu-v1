@@ -26,10 +26,15 @@ import {
   generateLoadingLissajousPath,
   getLoadingLissajousHandoffFade,
   getLoadingLissajousShape,
+  isLoadingOrbitalHandoffPath,
   OPENING_HANDOFF_DRAW_START_MS,
   OPENING_LOADING_DURATION_MS,
 } from './lib/loading-lissajous';
-import { LANDING_ORBITAL_DRAW_MS } from './lib/landing-orbital-config';
+import {
+  LANDING_ORBITAL_DRAW_MS,
+  LANDING_ORBITAL_RING_PATH,
+  LANDING_ORBITAL_RING_VIEWBOX,
+} from './lib/landing-orbital-config';
 import { useLandingBackgroundMusic } from './hooks/useLandingBackgroundMusic';
 import { LANDING_BGM_ENABLED } from './lib/landing-background-music';
 import { useRegisterSiteChromeActions } from './hooks/useRegisterSiteChromeActions';
@@ -148,6 +153,7 @@ function LoadingStage({ onComplete }: { onComplete: () => void }) {
 function LoadingLissajousCurve() {
   const svgRef = useRef<SVGSVGElement>(null);
   const pathRef = useRef<SVGPathElement>(null);
+  const handoffPathRef = useRef(false);
 
   useEffect(() => {
     let frameId = 0;
@@ -157,19 +163,44 @@ function LoadingLissajousCurve() {
       const elapsed = now - startedAt;
       const shape = getLoadingLissajousShape(elapsed);
       const handoffFade = getLoadingLissajousHandoffFade(elapsed);
+      const useOrbitalPath = isLoadingOrbitalHandoffPath(elapsed);
+
+      if (svgRef.current && handoffPathRef.current !== useOrbitalPath) {
+        handoffPathRef.current = useOrbitalPath;
+        svgRef.current.setAttribute(
+          'viewBox',
+          useOrbitalPath ? LANDING_ORBITAL_RING_VIEWBOX : '0 0 100 100',
+        );
+        svgRef.current.classList.toggle('loading-lissajous-curve--orbital-handoff', useOrbitalPath);
+      }
 
       if (pathRef.current) {
-        pathRef.current.setAttribute('d', generateLoadingLissajousPath(shape));
+        pathRef.current.setAttribute(
+          'd',
+          useOrbitalPath ? LANDING_ORBITAL_RING_PATH : generateLoadingLissajousPath(shape),
+        );
+        pathRef.current.setAttribute(
+          'stroke',
+          useOrbitalPath ? 'url(#loading-lissajous-handoff-gradient)' : 'url(#loading-lissajous-gradient)',
+        );
         pathRef.current.style.strokeWidth = `${shape.strokeWeight}`;
         pathRef.current.style.opacity = `${shape.opacity * handoffFade}`;
       }
       if (svgRef.current) {
-        svgRef.current.style.setProperty('--loading-lissajous-scale', `${shape.scale}`);
+        svgRef.current.style.setProperty(
+          '--loading-lissajous-scale',
+          useOrbitalPath ? '1' : `${shape.scale}`,
+        );
         svgRef.current.style.setProperty(
           '--loading-lissajous-opacity',
           `${shape.opacity * handoffFade}`,
         );
-        svgRef.current.style.setProperty('--loading-lissajous-glow', `${shape.glow}`);
+        svgRef.current.style.setProperty(
+          '--loading-lissajous-glow',
+          useOrbitalPath
+            ? '0'
+            : `${shape.glow * (0.35 + 0.65 * handoffFade)}`,
+        );
       }
 
       frameId = window.requestAnimationFrame(tick);
@@ -194,6 +225,18 @@ function LoadingLissajousCurve() {
         <linearGradient id="loading-lissajous-gradient" x1="74%" y1="96%" x2="26%" y2="52%">
           <stop stopColor="#ffffff" />
           <stop offset="0.53" stopColor="#A1FFB4" />
+          <stop offset="1" stopColor="#8BFFEA" />
+        </linearGradient>
+        <linearGradient
+          id="loading-lissajous-handoff-gradient"
+          gradientUnits="userSpaceOnUse"
+          x1="504.393"
+          y1="426.711"
+          x2="241.935"
+          y2="232.851"
+        >
+          <stop stopColor="white" />
+          <stop offset="0.533654" stopColor="#A1FFB4" />
           <stop offset="1" stopColor="#8BFFEA" />
         </linearGradient>
       </defs>

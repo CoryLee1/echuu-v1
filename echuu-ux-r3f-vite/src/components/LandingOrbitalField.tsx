@@ -210,7 +210,7 @@ export const LandingOrbitalField = memo(function LandingOrbitalField({
   ellipseLeftSrc = LANDING_HERO_FIGMA_1146.ellipseLeft,
   ellipseRightSrc = LANDING_HERO_FIGMA_1146.ellipseLeft,
   ellipseCenterFillSrc = LANDING_HERO_FIGMA_1146.ellipseCenterB,
-  ellipseCenterRingSrc = LANDING_HERO_FIGMA_1146.ellipseLeft,
+  ellipseCenterRingSrc = LANDING_HERO_FIGMA_1146.ellipseCenterA,
 }: LandingOrbitalFieldProps) {
   const reducedMotion = usePrefersReducedMotion();
   const introRef = useRef(reducedMotion ? 1 : 0);
@@ -254,7 +254,7 @@ export const LandingOrbitalField = memo(function LandingOrbitalField({
       >
         <div className="hero-orbit__tilt hero-orbit__tilt--left">
           <img className="hero-orbit__fill" src={ellipseCenterFillSrc} alt="" />
-          <img className="hero-orbit__ring" src={ellipseCenterRingSrc || ellipseLeftSrc} alt="" />
+          <OrbitalDrawRing className="hero-orbit__ring landing-orbital-static-ring" />
           <span className="landing-orbital-chip landing-orbital-chip--left">About</span>
         </div>
       </div>
@@ -265,7 +265,7 @@ export const LandingOrbitalField = memo(function LandingOrbitalField({
       >
         <div className="hero-orbit__tilt hero-orbit__tilt--right">
           <img className="hero-orbit__fill" src={ellipseCenterFillSrc} alt="" />
-          <img className="hero-orbit__ring" src={ellipseCenterRingSrc || ellipseRightSrc} alt="" />
+          <OrbitalDrawRing className="hero-orbit__ring landing-orbital-static-ring" />
           <span className="landing-orbital-chip landing-orbital-chip--right">Playground</span>
         </div>
       </div>
@@ -309,13 +309,7 @@ export const LandingOrbitalField = memo(function LandingOrbitalField({
           {showCharacter && characterSrc ? (
             <img className="hero-vrm-silhouette" src={characterSrc} alt="" />
           ) : null}
-          <img
-            className="hero-middle-oval-stack__ring"
-            src={ellipseCenterRingSrc}
-            alt=""
-            aria-hidden
-          />
-          <OrbitalDrawRing className="landing-orbital-draw-ring--precomplete" />
+          <OrbitalDrawRing className="landing-orbital-static-ring landing-orbital-static-ring--center" />
           <span className="landing-orbital-chip landing-orbital-chip--center">Create Streamer</span>
         </div>
       </div>

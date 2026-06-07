@@ -363,14 +363,6 @@ function AppColorTuner({
   );
 }
 
-function AppColorShortcut({ onClick }: { onClick: () => void }) {
-  return (
-    <button type="button" className="app-color-shortcut" onClick={onClick} title="Open app color grade (C)">
-      Color C
-    </button>
-  );
-}
-
 export function AppColorGradeStack({
   children,
   className = '',
@@ -415,7 +407,7 @@ export function AppColorGradeProvider({ children }: { children: ReactNode }) {
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       if (target?.tagName === 'INPUT' || target?.tagName === 'TEXTAREA') return;
-      if (event.key.toLowerCase() === 'c') {
+      if (event.altKey && event.key.toLowerCase() === 'c') {
         event.preventDefault();
         togglePanel();
       }
@@ -454,9 +446,7 @@ export function AppColorGradeProvider({ children }: { children: ReactNode }) {
           onReset={resetColor}
           onClose={() => setPanelOpen(false)}
         />
-      ) : (
-        <AppColorShortcut onClick={() => setPanelOpen(true)} />
-      )}
+      ) : null}
     </AppColorGradeContext.Provider>
   );
 }

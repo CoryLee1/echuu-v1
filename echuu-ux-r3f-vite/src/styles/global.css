@@ -582,8 +582,8 @@ button {
     animation: none;
     left: 50%;
     top: 50%;
-    width: min(53.6vw, 912px);
-    height: calc(min(53.6vw, 912px) * 0.474);
+    width: var(--landing-orbital-width);
+    height: var(--landing-orbital-height);
     transform: translate(-50%, -50%) rotate(-47deg) scale(var(--loading-lissajous-scale));
   }
 }
@@ -595,6 +595,15 @@ button {
   stroke-linecap: round;
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
+}
+
+.loading-lissajous-curve--orbital-handoff {
+  mix-blend-mode: normal;
+  filter: none;
+}
+
+.loading-lissajous-curve--orbital-handoff path {
+  stroke-linecap: butt;
 }
 
 @keyframes loadingLissajousGrow {
@@ -616,8 +625,8 @@ button {
   100% {
     left: 50%;
     top: 50%;
-    width: min(53.6vw, 912px);
-    height: calc(min(53.6vw, 912px) * 0.474);
+    width: var(--landing-orbital-width);
+    height: var(--landing-orbital-height);
     transform: translate(-50%, -50%) rotate(-47deg) scale(var(--loading-lissajous-scale));
   }
 }
@@ -627,11 +636,21 @@ button {
   z-index: 8;
   left: 50%;
   top: 50%;
-  width: min(53.6vw, 912px);
-  height: calc(min(53.6vw, 912px) * 0.474);
+  width: var(--landing-orbital-width);
+  height: var(--landing-orbital-height);
   transform: translate(-50%, -50%) rotate(-47deg);
   transform-origin: center center;
   pointer-events: none;
+  /* Hidden until handoff draw — avoids stroke-linecap dot before animation-delay. */
+  opacity: 0;
+  animation: loadingOrbitalHandoffDrawShow 0ms linear forwards;
+  animation-delay: var(--opening-handoff-draw-delay, 0ms);
+}
+
+@keyframes loadingOrbitalHandoffDrawShow {
+  to {
+    opacity: 1;
+  }
 }
 
 .loading-orbital-handoff-draw__ring.landing-orbital-draw-ring {
@@ -1171,7 +1190,8 @@ button {
 }
 
 :root {
-  --landing-orbital-width: min(53.6vw, 912px);
+  --landing-orbital-width: min(53.6vw, 912.47px);
+  --landing-orbital-height: calc(var(--landing-orbital-width) * 0.47365);
   --landing-orbital-ratio: 912.47 / 432.191;
 }
 
@@ -1180,6 +1200,7 @@ button {
   position: relative;
   flex-shrink: 0;
   width: var(--landing-orbital-width);
+  height: var(--landing-orbital-height);
   max-width: none;
   aspect-ratio: var(--landing-orbital-ratio);
   transform: rotate(-47deg);
@@ -1247,6 +1268,7 @@ button {
 .hero-middle-oval-stack__tilt {
   position: relative;
   width: var(--landing-orbital-width);
+  height: var(--landing-orbital-height);
   max-width: min(94vw, 912px);
   aspect-ratio: var(--landing-orbital-ratio);
   flex-shrink: 0;
@@ -1298,13 +1320,37 @@ button {
 }
 
 .landing-orbital-draw-ring--precomplete {
-  opacity: 0;
+  z-index: 3;
+  opacity: 1 !important;
   animation: none !important;
+  transition: opacity 0.35s ease, filter 0.35s ease;
 }
 
 .landing-orbital-draw-ring--precomplete path {
-  stroke-dashoffset: 0;
+  stroke-dasharray: 1 !important;
+  stroke-dashoffset: 0 !important;
   animation: none !important;
+}
+
+.landing-orbital-static-ring {
+  z-index: 3;
+  opacity: 1;
+  animation: none !important;
+  transition: opacity 0.35s ease, filter 0.35s ease;
+}
+
+.landing-orbital-static-ring path {
+  stroke-dasharray: 1 !important;
+  stroke-dashoffset: 0 !important;
+  animation: none !important;
+}
+
+.hero-middle-oval-stack__tilt.is-hovered .landing-orbital-draw-ring--precomplete,
+.hero-middle-oval-stack__tilt:hover .landing-orbital-draw-ring--precomplete,
+.hero-middle-oval-stack__tilt.is-hovered .landing-orbital-static-ring--center,
+.hero-middle-oval-stack__tilt:hover .landing-orbital-static-ring--center {
+  opacity: 0;
+  filter: none;
 }
 
 .landing-orbital-draw-ring {
@@ -1317,7 +1363,8 @@ button {
 .landing-orbital-draw-ring path {
   fill: none;
   stroke: url("#landing-orbital-draw-gradient");
-  stroke-width: 20;
+  stroke-width: 6;
+  vector-effect: non-scaling-stroke;
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-dasharray: 1;
@@ -1887,6 +1934,28 @@ button {
   width: 2em;
   height: 2.25em;
   object-fit: contain;
+  transform-origin: center center;
+  transition: transform 0.22s ease;
+  will-change: transform;
+}
+
+.landing-header__profile:hover .landing-header__profile-star,
+.landing-header__profile:focus-visible .landing-header__profile-star {
+  animation: landingProfileStarSpin 1.4s linear infinite;
+}
+
+@keyframes landingProfileStarSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-header__profile:hover .landing-header__profile-star,
+  .landing-header__profile:focus-visible .landing-header__profile-star {
+    animation: none;
+    transform: rotate(18deg);
+  }
 }
 
 .landing-header__angel-deco {
