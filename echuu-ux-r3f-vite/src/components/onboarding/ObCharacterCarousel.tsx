@@ -4,12 +4,13 @@ import { VRMLoaderPlugin, VRMUtils, VRMHumanBoneName, type VRM } from '@pixiv/th
 import { Suspense, memo, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useAnimate, useReducedMotion } from 'motion/react';
 import * as THREE from 'three';
+import { clone as cloneSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { obCarouselSwitchTransition } from './obCharacterMotion';
 import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { remapAnimationToVrm } from '../../lib/vrmRetarget';
 import { computeAvatarNormalization } from '../lab/viewport/avatarNormalization';
-import { applyLayerEffect, restoreOriginalMaterials } from '../lab/viewport/layerEffectMaterial';
+import { applyLayerEffect, isMesh, restoreOriginalMaterials } from '../lab/viewport/layerEffectMaterial';
 import type { OnboardingCharacter } from '../../data/onboarding';
 
 const CAROUSEL_OFFSETS = [-2, -1, 0, 1, 2] as const;
@@ -24,8 +25,69 @@ const CENTER_SLOT_LIFT = 0.18;
 const CENTER_SLOT_SCALE = 1.74;
 const WING_NEAR_SCALE = 0.84;
 const WING_FAR_SCALE = 0.7;
-/** 两侧静止角色：灰黑剪影。 */
+/** 两侧静止角色剪影。 */
 const WING_SILHOUETTE_COLOR = '#98A0A6';
+/** 中心选中角色背后剪影。 */
+const CENTER_BACKDROP_SILHOUETTE_COLOR = '#ffffff';
+/** 中心选中角色：背后剪影 — 仅 XY 放大 + Z 后移，避免朝向镜头挤出。 */
+const CENTER_BACKDROP_X = -0.04;
+const CENTER_BACKDROP_Y = 0.05;
+const CENTER_BACKDROP_Z = -0.32;
+const CENTER_BACKDROP_SCALE_XY = 1.08;
+
+function configureCenterBackdrop(root: THREE.Object3D) {
+  root.traverse((child) => {
+    if (!isMesh(child)) return;
+    child.renderOrder = 0;
+    const materials = Array.isArray(child.material) ? child.material : [child.material];
+    for (const material of materials) {
+      if (!(material instanceof THREE.MeshBasicMaterial)) continue;
+      material.depthWrite = false;
+      material.depthTest = true;
+      material.side = THREE.FrontSide;
+    }
+  });
+}
+
+function configureForegroundCharacter(root: THREE.Object3D) {
+  root.traverse((child) => {
+    if (!isMesh(child)) return;
+    child.renderOrder = 1;
+  });
+}
+
+/** 剪影 clone 与主场景共用 retarget clip 路径，需每帧复制 SkinnedMesh 骨骼姿态。 */
+function syncSkinnedPose(source: THREE.Object3D, target: THREE.Object3D) {
+  const sourceMeshes = new Map<string, THREE.SkinnedMesh>();
+
+  source.traverse((child) => {
+    const mesh = child as THREE.SkinnedMesh;
+    if (mesh.isSkinnedMesh) sourceMeshes.set(mesh.name, mesh);
+  });
+
+  target.traverse((child) => {
+    const mesh = child as THREE.SkinnedMesh;
+    if (!mesh.isSkinnedMesh) return;
+
+    const sourceMesh = sourceMeshes.get(mesh.name);
+    if (!sourceMesh?.skeleton || !mesh.skeleton) return;
+
+    const srcBones = sourceMesh.skeleton.bones;
+    const dstBones = mesh.skeleton.bones;
+    const boneCount = Math.min(srcBones.length, dstBones.length);
+
+    for (let i = 0; i < boneCount; i++) {
+      dstBones[i].quaternion.copy(srcBones[i].quaternion);
+      dstBones[i].position.copy(srcBones[i].position);
+      dstBones[i].scale.copy(srcBones[i].scale);
+      dstBones[i].updateMatrix();
+    }
+
+    mesh.skeleton.update();
+  });
+
+  target.updateMatrixWorld(true);
+}
 /** 相机 Y 下移 → 画面里角色整体上移；大幅位移优先用 CSS 上移 canvas。 */
 const CAMERA_Y_DROP = 0.9;
 const CAMERA_LOOK_AT_RATIO = 0.5;
@@ -82,7 +144,13 @@ function frameCarouselCamera(camera: THREE.PerspectiveCamera, aspect: number) {
   camera.updateProjectionMatrix();
 }
 
-function NormalizedVrmRoot({ vrm }: { vrm: VRM }) {
+function NormalizedVrmRoot({
+  vrm,
+  silhouetteScene,
+}: {
+  vrm: VRM;
+  silhouetteScene?: THREE.Object3D | null;
+}) {
   const [offset, setOffset] = useState<[number, number, number]>([0, 0, 0]);
 
   useLayoutEffect(() => {
@@ -92,6 +160,13 @@ function NormalizedVrmRoot({ vrm }: { vrm: VRM }) {
 
   return (
     <group position={offset}>
+      {silhouetteScene ? (
+        <group position={[CENTER_BACKDROP_X, CENTER_BACKDROP_Y, CENTER_BACKDROP_Z]}>
+          <group scale={[CENTER_BACKDROP_SCALE_XY, CENTER_BACKDROP_SCALE_XY, 1]}>
+            <primitive object={silhouetteScene} />
+          </group>
+        </group>
+      ) : null}
       <primitive object={vrm.scene} />
     </group>
   );
@@ -115,11 +190,34 @@ function CarouselVrmSlot({
   const vrm = (gltf as { userData: { vrm: VRM } }).userData.vrm;
   const mixerRef = useRef<THREE.AnimationMixer | null>(null);
   const actionRef = useRef<THREE.AnimationAction | null>(null);
+  const silhouetteSceneRef = useRef<THREE.Object3D | null>(null);
+  const [silhouetteScene, setSilhouetteScene] = useState<THREE.Object3D | null>(null);
+
+  useEffect(() => {
+    if (!active) {
+      setSilhouetteScene(null);
+      return;
+    }
+
+    initCarouselVrm(vrm);
+    const cloned = cloneSkeleton(vrm.scene);
+    const dispose = applyLayerEffect(cloned, 'silhouette-white', CENTER_BACKDROP_SILHOUETTE_COLOR);
+    configureCenterBackdrop(cloned);
+    silhouetteSceneRef.current = cloned;
+    setSilhouetteScene(cloned);
+
+    return () => {
+      dispose();
+      silhouetteSceneRef.current = null;
+      setSilhouetteScene(null);
+    };
+  }, [active, vrm]);
 
   useEffect(() => {
     initCarouselVrm(vrm);
     if (active) {
       restoreOriginalMaterials(vrm.scene);
+      configureForegroundCharacter(vrm.scene);
       return;
     }
     return applyLayerEffect(vrm.scene, 'silhouette-black', WING_SILHOUETTE_COLOR);
@@ -173,9 +271,14 @@ function CarouselVrmSlot({
       mixerRef.current?.update(delta);
     }
     vrm.update(active ? delta : 0);
+
+    const backdrop = silhouetteSceneRef.current;
+    if (active && backdrop) {
+      syncSkinnedPose(vrm.scene, backdrop);
+    }
   });
 
-  return <NormalizedVrmRoot vrm={vrm} />;
+  return <NormalizedVrmRoot vrm={vrm} silhouetteScene={silhouetteScene} />;
 }
 
 const CENTER_PULSE_MS = 360;
