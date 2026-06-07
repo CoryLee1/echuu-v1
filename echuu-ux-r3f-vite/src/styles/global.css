@@ -2928,13 +2928,17 @@ button {
   max-width: min(92vw, 880px);
   opacity: 0.95;
   transform: rotate(var(--auth-orbital-tilt-auth));
+  isolation: isolate;
 }
 
 .landing-auth-hero-decor__fill {
   opacity: 0;
+  z-index: 1;
+  filter: saturate(1.08) brightness(1.04);
 }
 
 .landing-auth-hero-decor__ring-svg {
+  z-index: 4;
   filter: drop-shadow(0 0 10px rgba(115, 255, 220, 0.34));
   transform: translateY(0) scale(1);
 }
@@ -2950,6 +2954,7 @@ button {
   transform-origin: center center;
   pointer-events: none;
   opacity: 0;
+  z-index: 3;
 }
 
 .landing-auth-hero-decor__lower-ring-svg {
@@ -2964,6 +2969,23 @@ button {
 .landing-orbital-draw-ring--draw-on path {
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
+}
+
+.landing-auth-hero-decor--phase-dragRing .landing-auth-hero-decor__fill,
+.landing-auth-hero-decor--phase-content .landing-auth-hero-decor__fill,
+.landing-auth-hero-decor--phase-ready .landing-auth-hero-decor__fill {
+  opacity: 1;
+}
+
+.landing-auth-hero-decor--phase-content .landing-auth-hero-decor__lower-ring-wrap,
+.landing-auth-hero-decor--phase-ready .landing-auth-hero-decor__lower-ring-wrap {
+  opacity: 1;
+  transform: translate(-50%, calc(-50% + var(--auth-lower-ring-drop))) rotate(var(--auth-orbital-tilt-auth)) scale(0.96);
+}
+
+.landing-auth-hero-decor--phase-content .landing-auth-hero-decor__lower-ring-svg path,
+.landing-auth-hero-decor--phase-ready .landing-auth-hero-decor__lower-ring-svg path {
+  stroke-dashoffset: 0;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -3101,15 +3123,17 @@ button {
 
 .landing-auth-hero-decor__character {
   left: 50%;
-  top: 16.6%;
-  width: min(43vw, 640px);
-  max-height: min(34vh, 330px);
+  top: 17%;
+  width: min(42vw, 650px);
+  max-height: min(35vh, 345px);
   transform: translateX(-50%) rotate(0deg) scale(1);
-  filter: brightness(1.08);
+  filter: brightness(1.18) contrast(1.05) drop-shadow(0 10px 28px rgba(255, 255, 255, 0.14));
   opacity: 0;
-  z-index: 4;
+  z-index: 5;
 }
 
+.auth-orbital-phase-dragRing .landing-auth-hero-decor__character,
+.auth-orbital-phase-content .landing-auth-hero-decor__character,
 .auth-orbital-phase-ready .landing-auth-hero-decor__character,
 .auth-orbital-instant .landing-auth-hero-decor__character {
   opacity: 1;
