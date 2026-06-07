@@ -173,7 +173,7 @@ export function TimelineClip({ clip, splitToolActive = false, onSplitApplied }: 
     if (nextId) useSelectionStore.getState().selectClip(nextId);
   };
 
-  const splitClipAtPointer = (event: React.MouseEvent<HTMLDivElement>) => {
+  const splitClipAtPointer = (event: React.MouseEvent<HTMLElement>) => {
     const track = event.currentTarget.closest('[data-timeline-track-body="true"]') as HTMLElement | null;
     if (!track) return;
     const rect = track.getBoundingClientRect();
@@ -187,9 +187,9 @@ export function TimelineClip({ clip, splitToolActive = false, onSplitApplied }: 
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild>
-        <div
-          role="button"
-          tabIndex={0}
+        <button
+          type="button"
+          aria-label={`${clip.trackKind} clip ${clip.label}, frames ${clip.startFrame} to ${clip.startFrame + clip.durationFrames}`}
           className={cn(
             'absolute top-1 h-8 min-w-8 cursor-grab overflow-hidden rounded-clip border px-2 text-left text-xs font-medium shadow-sm',
             clip.trackKind === 'camera'
@@ -250,7 +250,7 @@ export function TimelineClip({ clip, splitToolActive = false, onSplitApplied }: 
               startDrag(event, 'trim-end');
             }}
           />
-        </div>
+        </button>
       </ContextMenuTrigger>
       <ContextMenuContent>
         <ContextMenuItem onClick={duplicateClip}>{t('duplicate')}</ContextMenuItem>

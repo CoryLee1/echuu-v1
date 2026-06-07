@@ -1,4 +1,4 @@
-import { type ReactNode } from 'react';
+import { useState, type DragEvent, type ReactNode } from 'react';
 import { Camera, Check, Diamond, Expand, Maximize2, Ratio } from 'lucide-react';
 import { Button } from '../ui/button';
 import {
@@ -15,6 +15,7 @@ import { VideoScrubber } from './VideoScrubber';
 import { useI18n } from '../../../hooks/use-i18n';
 import { cn } from '../ui/utils';
 import type { SocialCapturePreset } from './socialCapturePresets';
+import { isEchuuAssetDrag, readAssetPayload, type AssetPayload } from '../timeline/dnd/payloadDrop';
 
 type Props = {
   children: ReactNode;
@@ -39,6 +40,7 @@ type Props = {
   onCameraControlModeChange?: (mode: 'free' | 'track') => void;
   onAddCameraKey?: () => void;
   previewCssFilter?: string;
+  onViewportAssetDrop?: (payload: AssetPayload, event: DragEvent<HTMLDivElement>) => void;
 };
 
 function formatTime(frame: number, fps: number) {
@@ -72,9 +74,11 @@ export function PlayerFrame({
   onCameraControlModeChange,
   onAddCameraKey,
   previewCssFilter,
+  onViewportAssetDrop,
 }: Props) {
   const { t } = useI18n();
   const isPortraitFrame = socialPreset ? socialPreset.height > socialPreset.width : false;
+  const [viewportDragActive, setViewportDragActive] = useState(false);
 
   return (
     <div className="relative flex h-full min-h-0 w-full flex-col" data-tour="viewport">
@@ -88,6 +92,26 @@ export function PlayerFrame({
             data-social-capture-frame="true"
             data-social-preset-id={socialPreset?.id}
             data-transparent-background={transparentBackground ? 'true' : 'false'}
+            onDragOver={(event) => {
+              if (!onViewportAssetDrop || !isEchuuAssetDrag(Array.from(event.dataTransfer.types))) return;
+              event.preventDefault();
+              event.dataTransfer.dropEffect = 'copy';
+              setViewportDragActive(true);
+            }}
+            onDragLeave={(event) => {
+              const nextTarget = event.relatedTarget;
+              if (nextTarget instanceof Node && event.currentTarget.contains(nextTarget)) return;
+              setViewportDragActive(false);
+            }}
+            onDrop={(event) => {
+              if (!onViewportAssetDrop) return;
+              const payload = readAssetPayload(event.dataTransfer);
+              setViewportDragActive(false);
+              if (!payload) return;
+              event.preventDefault();
+              event.stopPropagation();
+              onViewportAssetDrop(payload, event);
+            }}
             style={{
               aspectRatio: socialPreset ? `${socialPreset.width} / ${socialPreset.height}` : undefined,
               width: socialPreset ? (isPortraitFrame ? 'auto' : '100%') : '100%',
@@ -111,6 +135,13 @@ export function PlayerFrame({
             ) : null}
             {children}
             <OverlayLayer />
+            {viewportDragActive ? (
+              <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center border-2 border-dashed border-[var(--lab-cyan)] bg-[rgba(139,255,234,0.12)]">
+                <div className="rounded-md border border-[var(--lab-border)] bg-[rgba(255,255,255,0.82)] px-3 py-2 text-[11px] font-bold text-[var(--lab-text)] shadow-[0_12px_40px_rgba(12,30,28,0.18)] backdrop-blur-md">
+                  Drop to place in 3D scene
+                </div>
+              </div>
+            ) : null}
           </div>
         </div>
         {overlays}
@@ -130,7 +161,7 @@ export function PlayerFrame({
                   <button
                     type="button"
                     className={cn(
-                      'rounded-sm px-2.5 py-0.5 text-[9.5px] font-bold transition-all',
+                      'rounded-sm px-2.5 py-0.5 text-[10px] font-bold transition-[background-color,color,box-shadow,opacity] duration-150 ease-out',
                       previewMode === 'realtime'
                         ? 'bg-white/90 text-[var(--lab-text)] shadow-sm'
                         : 'text-[var(--lab-text-mute)] hover:text-[var(--lab-text)]',
@@ -142,7 +173,7 @@ export function PlayerFrame({
                   <button
                     type="button"
                     className={cn(
-                      'rounded-sm px-2.5 py-0.5 text-[9.5px] font-bold transition-all',
+                      'rounded-sm px-2.5 py-0.5 text-[10px] font-bold transition-[background-color,color,box-shadow,opacity] duration-150 ease-out',
                       previewMode === 'remotion'
                         ? 'bg-white/90 text-[var(--lab-text)] shadow-sm'
                         : 'text-[var(--lab-text-mute)] hover:text-[var(--lab-text)]',
@@ -154,30 +185,37 @@ export function PlayerFrame({
                 </div>
               )}
               {onCameraControlModeChange ? (
-                <div className="ml-2 flex items-center gap-1 rounded-md border border-[var(--lab-border)] bg-[rgba(255,255,255,0.35)] p-0.5 backdrop-blur-sm">
+                <div
+                  className="ml-2 flex items-center gap-1 rounded-md border border-[var(--lab-border)] bg-[rgba(255,255,255,0.35)] p-0.5 shadow-[0_6px_20px_rgba(18,36,33,0.06)] backdrop-blur-sm"
+                  aria-label="Camera control mode"
+                >
                   <button
                     type="button"
                     className={cn(
-                      'rounded-sm px-2.5 py-0.5 text-[9.5px] font-bold transition-all',
+                      'rounded-sm px-2.5 py-1 text-[10px] font-bold transition-[background-color,color,box-shadow,opacity] duration-150 ease-out',
                       cameraControlMode === 'free'
                         ? 'bg-[var(--lab-cyan)] text-white shadow-sm'
                         : 'text-[var(--lab-text-mute)] hover:text-[var(--lab-text)]',
                     )}
+                    aria-pressed={cameraControlMode === 'free'}
+                    title="Manual Camera: orbit freely and press K to keyframe"
                     onClick={() => onCameraControlModeChange('free')}
                   >
-                    Free View
+                    Manual Camera
                   </button>
                   <button
                     type="button"
                     className={cn(
-                      'rounded-sm px-2.5 py-0.5 text-[9.5px] font-bold transition-all',
+                      'rounded-sm px-2.5 py-1 text-[10px] font-bold transition-[background-color,color,box-shadow,opacity] duration-150 ease-out',
                       cameraControlMode === 'track'
                         ? 'bg-[var(--lab-cyan)] text-white shadow-sm'
                         : 'text-[var(--lab-text-mute)] hover:text-[var(--lab-text)]',
                     )}
+                    aria-pressed={cameraControlMode === 'track'}
+                    title="Timeline Camera: preview camera clips and curves"
                     onClick={() => onCameraControlModeChange('track')}
                   >
-                    Track Preview
+                    Timeline Camera
                   </button>
                 </div>
               ) : null}
@@ -187,7 +225,7 @@ export function PlayerFrame({
                 <Button
                   variant="ghost"
                   className="h-7 gap-1 rounded-md px-2 text-[10px] font-bold"
-                  title="Add Camera Key"
+                  title="Add camera key at current frame"
                   aria-label="Add Camera Key"
                   onClick={onAddCameraKey}
                 >
@@ -276,7 +314,7 @@ export function PlayerFrame({
                   <strong className="truncate text-[11px] font-bold text-[var(--lab-text)]">{badgeTitle}</strong>
                 ) : null}
                 {badgeSubtitle ? (
-                  <span className="truncate text-[9.5px] text-[var(--lab-text-mute)]">{badgeSubtitle}</span>
+                  <span className="truncate text-[10px] text-[var(--lab-text-mute)]">{badgeSubtitle}</span>
                 ) : null}
               </div>
             </LabGlass>

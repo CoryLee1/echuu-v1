@@ -1,53 +1,749 @@
 {
-  "generatedAt": 1779611783936,
+  "generatedAt": 1780245572227,
   "builtIn": [
     {
-      "id": "inter",
-      "family": "Inter",
-      "displayName": "Inter",
-      "file": "/fonts/built-in/Inter-Regular.ttf",
+      "id": "font-1557civilitegranjonpro-reg",
+      "family": "1557civilitegranjonpro Reg",
+      "displayName": "1557civilitegranjonpro Reg",
+      "file": "/fonts/1557civilitegranjonpro-reg.ttf",
+      "category": "serif",
+      "languages": [
+        "en"
+      ],
+      "license": "local-font-asset",
+      "source": "builtin"
+    },
+    {
+      "id": "font-american-typewriter-light-regular",
+      "family": "American Typewriter Light Regular",
+      "displayName": "American Typewriter Light Regular",
+      "file": "/fonts/american-typewriter-light-regular.otf",
       "category": "sans",
       "languages": [
         "en"
       ],
-      "license": "OFL",
+      "license": "local-font-asset",
       "source": "builtin"
     },
     {
-      "id": "inter-bold",
-      "family": "Inter",
-      "displayName": "Inter Bold",
-      "file": "/fonts/built-in/Inter-Bold.ttf",
-      "category": "sans",
-      "languages": [
-        "en"
-      ],
-      "license": "OFL",
-      "source": "builtin"
-    },
-    {
-      "id": "noto-sans-jp",
-      "family": "Noto Sans JP",
-      "displayName": "Noto Sans 日本語",
-      "file": "/fonts/built-in/NotoSansJP-Regular.otf",
-      "category": "sans",
-      "languages": [
-        "ja",
-        "en"
-      ],
-      "license": "OFL",
-      "source": "builtin"
-    },
-    {
-      "id": "orbitron",
-      "family": "Orbitron",
-      "displayName": "Orbitron",
-      "file": "/fonts/built-in/Orbitron-Regular.ttf",
+      "id": "font-angulatte-w90-bold-oblique",
+      "family": "Angulatte W90 Bold Oblique",
+      "displayName": "Angulatte W90 Bold Oblique",
+      "file": "/fonts/angulatte-w90-bold-oblique.ttf",
       "category": "display",
       "languages": [
         "en"
       ],
-      "license": "OFL",
+      "license": "local-font-asset",
+      "source": "builtin"
+    },
+    {
+      "id": "font-auntielee-light",
+      "family": "Auntielee Light",
+      "displayName": "Auntielee Light",
+      "file": "/fonts/auntielee-light.otf",
+      "category": "handwriting",
+      "languages": [
+        "en"
+      ],
+      "license": "local-font-asset",
+      "source": "builtin"
+    },
+    {
+      "id": "font-auntielee-light-ttf",
+      "family": "Auntielee Light",
+      "displayName": "Auntielee Light",
+      "file": "/fonts/auntielee-light.ttf",
+      "category": "handwriting",
+      "languages": [
+        "en"
+      ],
+      "license": "local-font-asset",
+      "source": "builtin"
+    },
+    {
+      "id": "font-barrio-regular",
+      "family": "Barrio Regular",
+      "displayName": "Barrio Regular",
+      "file": "/fonts/barrio-regular.otf",
+      "category": "display",
+      "languages": [
+        "en"
+      ],
+      "license": "local-font-asset",
+      "source": "builtin"
+    },
+    {
+      "id": "font-bhn-puntino-star",
+      "family": "Bhn Puntino Star",
+      "displayName": "Bhn Puntino Star",
+      "file": "/fonts/bhn-puntino-star.ttf",
+      "category": "display",
+      "languages": [
+        "en"
+      ],
+      "license": "local-font-asset",
+      "source": "builtin"
+    },
+    {
+      "id": "font-big-limbo-bt-regular",
+      "family": "Big Limbo Bt Regular",
+      "displayName": "Big Limbo Bt Regular",
+      "file": "/fonts/big-limbo-bt-regular.ttf",
+      "category": "display",
+      "languages": [
+        "en"
+      ],
+      "license": "local-font-asset",
+      "source": "builtin"
+    },
+    {
+      "id": "font-champ-black",
+      "family": "Champ Black",
+      "displayName": "Champ Black",
+      "file": "/fonts/champ-black.ttf",
+      "category": "display",
+      "languages": [
+        "en"
+      ],
+      "license": "local-font-asset",
+      "source": "builtin"
+    },
+    {
+      "id": "font-crazy-style",
+      "family": "Crazy Style",
+      "displayName": "Crazy Style",
+      "file": "/fonts/crazy-style.ttf",
+      "category": "display",
+      "languages": [
+        "en"
+      ],
+      "license": "local-font-asset",
+      "source": "builtin"
+    },
+    {
+      "id": "font-devicetm-regular",
+      "family": "Devicetm Regular",
+      "displayName": "Devicetm Regular",
+      "file": "/fonts/devicetm-regular.ttf",
+      "category": "mono",
+      "languages": [
+        "en"
+      ],
+      "license": "local-font-asset",
+      "source": "builtin"
+    },
+    {
+      "id": "font-espiritu-script",
+      "family": "Espiritu Script",
+      "displayName": "Espiritu Script",
+      "file": "/fonts/espiritu-script.otf",
+      "category": "handwriting",
+      "languages": [
+        "en"
+      ],
+      "license": "local-font-asset",
+      "source": "builtin"
+    },
+    {
+      "id": "font-fg-saga-w00-regular",
+      "family": "Fg Saga W00 Regular",
+      "displayName": "Fg Saga W00 Regular",
+      "file": "/fonts/fg-saga-w00-regular.ttf",
+      "category": "display",
+      "languages": [
+        "en"
+      ],
+      "license": "local-font-asset",
+      "source": "builtin"
+    },
+    {
+      "id": "font-filmotype-keynote",
+      "family": "Filmotype Keynote",
+      "displayName": "Filmotype Keynote",
+      "file": "/fonts/filmotype-keynote.ttf",
+      "category": "display",
+      "languages": [
+        "en"
+      ],
+      "license": "local-font-asset",
+      "source": "builtin"
+    },
+    {
+      "id": "font-folk-rough-offc-w00-regular",
+      "family": "Folk Rough Offc W00 Regular",
+      "displayName": "Folk Rough Offc W00 Regular",
+      "file": "/fonts/folk-rough-offc-w00-regular.ttf",
+      "category": "display",
+      "languages": [
+        "en"
+      ],
+      "license": "local-font-asset",
+      "source": "builtin"
+    },
+    {
+      "id": "font-fontspring-demo-scentogram",
+      "family": "Fontspring Demo Scentogram",
+      "displayName": "Fontspring Demo Scentogram",
+      "file": "/fonts/fontspring-demo-scentogram.otf",
+      "category": "display",
+      "languages": [
+        "en"
+      ],
+      "license": "local-font-asset",
+      "source": "builtin"
+    },
+    {
+      "id": "font-futuraptbook",
+      "family": "FuturaPTBook",
+      "displayName": "FuturaPTBook",
+      "file": "/fonts/FuturaPTBook.otf",
+      "category": "sans",
+      "languages": [
+        "en"
+      ],
+      "license": "local-font-asset",
+      "source": "builtin"
+    },
+    {
+      "id": "font-inter",
+      "family": "Inter",
+      "displayName": "Inter",
+      "file": "/fonts/inter.ttf",
+      "category": "sans",
+      "languages": [
+        "en"
+      ],
+      "license": "local-font-asset",
+      "source": "builtin"
+    },
+    {
+      "id": "font-inter-bold",
+      "family": "Inter Bold",
+      "displayName": "Inter Bold",
+      "file": "/fonts/inter-bold.ttf",
+      "category": "sans",
+      "languages": [
+        "en"
+      ],
+      "license": "local-font-asset",
+      "source": "builtin"
+    },
+    {
+      "id": "font-inter-regular",
+      "family": "Inter Regular",
+      "displayName": "Inter Regular",
+      "file": "/fonts/inter-regular.ttf",
+      "category": "sans",
+      "languages": [
+        "en"
+      ],
+      "license": "local-font-asset",
+      "source": "builtin"
+    },
+    {
+      "id": "font-lendiga-hand",
+      "family": "Lendiga Hand",
+      "displayName": "Lendiga Hand",
+      "file": "/fonts/lendiga-hand.ttf",
+      "category": "handwriting",
+      "languages": [
+        "en"
+      ],
+      "license": "local-font-asset",
+      "source": "builtin"
+    },
+    {
+      "id": "font-letterine-esagerate-ot-w03-blk",
+      "family": "Letterine Esagerate Ot W03 Blk",
+      "displayName": "Letterine Esagerate Ot W03 Blk",
+      "file": "/fonts/letterine-esagerate-ot-w03-blk.ttf",
+      "category": "display",
+      "languages": [
+        "en"
+      ],
+      "license": "local-font-asset",
+      "source": "builtin"
+    },
+    {
+      "id": "font-letterine-esagerate-regular",
+      "family": "Letterine Esagerate Regular",
+      "displayName": "Letterine Esagerate Regular",
+      "file": "/fonts/letterine-esagerate-regular.otf",
+      "category": "display",
+      "languages": [
+        "en"
+      ],
+      "license": "local-font-asset",
+      "source": "builtin"
+    },
+    {
+      "id": "font-magic-retro",
+      "family": "Magic Retro",
+      "displayName": "Magic Retro",
+      "file": "/fonts/magic-retro.ttf",
+      "category": "display",
+      "languages": [
+        "en"
+      ],
+      "license": "local-font-asset",
+      "source": "builtin"
+    },
+    {
+      "id": "font-megascope-max",
+      "family": "Megascope Max",
+      "displayName": "Megascope Max",
+      "file": "/fonts/megascope-max.ttf",
+      "category": "display",
+      "languages": [
+        "en"
+      ],
+      "license": "local-font-asset",
+      "source": "builtin"
+    },
+    {
+      "id": "font-megascope-plus",
+      "family": "Megascope Plus",
+      "displayName": "Megascope Plus",
+      "file": "/fonts/megascope-plus.ttf",
+      "category": "display",
+      "languages": [
+        "en"
+      ],
+      "license": "local-font-asset",
+      "source": "builtin"
+    },
+    {
+      "id": "font-megascope-regular",
+      "family": "Megascope Regular",
+      "displayName": "Megascope Regular",
+      "file": "/fonts/megascope-regular.ttf",
+      "category": "display",
+      "languages": [
+        "en"
+      ],
+      "license": "local-font-asset",
+      "source": "builtin"
+    },
+    {
+      "id": "font-megascope-variable-regular",
+      "family": "Megascope Variable Regular",
+      "displayName": "Megascope Variable Regular",
+      "file": "/fonts/megascope-variable-regular.otf",
+      "category": "display",
+      "languages": [
+        "en"
+      ],
+      "license": "local-font-asset",
+      "source": "builtin"
+    },
+    {
+      "id": "font-missfajardose-regular",
+      "family": "Missfajardose Regular",
+      "displayName": "Missfajardose Regular",
+      "file": "/fonts/missfajardose-regular.ttf",
+      "category": "handwriting",
+      "languages": [
+        "en"
+      ],
+      "license": "local-font-asset",
+      "source": "builtin"
+    },
+    {
+      "id": "font-newt-juice-fill",
+      "family": "Newt Juice Fill",
+      "displayName": "Newt Juice Fill",
+      "file": "/fonts/newt-juice-fill.ttf",
+      "category": "display",
+      "languages": [
+        "en"
+      ],
+      "license": "local-font-asset",
+      "source": "builtin"
+    },
+    {
+      "id": "font-newt-juice-w00-outline",
+      "family": "Newt Juice W00 Outline",
+      "displayName": "Newt Juice W00 Outline",
+      "file": "/fonts/newt-juice-w00-outline.ttf",
+      "category": "display",
+      "languages": [
+        "en"
+      ],
+      "license": "local-font-asset",
+      "source": "builtin"
+    },
+    {
+      "id": "font-noto-sans",
+      "family": "Noto Sans",
+      "displayName": "Noto Sans",
+      "file": "/fonts/noto-sans.otf",
+      "category": "sans",
+      "languages": [
+        "en"
+      ],
+      "license": "local-font-asset",
+      "source": "builtin"
+    },
+    {
+      "id": "font-notosansjp-regular",
+      "family": "Notosansjp Regular",
+      "displayName": "Notosansjp Regular",
+      "file": "/fonts/notosansjp-regular.otf",
+      "category": "sans",
+      "languages": [
+        "en"
+      ],
+      "license": "local-font-asset",
+      "source": "builtin"
+    },
+    {
+      "id": "font-onlyonedollardemo-bold-italic",
+      "family": "Onlyonedollardemo Bold Italic",
+      "displayName": "Onlyonedollardemo Bold Italic",
+      "file": "/fonts/onlyonedollardemo-bold-italic.ttf",
+      "category": "display",
+      "languages": [
+        "en"
+      ],
+      "license": "local-font-asset",
+      "source": "builtin"
+    },
+    {
+      "id": "font-onlyonedollardemo-italic",
+      "family": "Onlyonedollardemo Italic",
+      "displayName": "Onlyonedollardemo Italic",
+      "file": "/fonts/onlyonedollardemo-italic.ttf",
+      "category": "display",
+      "languages": [
+        "en"
+      ],
+      "license": "local-font-asset",
+      "source": "builtin"
+    },
+    {
+      "id": "font-orbitron",
+      "family": "Orbitron",
+      "displayName": "Orbitron",
+      "file": "/fonts/orbitron.ttf",
+      "category": "pixel",
+      "languages": [
+        "en"
+      ],
+      "license": "local-font-asset",
+      "source": "builtin"
+    },
+    {
+      "id": "font-orbitron-regular",
+      "family": "Orbitron Regular",
+      "displayName": "Orbitron Regular",
+      "file": "/fonts/orbitron-regular.ttf",
+      "category": "pixel",
+      "languages": [
+        "en"
+      ],
+      "license": "local-font-asset",
+      "source": "builtin"
+    },
+    {
+      "id": "font-p22-aragon-w00-regular",
+      "family": "P22 Aragon W00 Regular",
+      "displayName": "P22 Aragon W00 Regular",
+      "file": "/fonts/p22-aragon-w00-regular.ttf",
+      "category": "serif",
+      "languages": [
+        "en"
+      ],
+      "license": "local-font-asset",
+      "source": "builtin"
+    },
+    {
+      "id": "font-p22-elizabethan-w00-regular",
+      "family": "P22 Elizabethan W00 Regular",
+      "displayName": "P22 Elizabethan W00 Regular",
+      "file": "/fonts/p22-elizabethan-w00-regular.ttf",
+      "category": "serif",
+      "languages": [
+        "en"
+      ],
+      "license": "local-font-asset",
+      "source": "builtin"
+    },
+    {
+      "id": "font-p22-operina-pro-regular",
+      "family": "P22 Operina Pro Regular",
+      "displayName": "P22 Operina Pro Regular",
+      "file": "/fonts/p22-operina-pro-regular.ttf",
+      "category": "serif",
+      "languages": [
+        "en"
+      ],
+      "license": "local-font-asset",
+      "source": "builtin"
+    },
+    {
+      "id": "font-pfpixelscriptpro-subset",
+      "family": "PFPixelscriptPro Subset",
+      "displayName": "PFPixelscriptPro Subset",
+      "file": "/fonts/PFPixelscriptPro-subset.otf",
+      "category": "pixel",
+      "languages": [
+        "en"
+      ],
+      "license": "local-font-asset",
+      "source": "builtin"
+    },
+    {
+      "id": "font-ppmondwest-regular",
+      "family": "Ppmondwest Regular",
+      "displayName": "Ppmondwest Regular",
+      "file": "/fonts/ppmondwest-regular.otf",
+      "category": "pixel",
+      "languages": [
+        "en"
+      ],
+      "license": "local-font-asset",
+      "source": "builtin"
+    },
+    {
+      "id": "font-ppneuebit-bold",
+      "family": "Ppneuebit Bold",
+      "displayName": "Ppneuebit Bold",
+      "file": "/fonts/ppneuebit-bold.otf",
+      "category": "pixel",
+      "languages": [
+        "en"
+      ],
+      "license": "local-font-asset",
+      "source": "builtin"
+    },
+    {
+      "id": "font-printvetica",
+      "family": "Printvetica",
+      "displayName": "Printvetica",
+      "file": "/fonts/printvetica.otf",
+      "category": "sans",
+      "languages": [
+        "en"
+      ],
+      "license": "local-font-asset",
+      "source": "builtin"
+    },
+    {
+      "id": "font-puntino-regular",
+      "family": "Puntino Regular",
+      "displayName": "Puntino Regular",
+      "file": "/fonts/puntino-regular.otf",
+      "category": "display",
+      "languages": [
+        "en"
+      ],
+      "license": "local-font-asset",
+      "source": "builtin"
+    },
+    {
+      "id": "font-puntino-star",
+      "family": "Puntino Star",
+      "displayName": "Puntino Star",
+      "file": "/fonts/puntino-star.otf",
+      "category": "display",
+      "languages": [
+        "en"
+      ],
+      "license": "local-font-asset",
+      "source": "builtin"
+    },
+    {
+      "id": "font-rascal",
+      "family": "Rascal",
+      "displayName": "Rascal",
+      "file": "/fonts/rascal.ttf",
+      "category": "display",
+      "languages": [
+        "en"
+      ],
+      "license": "local-font-asset",
+      "source": "builtin"
+    },
+    {
+      "id": "font-readyactivetest-bold",
+      "family": "Readyactivetest Bold",
+      "displayName": "Readyactivetest Bold",
+      "file": "/fonts/readyactivetest-bold.otf",
+      "category": "display",
+      "languages": [
+        "en"
+      ],
+      "license": "local-font-asset",
+      "source": "builtin"
+    },
+    {
+      "id": "font-readyactivetest-light",
+      "family": "Readyactivetest Light",
+      "displayName": "Readyactivetest Light",
+      "file": "/fonts/readyactivetest-light.otf",
+      "category": "display",
+      "languages": [
+        "en"
+      ],
+      "license": "local-font-asset",
+      "source": "builtin"
+    },
+    {
+      "id": "font-readyactivetest-regular",
+      "family": "Readyactivetest Regular",
+      "displayName": "Readyactivetest Regular",
+      "file": "/fonts/readyactivetest-regular.otf",
+      "category": "display",
+      "languages": [
+        "en"
+      ],
+      "license": "local-font-asset",
+      "source": "builtin"
+    },
+    {
+      "id": "font-roanokescript",
+      "family": "Roanokescript",
+      "displayName": "Roanokescript",
+      "file": "/fonts/roanokescript.ttf",
+      "category": "handwriting",
+      "languages": [
+        "en"
+      ],
+      "license": "local-font-asset",
+      "source": "builtin"
+    },
+    {
+      "id": "font-tangobt",
+      "family": "Tangobt",
+      "displayName": "Tangobt",
+      "file": "/fonts/tangobt.ttf",
+      "category": "display",
+      "languages": [
+        "en"
+      ],
+      "license": "local-font-asset",
+      "source": "builtin"
+    },
+    {
+      "id": "font-temblores",
+      "family": "Temblores",
+      "displayName": "Temblores",
+      "file": "/fonts/temblores.ttf",
+      "category": "display",
+      "languages": [
+        "en"
+      ],
+      "license": "local-font-asset",
+      "source": "builtin"
+    },
+    {
+      "id": "font-tt-cometus-trial-black",
+      "family": "Tt Cometus Trial Black",
+      "displayName": "Tt Cometus Trial Black",
+      "file": "/fonts/tt-cometus-trial-black.ttf",
+      "category": "display",
+      "languages": [
+        "en"
+      ],
+      "license": "local-font-asset",
+      "source": "builtin"
+    },
+    {
+      "id": "font-tt-cometus-trial-bold",
+      "family": "Tt Cometus Trial Bold",
+      "displayName": "Tt Cometus Trial Bold",
+      "file": "/fonts/tt-cometus-trial-bold.ttf",
+      "category": "display",
+      "languages": [
+        "en"
+      ],
+      "license": "local-font-asset",
+      "source": "builtin"
+    },
+    {
+      "id": "font-tt-cometus-trial-light",
+      "family": "Tt Cometus Trial Light",
+      "displayName": "Tt Cometus Trial Light",
+      "file": "/fonts/tt-cometus-trial-light.ttf",
+      "category": "display",
+      "languages": [
+        "en"
+      ],
+      "license": "local-font-asset",
+      "source": "builtin"
+    },
+    {
+      "id": "font-tt-cometus-trial-regular",
+      "family": "Tt Cometus Trial Regular",
+      "displayName": "Tt Cometus Trial Regular",
+      "file": "/fonts/tt-cometus-trial-regular.ttf",
+      "category": "display",
+      "languages": [
+        "en"
+      ],
+      "license": "local-font-asset",
+      "source": "builtin"
+    },
+    {
+      "id": "font-tt-cometus-trial-variable",
+      "family": "Tt Cometus Trial Variable",
+      "displayName": "Tt Cometus Trial Variable",
+      "file": "/fonts/tt-cometus-trial-variable.ttf",
+      "category": "display",
+      "languages": [
+        "en"
+      ],
+      "license": "local-font-asset",
+      "source": "builtin"
+    },
+    {
+      "id": "font-vifellia",
+      "family": "Vifellia",
+      "displayName": "Vifellia",
+      "file": "/fonts/vifellia.otf",
+      "category": "display",
+      "languages": [
+        "en"
+      ],
+      "license": "local-font-asset",
+      "source": "builtin"
+    },
+    {
+      "id": "font-vivaldii",
+      "family": "Vivaldii",
+      "displayName": "Vivaldii",
+      "file": "/fonts/vivaldii.ttf",
+      "category": "handwriting",
+      "languages": [
+        "en"
+      ],
+      "license": "local-font-asset",
+      "source": "builtin"
+    },
+    {
+      "id": "font-whitedream",
+      "family": "Whitedream",
+      "displayName": "Whitedream",
+      "file": "/fonts/whitedream.otf",
+      "category": "handwriting",
+      "languages": [
+        "en"
+      ],
+      "license": "local-font-asset",
+      "source": "builtin"
+    },
+    {
+      "id": "font-font",
+      "family": "方正兰亭黑",
+      "displayName": "方正兰亭黑",
+      "file": "/fonts/fz-lantinghei.ttf",
+      "category": "sans",
+      "languages": [
+        "zh",
+        "en"
+      ],
+      "license": "local-font-asset",
       "source": "builtin"
     }
   ],

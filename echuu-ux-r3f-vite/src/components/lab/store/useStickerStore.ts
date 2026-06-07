@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { subscribeWithSelector } from 'zustand/middleware';
 import { idbAll, idbDelete, idbSet, sha256Hex } from './idb';
 
-export type StickerMime = 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif';
+export type StickerMime = 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif' | 'image/svg+xml';
 
 export type StickerAsset = {
   id: string;
@@ -30,7 +30,47 @@ type StickerActions = {
   getBlobUrl: (id: string) => string | undefined;
 };
 
-const ACCEPTED_MIMES: Set<string> = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
+const ACCEPTED_MIMES: Set<string> = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/svg+xml']);
+
+const BUILTIN_STICKER_SVGS: { id: string; name: string; svg: string }[] = [
+  {
+    id: 'builtin-spark',
+    name: 'Spark pop',
+    svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><rect width="128" height="128" rx="28" fill="none"/><path d="M64 8l9 34 33-12-19 30 31 17-36 4 7 35-25-25-25 25 7-35-36-4 31-17-19-30 33 12z" fill="#8bffea" stroke="#12342f" stroke-width="6" stroke-linejoin="round"/><circle cx="64" cy="64" r="14" fill="#fff7b8"/></svg>`,
+  },
+  {
+    id: 'builtin-heart',
+    name: 'Soft heart',
+    svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><rect width="128" height="128" rx="28" fill="none"/><path d="M64 109S18 82 18 47c0-16 12-27 27-27 9 0 16 4 19 11 4-7 11-11 20-11 15 0 26 11 26 27 0 35-46 62-46 62z" fill="#ff8ab3" stroke="#5c1730" stroke-width="6" stroke-linejoin="round"/><path d="M36 41c4-8 13-11 21-7" fill="none" stroke="#ffd7e5" stroke-width="6" stroke-linecap="round"/></svg>`,
+  },
+  {
+    id: 'builtin-caption-burst',
+    name: 'Caption burst',
+    svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 96"><path d="M9 30l30-6L51 3l23 15L99 5l14 23 36 3-16 24 18 28-39-3-15 14-16-15-32 12-8-26-31-7z" fill="#fff7b8" stroke="#142b28" stroke-width="6" stroke-linejoin="round"/><text x="80" y="57" text-anchor="middle" font-family="Arial,sans-serif" font-size="24" font-weight="900" fill="#142b28">WOW</text></svg>`,
+  },
+];
+
+function svgToDataUrl(svg: string) {
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
+function createBuiltinStickers(): StickerAsset[] {
+  return BUILTIN_STICKER_SVGS.map((entry, index) => {
+    const blob = new Blob([entry.svg], { type: 'image/svg+xml' });
+    return {
+      id: entry.id,
+      name: entry.name,
+      mime: 'image/svg+xml',
+      width: 128,
+      height: 128,
+      isAnimated: false,
+      blob,
+      blobUrl: svgToDataUrl(entry.svg),
+      thumbnailUrl: svgToDataUrl(entry.svg),
+      createdAt: 1000 - index,
+    };
+  });
+}
 
 async function probeDimensions(blob: Blob): Promise<{ width: number; height: number } | null> {
   if (typeof Image === 'undefined') return null;
@@ -71,9 +111,11 @@ export const useStickerStore = create<StickerState & StickerActions>()(
         for (const sticker of stickers) {
           if (sticker.blob) sticker.blobUrl = URL.createObjectURL(sticker.blob);
         }
-        set({ stickers, loaded: true });
+        const userIds = new Set(stickers.map((sticker) => sticker.id));
+        const builtins = createBuiltinStickers().filter((sticker) => !userIds.has(sticker.id));
+        set({ stickers: [...builtins, ...stickers], loaded: true });
       } catch {
-        set({ stickers: [], loaded: true });
+        set({ stickers: createBuiltinStickers(), loaded: true });
       }
     },
 

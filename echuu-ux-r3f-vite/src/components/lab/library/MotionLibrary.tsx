@@ -41,7 +41,7 @@ export function MotionLibrary() {
       {animations.length === 0 ? (
         <EmptyState title={t('no_motions')} hint={t('drop_fbx')} />
       ) : (
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(132px,1fr))] gap-3">
           {animations.map((animation) => {
             const format = detectMotionFormat(animation.name).toUpperCase();
             return (

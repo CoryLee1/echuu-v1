@@ -2,10 +2,10 @@
 
 export type AuthOrbitalPhase = 'idle' | 'collapse' | 'flatten' | 'dragRing' | 'content' | 'ready';
 
-export const AUTH_ORBITAL_COLLAPSE_MS = 720;
-export const AUTH_ORBITAL_FLATTEN_MS = 680;
-export const AUTH_ORBITAL_DRAG_RING_MS = 720;
-export const AUTH_ORBITAL_CONTENT_MS = 480;
+export const AUTH_ORBITAL_COLLAPSE_MS = 860;
+export const AUTH_ORBITAL_FLATTEN_MS = 760;
+export const AUTH_ORBITAL_DRAG_RING_MS = 820;
+export const AUTH_ORBITAL_CONTENT_MS = 520;
 
 /** Final auth center ellipse tilt (Figma LogIn / SignUp). */
 export const AUTH_ORBITAL_TILT_DEG = 0;

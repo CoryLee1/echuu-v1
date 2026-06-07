@@ -86,11 +86,46 @@ describe('PlayerFrame social capture controls', () => {
       </PlayerFrame>,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Free View' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Manual Camera' }));
     fireEvent.click(screen.getByRole('button', { name: 'Add Camera Key' }));
 
     expect(onCameraControlModeChange).toHaveBeenCalledWith('free');
     expect(onAddCameraKey).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('button', { name: 'Realtime' })).toBeInTheDocument();
+  });
+
+  it('accepts Echuu asset drops on the 3D frame', () => {
+    const onViewportAssetDrop = vi.fn();
+    render(
+      <PlayerFrame
+        currentFrame={1}
+        totalFrames={120}
+        fps={30}
+        onViewportAssetDrop={onViewportAssetDrop}
+      >
+        <div>stage</div>
+      </PlayerFrame>,
+    );
+
+    const frame = document.querySelector('[data-social-capture-frame="true"]') as HTMLElement;
+    const dataTransfer = {
+      types: ['application/x-echuu-asset', 'application/x-echuu-asset-kind+character'],
+      effectAllowed: 'copy',
+      dropEffect: 'move',
+      getData: (type: string) => (
+        type === 'application/x-echuu-asset'
+          ? JSON.stringify({ kind: 'character', id: 'sample.vrm' })
+          : ''
+      ),
+    };
+
+    fireEvent.dragOver(frame, { dataTransfer });
+    expect(screen.getByText('Drop to place in 3D scene')).toBeInTheDocument();
+
+    fireEvent.drop(frame, { dataTransfer });
+    expect(onViewportAssetDrop).toHaveBeenCalledWith(
+      { kind: 'character', id: 'sample.vrm' },
+      expect.anything(),
+    );
   });
 });

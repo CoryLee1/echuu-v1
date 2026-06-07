@@ -25,6 +25,18 @@ const config: Config = {
         'lab-violet': 'var(--lab-violet)',
         'lab-red': 'var(--lab-red)',
       },
+      fontFamily: {
+        system: ['var(--font-system)'],
+        deco: ['var(--font-deco)'],
+      },
+      fontSize: {
+        'system-body': 'var(--font-size-system-body)',
+        deco: 'var(--font-size-deco)',
+      },
+      fontWeight: {
+        'system-regular': '400',
+        'system-medium': '600',
+      },
       borderRadius: {
         'clip': 'var(--clip-radius)',
       },

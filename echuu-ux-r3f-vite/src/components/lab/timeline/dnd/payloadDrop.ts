@@ -18,6 +18,8 @@ export type AssetPayload =
   | { kind: 'audio'; id: string }
   | { kind: 'camera-preset'; id: string }
   | { kind: 'camera-asset'; id: string }
+  | { kind: 'hdr'; id: string }
+  | { kind: 'scene'; id: string }
   | { kind: 'blendshape'; id: string }
   | { kind: 'text-preset'; id: string; label?: string; text?: Partial<OverlayTextStyle> }
   | { kind: 'sticker'; id: string };
@@ -35,6 +37,8 @@ export function sniffAssetKind(types: ReadonlyArray<string>): AssetKind | null {
         || kind === 'audio'
         || kind === 'camera-preset'
         || kind === 'camera-asset'
+        || kind === 'hdr'
+        || kind === 'scene'
         || kind === 'blendshape'
         || kind === 'text-preset'
         || kind === 'sticker'
@@ -68,6 +72,8 @@ function parseDragPayloadJson(raw: string): AssetPayload | null {
       || parsed.kind === 'audio'
       || parsed.kind === 'camera-preset'
       || parsed.kind === 'camera-asset'
+      || parsed.kind === 'hdr'
+      || parsed.kind === 'scene'
       || parsed.kind === 'blendshape'
       || parsed.kind === 'text-preset'
       || parsed.kind === 'sticker'

@@ -55,12 +55,13 @@ export function InspectorPanel2({
       onValueChange={(value) => onChange(value as InspectorTabId)}
       className={cn('flex h-full min-h-0 flex-col', className)}
     >
-      <TabsList className="m-0 flex h-10 w-full justify-start gap-1 rounded-none border-b border-[var(--lab-border)] bg-[var(--lab-panel)] px-2">
+      <TabsList className="m-0 flex h-10 w-full justify-start gap-0.5 overflow-x-auto overflow-y-hidden rounded-none border-b border-[var(--lab-border)] bg-[var(--lab-panel)] px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {tabs.map((tab) => (
           <TabsTrigger
             key={tab.id}
             value={tab.id}
-            className="rounded-md px-3 py-1 text-xs data-[state=active]:bg-transparent data-[state=active]:text-[var(--lab-cyan)] data-[state=active]:shadow-[inset_0_-2px_0_var(--lab-cyan)]"
+            title={t(tab.labelKey)}
+            className="lab-inspector-tab shrink-0 rounded-md data-[state=active]:bg-transparent data-[state=active]:text-[var(--lab-cyan)] data-[state=active]:shadow-[inset_0_-2px_0_var(--lab-cyan)]"
           >
             {t(tab.labelKey)}
           </TabsTrigger>

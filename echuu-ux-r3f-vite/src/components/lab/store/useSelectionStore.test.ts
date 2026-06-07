@@ -15,6 +15,13 @@ describe('useSelectionStore', () => {
     expect(selection.kind === 'actor' && selection.trackId).toBe('avatar-cory');
   });
 
+  it('selectSceneObject sets to scene-object', () => {
+    useSelectionStore.getState().selectSceneObject('object-layer-avatar-cory');
+    const selection = useSelectionStore.getState().selection;
+    expect(selection.kind).toBe('scene-object');
+    expect(selection.kind === 'scene-object' && selection.objectId).toBe('object-layer-avatar-cory');
+  });
+
   it('selectClip sets to clip', () => {
     useSelectionStore.getState().selectClip('clip-1');
     const selection = useSelectionStore.getState().selection;

@@ -38,17 +38,17 @@ export function StickerLibrary() {
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-2">
-      <DropZone accept="image/png,image/jpeg,image/webp,image/gif" onFiles={handleFiles}>
+      <DropZone accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" onFiles={handleFiles}>
         <span className="flex items-center justify-center gap-2 text-xs">
           <Upload size={14} />
-          拖入 PNG / JPG / WebP / GIF 上传贴纸
+          拖入 PNG / JPG / WebP / GIF / SVG 上传贴纸
         </span>
       </DropZone>
 
       {stickers.length === 0 ? (
         <EmptyState title="还没有贴纸" hint="上传 PNG / GIF 后可拖到画面" />
       ) : (
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(104px,1fr))] gap-3">
           {stickers.map((sticker) => (
             <div
               key={sticker.id}
@@ -58,7 +58,7 @@ export function StickerLibrary() {
               }}
               onClick={() => placeStickerInScene(sticker)}
               className={cn(
-                'group relative flex cursor-grab flex-col items-center justify-center overflow-hidden rounded-md border border-[var(--lab-border)] bg-[var(--lab-panel-2)] p-1 transition',
+                'group relative flex cursor-grab flex-col items-center justify-center overflow-hidden rounded-md border border-[var(--lab-border)] bg-[var(--lab-panel-2)] p-2 transition-colors',
                 'hover:border-[var(--lab-cyan)]',
               )}
               title={sticker.name}
@@ -67,13 +67,15 @@ export function StickerLibrary() {
                 <img
                   src={sticker.blobUrl}
                   alt={sticker.name}
+                  width={120}
+                  height={120}
                   draggable={false}
                   className="aspect-square h-auto w-full object-contain"
                 />
               ) : (
                 <span className="aspect-square w-full" />
               )}
-              <span className="mt-1 line-clamp-1 w-full text-center text-[9px] text-[var(--lab-text-mute)]">
+              <span className="mt-1 line-clamp-1 w-full text-center text-[10px] text-[var(--lab-text-mute)]">
                 {sticker.name}
               </span>
               <button
@@ -88,7 +90,7 @@ export function StickerLibrary() {
                 <Trash2 size={11} />
               </button>
               {sticker.isAnimated ? (
-                <span className="absolute left-1 top-1 rounded bg-[var(--lab-cyan)] px-1 text-[8px] font-bold text-white">
+                <span className="absolute left-1 top-1 rounded bg-[var(--lab-cyan)] px-1 text-[10px] font-bold text-white">
                   GIF
                 </span>
               ) : null}

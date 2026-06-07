@@ -39,7 +39,7 @@ export function AudioLibrary() {
       {audios.length === 0 ? (
         <EmptyState title={t('no_audio')} hint={t('drop_audio')} />
       ) : (
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(132px,1fr))] gap-3">
           {audios.map((audio) => (
             <AssetTile
               key={audio.id}

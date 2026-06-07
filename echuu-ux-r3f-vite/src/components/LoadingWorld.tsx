@@ -14,7 +14,7 @@ const RUNNER_BASE_Y = -1.08;
 const RUNNER_REFLECTION_Y = -2.02;
 const LOADING_HDR_PATH = 'assets/loading/HDR_IntoTheClouds.hdr';
 /** Shared sky: one full HDR revolution every N seconds (Y axis). Lower = faster. */
-const SKY_HDR_REVOLUTION_SECONDS = 60;
+const SKY_HDR_REVOLUTION_SECONDS = 120;
 const SKY_HDR_INITIAL_Y = Math.PI / 2;
 
 function CoryAnimationDriver({ vrm }: { vrm: VRM }) {

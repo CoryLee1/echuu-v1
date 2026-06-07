@@ -1,3 +1,4 @@
+import { LockKeyhole, Mail } from 'lucide-react';
 import { memo, type FormEvent } from 'react';
 import { LANDING_HERO_FIGMA_1146 } from '../data/landingHeroAssets';
 import type { AuthOrbitalPhase } from '../lib/auth-orbital-config';
@@ -32,6 +33,7 @@ export const LandingAuthScene = memo(function LandingAuthScene({
 }: LandingAuthSceneProps) {
   const title =
     mode === 'signup' ? 'Create Your Own Account' : 'Login your Own Account';
+  const arcPathId = `authArcPath-${mode}`;
   const showDecor =
     instant ||
     phase === 'flatten' ||
@@ -101,12 +103,12 @@ export const LandingAuthScene = memo(function LandingAuthScene({
             <img src={LANDING_HERO_FIGMA_1146.play} alt="" />
           </button>
           <div className="landing-auth-arc-title landing-auth-ui-reveal" aria-hidden="true">
-            <svg viewBox="0 0 600 200" xmlns="http://www.w3.org/2000/svg" className="landing-auth-arc-svg">
+            <svg viewBox="0 0 912.47 432.191" xmlns="http://www.w3.org/2000/svg" className="landing-auth-arc-svg">
               <defs>
-                <path id="authArcPath" d="M 60,40 Q 300,160 540,40" fill="none" />
+                <path id={arcPathId} d="M 184 350 C 318 424 594 424 728 350" fill="none" />
               </defs>
-              <text>
-                <textPath href="#authArcPath" startOffset="50%" textAnchor="middle">
+              <text dy="-4">
+                <textPath href={`#${arcPathId}`} startOffset="50%" textAnchor="middle">
                   {title}
                 </textPath>
               </text>
@@ -123,7 +125,10 @@ export const LandingAuthScene = memo(function LandingAuthScene({
             >
               <div className="landing-auth-fields">
                 <label className="landing-auth-label landing-auth-label--email">
-                  <span>Email :</span>
+                  <span className="landing-auth-label__text">
+                    <Mail className="landing-auth-label__icon" size={14} strokeWidth={1.75} aria-hidden />
+                    Email :
+                  </span>
                   <input
                     type="email"
                     name="email"
@@ -133,7 +138,10 @@ export const LandingAuthScene = memo(function LandingAuthScene({
                   />
                 </label>
                 <label className="landing-auth-label landing-auth-label--password">
-                  <span>Password :</span>
+                  <span className="landing-auth-label__text">
+                    <LockKeyhole className="landing-auth-label__icon" size={14} strokeWidth={1.75} aria-hidden />
+                    Password :
+                  </span>
                   <input
                     type="password"
                     name="password"
@@ -148,7 +156,7 @@ export const LandingAuthScene = memo(function LandingAuthScene({
               </div>
               <button type="button" className="landing-auth-google" onClick={onAuthSubmit}>
                 <span className="landing-auth-google__mark">G</span>
-                Continue with google
+                <span className="landing-auth-google__label">Continue with google</span>
               </button>
               <p className="landing-auth-switch">
                 Already have account? Click{' '}

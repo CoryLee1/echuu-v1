@@ -1,7 +1,7 @@
 [package]
-name = "echuu-studio"
+name = "oshi-stage"
 version = "0.1.0"
-description = "Echuu Studio — VRM dressing room"
+description = "Oshi Stage — VTuber scene editor (by Echuu / Anngel LLC)"
 authors = ["Anngel LLC & Echuu"]
 license = "MIT"
 repository = ""

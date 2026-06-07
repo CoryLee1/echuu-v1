@@ -52,7 +52,11 @@
   --motion-base:       200ms;
 
   /* typography scale */
-  --ui-micro:          8.5px;
+  --font-system: 'NewEdge666 Test', ui-sans-serif, system-ui, sans-serif;
+  --font-deco: 'BlurWeb-LightW03-Regular', ui-sans-serif, sans-serif;
+  --font-size-system-body: 20pt;
+  --font-size-deco: 12pt;
+  --ui-micro:          10px;
   --ui-caption:        9.5px;
   --ui-body:           10px;
   --ui-control:        10.5px;

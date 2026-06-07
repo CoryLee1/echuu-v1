@@ -82,7 +82,7 @@ function OverlayClipView({
     pointerId: number;
     moved: boolean;
   } | null>(null);
-  const targetRef = useRef<HTMLDivElement | null>(null);
+  const targetRef = useRef<HTMLButtonElement | null>(null);
   const xPercent = clip.x * 100;
   const yPercent = clip.y * 100;
   const transform = `translate(-50%, -50%) rotate(${clip.rotation}deg) scale(${clip.scale})`;
@@ -101,8 +101,15 @@ function OverlayClipView({
     return () => onSelectedTargetChange(null);
   }, [onSelectedTargetChange, selected]);
 
-  const handleSelect = (event: React.MouseEvent) => {
+  const handleSelect = (event: React.MouseEvent<HTMLElement>) => {
     if (dragRef.current?.moved) return;
+    event.stopPropagation();
+    useSelectionStore.getState().selectOverlay(clip.id);
+  };
+
+  const handleKeyboardSelect = (event: React.KeyboardEvent<HTMLElement>) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
     event.stopPropagation();
     useSelectionStore.getState().selectOverlay(clip.id);
   };
@@ -148,52 +155,51 @@ function OverlayClipView({
       void useFontStore.getState().loadFont(fontEntry.id);
     }
     return (
-      <div
+      <button
+        type="button"
         ref={targetRef}
         data-overlay-id={clip.id}
-        role="button"
         aria-label={clip.text.content}
-        tabIndex={0}
         onClick={handleSelect}
         onDoubleClick={handleSelect}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter' || event.key === ' ') handleSelect(event as unknown as React.MouseEvent);
-        }}
-        className="pointer-events-auto absolute origin-center cursor-move"
+        onKeyDown={handleKeyboardSelect}
+        className="pointer-events-auto absolute origin-center cursor-move border-0 bg-transparent p-0 text-inherit focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lab-cyan)]"
         style={baseStyle}
       >
         <div style={buildTextStyle(clip)}>{clip.text.content}</div>
-      </div>
+      </button>
     );
   }
   if (clip.kind === 'sticker' || clip.kind === 'image') {
     const src = resolveStickerSrc(clip);
     if (!src) return null;
     return (
-      <div
+      <button
+        type="button"
         ref={targetRef}
         data-overlay-id={clip.id}
-        role="button"
         aria-label={clip.sticker?.presetId ?? clip.image?.src ?? 'sticker'}
-        tabIndex={0}
         onClick={handleSelect}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
-        className="pointer-events-auto absolute origin-center cursor-move"
+        onKeyDown={handleKeyboardSelect}
+        className="pointer-events-auto absolute origin-center cursor-move border-0 bg-transparent p-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lab-cyan)]"
         style={baseStyle}
       >
         <img
           src={src}
           alt=""
+          width={200}
+          height={200}
           draggable={false}
           className="block max-w-none"
           style={{ width: '200px', height: 'auto' }}
         />
-      </div>
+      </button>
     );
   }
   return null;
@@ -230,7 +236,6 @@ export function OverlayLayer() {
     <div
       className="pointer-events-none absolute inset-0 overflow-hidden"
       data-overlay-layer="true"
-      aria-hidden
     >
       {active.map((clip) => (
         <OverlayClipView

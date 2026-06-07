@@ -12,12 +12,13 @@ export function DropZone({ accept, onFiles, children }: DropZoneProps) {
   const [over, setOver] = useState(false);
 
   return (
-    <div
-      role="button"
+    <label
       tabIndex={0}
-      onClick={() => inputRef.current?.click()}
       onKeyDown={(event) => {
-        if (event.key === 'Enter' || event.key === ' ') inputRef.current?.click();
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          inputRef.current?.click();
+        }
       }}
       onDragOver={(event) => {
         event.preventDefault();
@@ -32,13 +33,13 @@ export function DropZone({ accept, onFiles, children }: DropZoneProps) {
       }}
       className={cn(
         'cursor-pointer rounded-md border border-dashed border-[var(--lab-border-strong)] p-3 text-center text-xs text-[var(--lab-text-mute)]',
-        'transition-colors hover:border-[var(--lab-cyan)] hover:text-[var(--lab-text)]',
+        'transition-colors hover:border-[var(--lab-cyan)] hover:text-[var(--lab-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--lab-cyan)]',
         over && 'border-[var(--lab-cyan)] bg-[rgba(139,255,234,0.08)] text-[var(--lab-text)]',
       )}
     >
       <input
         ref={inputRef}
-        className="hidden"
+        className="sr-only"
         type="file"
         accept={accept}
         multiple
@@ -49,6 +50,6 @@ export function DropZone({ accept, onFiles, children }: DropZoneProps) {
         }}
       />
       {children}
-    </div>
+    </label>
   );
 }

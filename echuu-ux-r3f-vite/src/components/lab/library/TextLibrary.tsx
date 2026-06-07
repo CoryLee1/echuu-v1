@@ -108,7 +108,7 @@ export function TextLibrary() {
         <h3 className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-[var(--lab-text-mute)]">
           文字预设
         </h3>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(132px,1fr))] gap-3">
           {presets.map((preset) => (
             <button
               key={preset.id}
@@ -129,12 +129,12 @@ export function TextLibrary() {
               }}
               onClick={() => applyTextPreset(preset, activeFont)}
               className={cn(
-                'group flex flex-col items-center justify-center gap-1 rounded-md border border-[var(--lab-border)] bg-[var(--lab-panel-2)] p-2 transition',
+                'group flex min-h-[120px] flex-col items-center justify-center gap-2 rounded-md border border-[var(--lab-border)] bg-[var(--lab-panel-2)] p-3 transition-colors',
                 'hover:border-[var(--lab-cyan)]',
               )}
             >
               <span
-                className="line-clamp-1 text-[20px] font-bold text-[var(--lab-text)]"
+                className="line-clamp-1 text-[24px] font-bold text-[var(--lab-text)]"
                 style={{
                   color: typeof preset.style.color === 'string' ? preset.style.color : undefined,
                   WebkitTextStroke:

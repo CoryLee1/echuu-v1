@@ -64,8 +64,13 @@ import {
 } from './lab/timeline/timelinePlayback';
 import { useTimelineStore } from './lab/store/useTimelineStore';
 import { InspectorPanel2, type InspectorTabId } from './lab/inspector/InspectorPanel2';
-import { LayerPanel } from './lab/sceneLayers/LayerPanel';
+import { SelectionProperties } from './lab/inspector/SelectionProperties';
+import { SceneOutliner } from './lab/sceneObjects/SceneOutliner';
+import { useSceneObjectBridge } from './lab/sceneObjects/useSceneObjectBridge';
+import { createSceneContentFromPayload } from './lab/sceneObjects/viewportAssetDrop';
 import { useLibraryStore } from './lab/store/useLibraryStore';
+import { useSceneObjectStore } from './lab/store/useSceneObjectStore';
+import { useSelectionStore } from './lab/store/useSelectionStore';
 import { useApplyLabTheme } from './lab/store/useThemeStore';
 import { PlayerFrame } from './lab/viewport/PlayerFrame';
 import { GizmoToolbar } from './lab/viewport/GizmoToolbar';
@@ -199,7 +204,7 @@ type RenderSettings = {
 type AvatarEffectMode = 'none' | 'outline' | 'poster' | 'bitmap' | 'ascii' | 'sprint';
 type CameraPreset = 'free' | 'orbit' | 'front' | 'back' | 'left' | 'right' | 'top' | 'bottom' | 'dollycurve';
 type DrivenCameraPreset = Exclude<CameraPreset, 'free' | 'dollycurve'>;
-type InspectorTab = 'camera' | 'model' | 'render' | 'fx' | 'export' | 'retarget';
+type InspectorTab = 'camera' | 'layers' | 'model' | 'render' | 'fx' | 'export' | 'retarget';
 type TimelineTab = 'timeline' | 'curves';
 
 type RetargetReport = {
@@ -371,6 +376,66 @@ const defaultBlendshapeOptions = [
   'sad',
   'relaxed',
 ] as const;
+
+const defaultBlendshapePriority = new Map<string, number>(defaultBlendshapeOptions.map((name, index) => [name, index]));
+
+function isUsefulBlendshapeName(name: string) {
+  const trimmed = name.trim();
+  return trimmed.length > 0 && !/^\d+$/.test(trimmed);
+}
+
+function sortBlendshapeOptions(names: Iterable<string>) {
+  return [...new Set([...names].map((name) => name.trim()).filter(isUsefulBlendshapeName))].sort((a, b) => {
+    const priorityA = defaultBlendshapePriority.get(a);
+    const priorityB = defaultBlendshapePriority.get(b);
+    if (priorityA !== undefined || priorityB !== undefined) {
+      return (priorityA ?? Number.MAX_SAFE_INTEGER) - (priorityB ?? Number.MAX_SAFE_INTEGER);
+    }
+    return a.localeCompare(b);
+  });
+}
+
+function collectVrmBlendshapeOptions(vrm: VRM) {
+  const names = new Set<string>(defaultBlendshapeOptions);
+  const manager = (vrm as unknown as {
+    expressionManager?: {
+      expressionMap?: Record<string, unknown> | Map<string, unknown>;
+      expressions?: Array<{ expressionName?: string; presetName?: string; name?: string }>;
+    };
+    blendShapeProxy?: {
+      blendShapeGroups?: Array<{ name?: string; presetName?: string }>;
+      _blendShapeGroups?: Array<{ name?: string; presetName?: string }>;
+    };
+  });
+
+  const expressionMap = manager.expressionManager?.expressionMap;
+  if (expressionMap instanceof Map) {
+    expressionMap.forEach((_, key) => names.add(key));
+  } else if (expressionMap) {
+    Object.keys(expressionMap).forEach((key) => names.add(key));
+  }
+
+  (manager.expressionManager?.expressions ?? []).forEach((expression) => {
+    const name = expression.expressionName ?? expression.presetName ?? expression.name;
+    if (name) names.add(name);
+  });
+
+  const blendShapeGroups = [
+    ...(manager.blendShapeProxy?.blendShapeGroups ?? []),
+    ...(manager.blendShapeProxy?._blendShapeGroups ?? []),
+  ];
+  blendShapeGroups.forEach((group) => {
+    if (group.name) names.add(group.name);
+    if (group.presetName) names.add(group.presetName);
+  });
+
+  vrm.scene.traverse((object) => {
+    const mesh = object as THREE.Mesh & { morphTargetDictionary?: Record<string, number> };
+    Object.keys(mesh.morphTargetDictionary ?? {}).forEach((name) => names.add(name));
+  });
+
+  return sortBlendshapeOptions(names);
+}
 
 const defaultRenderSettings: RenderSettings = {
   envIntensity: 1,
@@ -3181,10 +3246,13 @@ export default function VRMDressingRoom() {
   const recordedChunksRef = useRef<BlobPart[]>([]);
   const timelineRecordingRef = useRef(false);
   useApplyLabTheme();
+  useSceneObjectBridge();
   const libraryCharacters = useLibraryStore((state) => state.characters);
   const libraryAnimations = useLibraryStore((state) => state.animations);
   const audios = useLibraryStore((state) => state.audios);
   const cameraAssets = useLibraryStore((state) => state.cameras);
+  const sceneAssets = useLibraryStore((state) => state.sceneAssets);
+  const activeSceneAssetId = useLibraryStore((state) => state.activeSceneAssetId);
   const addCameraAsset = useLibraryStore((state) => state.addCameraAsset);
   const updateCameraAsset = useLibraryStore((state) => state.updateCameraAsset);
   const [characters, setCharacters] = useState<CharacterItem[]>(defaultCharacters);
@@ -3205,13 +3273,14 @@ export default function VRMDressingRoom() {
   const [cameraAction, setCameraAction] = useState(() => createDefaultCameraAction());
   const cameraSnapshotRef = useRef<CameraKeySnapshot | null>(null);
   const [cameraControlMode, setCameraControlMode] = useState<'free' | 'track'>('track');
+  const [cameraActionNotice, setCameraActionNotice] = useState<string | null>(null);
   const [timelineClips, setTimelineClips] = useState<TimelineClip[]>(defaultTimelineClips);
   const [timelineRows, setTimelineRows] = useState<TimelineRow[]>(defaultTimelineRows);
   const [selectedTimelineClipId, setSelectedTimelineClipId] = useState<string | null>(defaultTimelineClips[0].id);
   const [recording, setRecording] = useState(false);
   const [recordingMode, setRecordingMode] = useState<'manual' | 'timeline' | null>(null);
   const [recordingStatus, setRecordingStatus] = useState('Ready');
-  const [inspectorTab, setInspectorTab] = useState<InspectorTab>('camera');
+  const [inspectorTab, setInspectorTab] = useState<InspectorTab>('layers');
   const timelineZoom = useTimelineStore((state) => state.timelineZoom);
   const setTimelineZoom = useTimelineStore((state) => state.setTimelineZoom);
   const labTimelineTracks = useTimelineStore((state) => state.tracks);
@@ -3219,6 +3288,7 @@ export default function VRMDressingRoom() {
   const [gizmoMode, setGizmoMode] = useState<'translate' | 'rotate' | 'scale' | null>(null);
   const [timelineTab, setTimelineTab] = useState<TimelineTab>('timeline');
   const [splitToolActive, setSplitToolActive] = useState(false);
+  const selection = useSelectionStore((state) => state.selection);
 
   useLabTimelineBridge({
     currentFrame,
@@ -3272,6 +3342,22 @@ export default function VRMDressingRoom() {
     settings.gainY,
     settings.gainStrength,
   ]);
+  const activeSceneAsset = useMemo(
+    () => sceneAssets.find((scene) => scene.id === activeSceneAssetId) ?? null,
+    [activeSceneAssetId, sceneAssets],
+  );
+
+  useEffect(() => {
+    if (!cameraActionNotice) return undefined;
+    const timeout = window.setTimeout(() => setCameraActionNotice(null), 1800);
+    return () => window.clearTimeout(timeout);
+  }, [cameraActionNotice]);
+
+  useEffect(() => {
+    if (selection.kind === 'scene-object') {
+      setInspectorTab('layers');
+    }
+  }, [selection.kind]);
 
   const startQuickGuide = useCallback((force = false) => {
     if (typeof window === 'undefined') return;
@@ -3331,6 +3417,20 @@ export default function VRMDressingRoom() {
   }, []);
 
   const timelineDuration = getTimelineDuration(timelineClips);
+  const handleViewportAssetDrop = useCallback((payload: AssetPayload) => {
+    const result = createSceneContentFromPayload(payload, {
+      currentFrame,
+      durationFrames: Math.max(60, timelineDuration - currentFrame + 1),
+    });
+    if (result.activeCharacterId) {
+      setActiveCharacterId(result.activeCharacterId);
+    }
+    if (result.status !== 'rejected') {
+      setInspectorTab('layers');
+      setGizmoMode((mode) => mode ?? 'translate');
+    }
+    setCameraActionNotice(result.message);
+  }, [currentFrame, timelineDuration]);
   const primaryMotionTrack = labTimelineTracks.find((track) => track.id === 'avatar-cory')
     ?? labTimelineTracks.find((track) => track.kind === 'avatar' && track.actorRole === 'motion')
     ?? labTimelineTracks.find((track) => track.kind === 'avatar');
@@ -3405,25 +3505,8 @@ export default function VRMDressingRoom() {
       setCharacterBlendshapeOptions([...defaultBlendshapeOptions]);
       return;
     }
-    const manager = (vrm as unknown as {
-      expressionManager?: {
-        expressionMap?: Record<string, unknown>;
-        expressions?: Array<{ expressionName?: string; presetName?: string; name?: string }>;
-      };
-    }).expressionManager;
-    const expressionNames = new Set<string>();
-    const mapKeys = manager?.expressionMap ? Object.keys(manager.expressionMap) : [];
-    mapKeys.forEach((key) => expressionNames.add(key));
-    (manager?.expressions ?? []).forEach((expression) => {
-      const name = expression.expressionName ?? expression.presetName ?? expression.name;
-      if (name) expressionNames.add(name);
-    });
-    const next = [...expressionNames].filter(Boolean).sort((a, b) => a.localeCompare(b));
-    if (next.length > 0) {
-      setCharacterBlendshapeOptions(next);
-    } else {
-      setCharacterBlendshapeOptions([...defaultBlendshapeOptions]);
-    }
+    const next = collectVrmBlendshapeOptions(vrm);
+    setCharacterBlendshapeOptions(next.length > 0 ? next : [...defaultBlendshapeOptions]);
   }, []);
 
   const importLutFile = useCallback(async (event: ChangeEvent<HTMLInputElement>) => {
@@ -3453,6 +3536,7 @@ export default function VRMDressingRoom() {
   }, []);
   const inspectorTabs: { id: InspectorTab; label: string }[] = [
     { id: 'camera', label: t('camera') },
+    { id: 'layers', label: t('layers') },
     { id: 'model', label: t('character') },
     { id: 'render', label: t('hdr') },
     { id: 'fx', label: 'FX' },
@@ -3876,9 +3960,13 @@ export default function VRMDressingRoom() {
 
   const addCameraKey = useCallback(() => {
     const snapshot = cameraSnapshotRef.current;
-    if (!snapshot) return;
+    if (!snapshot) {
+      setCameraActionNotice('Camera view is still warming up');
+      return;
+    }
     const sourceAction = activeCameraClip?.cameraActionJson ? activeCameraAction : cameraAction;
-    const nextAction = cloneCameraActionWithCapturedKey(sourceAction, Math.round(currentFrame), snapshot);
+    const frame = Math.round(currentFrame);
+    const nextAction = cloneCameraActionWithCapturedKey(sourceAction, frame, snapshot);
     const nextJson = exportCameraActionToJson(nextAction);
     setCameraAction(nextAction);
     if (activeCameraClip) {
@@ -3893,6 +3981,7 @@ export default function VRMDressingRoom() {
         cameraActionJson: nextJson,
       });
     }
+    setCameraActionNotice(`Camera key added at F${frame}`);
   }, [activeCameraAction, activeCameraClip, cameraAction, currentFrame]);
 
   const saveCameraAsset = useCallback(() => {
@@ -4777,6 +4866,7 @@ export default function VRMDressingRoom() {
             <button
               type="button"
               className="vrm-splash-enter-btn font-futura"
+              aria-label="Enter Oshi Stage"
               onClick={() => {
                 setIntroFadeOut(true);
                 setTimeout(() => setIsIntroActive(false), 800);
@@ -4788,6 +4878,10 @@ export default function VRMDressingRoom() {
         </div>
       )}
 
+      <div
+        className={`vrm-room-app-shell ${isIntroActive ? 'is-intro-blocked' : ''}`}
+        aria-hidden={isIntroActive ? true : undefined}
+      >
       <LabProductDialogs
         preferencesOpen={preferencesDialogOpen}
         aboutOpen={aboutDialogOpen}
@@ -4830,6 +4924,12 @@ export default function VRMDressingRoom() {
       library={(
         <LibraryRail
           activeCharacterId={activeCharacterId}
+          blendshapeOptions={effectiveBlendshapeOptions}
+          selectedBlendshapeName={blendshapeName}
+          blendshapeValue={blendshapeValue}
+          onSelectBlendshape={setBlendshapeName}
+          onBlendshapeValueChange={setBlendshapeValue}
+          onAddBlendshapeKeyframe={addBlendshapeClip}
           onSelectCharacter={(id) => {
             setActiveCharacterId(id);
             setAnimationRevision((value) => value + 1);
@@ -4865,18 +4965,28 @@ export default function VRMDressingRoom() {
           totalFrames={timelineDuration}
           fps={cameraAction.fps}
           badgeTitle={activeAnimation?.name ?? 'No animation'}
-          badgeSubtitle={`${effectiveDollyEnabled ? `Dolly frame ${currentFrame.toFixed(1)}` : effectiveCameraPreset === 'free' ? 'Free observe' : `Camera ${effectiveCameraPreset}`}${settings.avatarEffectMode !== 'none' ? ` / FX ${settings.avatarEffectMode}` : ''}`}
+          badgeSubtitle={`${effectiveDollyEnabled ? `Dolly frame ${currentFrame.toFixed(1)}` : effectiveCameraPreset === 'free' ? 'Manual camera' : `Camera ${effectiveCameraPreset}`}${settings.avatarEffectMode !== 'none' ? ` / FX ${settings.avatarEffectMode}` : ''}`}
           onSeek={(frame) => {
             setCurrentFrame(frame);
             setPlaying(false);
           }}
-          overlays={previewMode === 'realtime' ? <GizmoToolbar mode={gizmoMode} onChange={setGizmoMode} /> : null}
+          overlays={(
+            <>
+              {previewMode === 'realtime' ? <GizmoToolbar mode={gizmoMode} onChange={setGizmoMode} /> : null}
+              {cameraActionNotice ? (
+                <div className="vrm-action-toast" role="status" aria-live="polite">
+                  {cameraActionNotice}
+                </div>
+              ) : null}
+            </>
+          )}
           previewMode={previewMode}
           onPreviewModeChange={setPreviewMode}
           cameraControlMode={cameraControlMode}
           onCameraControlModeChange={setCameraControlMode}
           onAddCameraKey={cameraControlMode === 'free' ? addCameraKey : undefined}
           previewCssFilter={previewCssFilter}
+          onViewportAssetDrop={handleViewportAssetDrop}
         >
           {previewMode === 'remotion' ? (
             <RemotionPlayer
@@ -4916,6 +5026,7 @@ export default function VRMDressingRoom() {
               restartSignal={animationRevision + (activeAvatarClip ? activeAvatarClip.startFrame + activeAvatarClip.durationFrames : 0)}
               bounds={bounds}
               hdrUrl={DEFAULT_HDR}
+              sceneAsset={activeSceneAsset}
               lutTexture={lutTexture}
               curveLutTexture={curveLutTexture}
               blendshapeValues={activeBlendshapeValues}
@@ -4926,7 +5037,15 @@ export default function VRMDressingRoom() {
               onModelInfo={setModelInfo}
               onBounds={setBounds}
               onReport={setReport}
-              onSelectActor={() => setGizmoMode((mode) => mode ?? 'translate')}
+              onSelectActor={() => {
+                const object = useSceneObjectStore.getState().findByTrackId('avatar-cory')
+                  ?? useSceneObjectStore.getState().findBySource('layer', 'layer-avatar-cory');
+                if (object) {
+                  useSelectionStore.getState().selectSceneObject(object.id);
+                  setInspectorTab('layers');
+                }
+                setGizmoMode((mode) => mode ?? 'translate');
+              }}
               onTransformChange={(patch) => {
                 setSettings((current) => ({ ...current, ...patch }));
               }}
@@ -4947,7 +5066,16 @@ export default function VRMDressingRoom() {
       <InspectorPanel2
         active={inspectorTab as InspectorTabId}
         onChange={(next) => setInspectorTab(next as InspectorTab)}
-        layers={<LayerPanel />}
+        layers={(
+          <div className="flex h-full min-h-0 flex-col">
+            <div className="min-h-[250px] flex-1 overflow-y-auto border-b border-[var(--lab-border)]">
+              <SelectionProperties />
+            </div>
+            <div className="min-h-[170px] flex-[0_0_36%] overflow-hidden">
+              <SceneOutliner />
+            </div>
+          </div>
+        )}
         camera={(
             <div className="vrm-panel-block">
               <h2>{t('camera')}</h2>
@@ -4986,8 +5114,8 @@ export default function VRMDressingRoom() {
                 <button className={dollyEnabled ? 'active' : ''} onClick={() => { setDollyEnabled((value) => !value); setCameraPreset('dollycurve'); }}>
                   {t('dollycurve')}
                 </button>
-                <button onClick={addCameraKey} disabled={cameraControlMode !== 'free'} title="Free View 下记录当前位置（K）">
-                  Add Camera Key
+                <button onClick={addCameraKey} disabled={cameraControlMode !== 'free'} title="Manual Camera 下记录当前位置（K）">
+                  Key Camera
                 </button>
                 <button onClick={saveCameraAsset}>Save as Camera Asset</button>
                 {activeUserCameraAsset ? <button onClick={updateSavedCameraAsset}>Update Asset</button> : null}
@@ -5037,7 +5165,7 @@ export default function VRMDressingRoom() {
               </div>
               <p className="vrm-panel-note">可直接拖拽下面任意 BlendShape 到时间线 Blend 轨道，生成触发关键帧。</p>
               <div className="vrm-button-row">
-                {effectiveBlendshapeOptions.slice(0, 12).map((name) => (
+                {effectiveBlendshapeOptions.slice(0, 18).map((name) => (
                   <button
                     key={`blendshape-dnd-${name}`}
                     draggable
@@ -5359,6 +5487,7 @@ export default function VRMDressingRoom() {
       </div>
       )}
     />
+      </div>
     </>
   );
 }

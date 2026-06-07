@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { useSelectionStore } from '../store/useSelectionStore';
+import { useSceneObjectStore } from '../store/useSceneObjectStore';
 import { useTimelineStore } from '../store/useTimelineStore';
 import { useI18nStore } from '../../../hooks/use-i18n';
 import { InspectorRouter } from './InspectorRouter';
@@ -8,6 +9,7 @@ import { InspectorRouter } from './InspectorRouter';
 describe('InspectorRouter', () => {
   beforeEach(() => {
     useSelectionStore.getState().clear();
+    useSceneObjectStore.getState().reset();
     useTimelineStore.getState().reset();
     useI18nStore.getState().setLocale('zh');
   });
@@ -22,6 +24,14 @@ describe('InspectorRouter', () => {
     render(<InspectorRouter />);
     expect(screen.getByText('Actor')).toBeInTheDocument();
     expect(screen.getByText('avatar-cory')).toBeInTheDocument();
+  });
+
+  it('renders selection properties for scene object selection', () => {
+    useSelectionStore.getState().selectSceneObject('object-layer-avatar-cory');
+    render(<InspectorRouter />);
+    expect(screen.getAllByText('cory').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('character').length).toBeGreaterThan(0);
+    expect(screen.getByText('Timeline Bindings')).toBeInTheDocument();
   });
 
   it('renders clip panel for clip selection', () => {

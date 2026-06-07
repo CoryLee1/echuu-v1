@@ -1,4 +1,5 @@
-import { type ChangeEvent, useState } from 'react';
+import { type ChangeEvent, useEffect, useRef, useState } from 'react';
+import { motion } from 'motion/react';
 import {
   CircleHelp,
   Flag,
@@ -47,6 +48,18 @@ type Props = {
 };
 
 export function CreatorDashboard({ activeView, onChange, onClose }: Props) {
+  const rootRef = useRef<HTMLElement>(null);
+
+  // 全屏后台作为对话框：Esc 关闭 + 打开时把焦点移入面板
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    rootRef.current?.focus();
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
   const [profile, setProfile] = useState({
     bio: 'AI VTuber creator. I stream quiet memory repair sessions and soft late-night stories.',
     username: 'cory_anngel',
@@ -136,7 +149,15 @@ export function CreatorDashboard({ activeView, onChange, onClose }: Props) {
   };
 
   return (
-    <section className="creator-dashboard" onPointerDown={(event) => event.stopPropagation()}>
+    <section
+      className="creator-dashboard"
+      ref={rootRef}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Creator Dashboard"
+      tabIndex={-1}
+      onPointerDown={(event) => event.stopPropagation()}
+    >
       <div className="cd-bg" aria-hidden="true">
         <img src={DASHBOARD_ASSETS.bgBlur} alt="" />
       </div>
@@ -223,7 +244,13 @@ export function CreatorDashboard({ activeView, onChange, onClose }: Props) {
           </aside>
 
           <div className="cd-mainscroll">
-            <div className="cd-main-inner">
+            <motion.div
+              className="cd-main-inner"
+              key={activeView}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.22, ease: 'easeOut' }}
+            >
               {activeView === 'profile' ? (
                 <>
                   <header className="cd-pagehead">
@@ -247,19 +274,19 @@ export function CreatorDashboard({ activeView, onChange, onClose }: Props) {
                     <div className="cd-profile-fields">
                       <label className="cd-inline-field">
                         <span>用户姓名</span>
-                        <input value={profile.username} onChange={updateProfile('username')} />
+                        <input name="username" autoComplete="username" value={profile.username} onChange={updateProfile('username')} />
                       </label>
                       <label className="cd-inline-field">
                         <span>展示姓名</span>
-                        <input value={profile.displayName} onChange={updateProfile('displayName')} />
+                        <input name="name" autoComplete="nickname" value={profile.displayName} onChange={updateProfile('displayName')} />
                       </label>
                       <label className="cd-inline-field">
                         <span>邮箱</span>
-                        <input value={profile.email} onChange={updateProfile('email')} />
+                        <input type="email" name="email" autoComplete="email" value={profile.email} onChange={updateProfile('email')} />
                       </label>
                       <label className="cd-inline-field">
                         <span>手机</span>
-                        <input value={profile.phone} onChange={updateProfile('phone')} />
+                        <input type="tel" name="tel" autoComplete="tel" value={profile.phone} onChange={updateProfile('phone')} />
                       </label>
                     </div>
                   </div>
@@ -482,7 +509,7 @@ export function CreatorDashboard({ activeView, onChange, onClose }: Props) {
                         )}
                       </div>
                       <div className="cd-chat-send">
-                        <input placeholder="Send a Message" />
+                        <input placeholder="Send a Message" aria-label="Send a message to chat" />
                         <button type="button">Send</button>
                       </div>
                     </div>
@@ -506,7 +533,7 @@ export function CreatorDashboard({ activeView, onChange, onClose }: Props) {
                   </div>
                 </>
               ) : null}
-            </div>
+            </motion.div>
           </div>
         </div>
       )}

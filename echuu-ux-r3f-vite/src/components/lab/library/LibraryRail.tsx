@@ -10,6 +10,7 @@ import { MotionLibrary } from './MotionLibrary';
 import { StickerLibrary } from './StickerLibrary';
 import { TextLibrary } from './TextLibrary';
 import { useI18n } from '../../../hooks/use-i18n';
+import { useLibraryStore } from '../store/useLibraryStore';
 
 type RailKey = 'character' | 'motion' | 'blendshape' | 'audio' | 'camera' | 'hdr' | 'text' | 'sticker';
 
@@ -45,7 +46,11 @@ export function LibraryRail({
 }) {
   const [active, setActive] = useState<RailKey>('character');
   const { t } = useI18n();
+  const characters = useLibraryStore((state) => state.characters);
   const activeItem = rail.find((item) => item.key === active);
+  const previewCharacter = characters.find((character) => character.id === activeCharacterId)
+    ?? characters.find((character) => character.id === 'cory')
+    ?? characters[0];
 
   const labelFor = (key: string, fallback: string) => {
     const translated = t(key);
@@ -103,6 +108,7 @@ export function LibraryRail({
               options={blendshapeOptions}
               selectedName={selectedBlendshapeName || blendshapeOptions[0] || 'aa'}
               value={blendshapeValue}
+              previewCharacter={previewCharacter}
               onSelectName={(name) => onSelectBlendshape?.(name)}
               onValueChange={(value) => onBlendshapeValueChange?.(value)}
               onAddKeyframe={() => onAddBlendshapeKeyframe?.()}

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { dropEventToFrame } from './dnd/frameMath';
 import {
   addClipForPayload,
+  createTrackAndClipFromPayload,
   isEchuuAssetDrag,
   readAssetPayload,
   targetTrackKindFor,
@@ -73,7 +74,7 @@ export function TimelineTrack({
       return;
     }
 
-    useTimelineStore.getState().setCurrentFrame(frame);
+    createTrackAndClipFromPayload(payload, frame, resolvedIndex + 1);
   };
 
   const handleDragOver: React.DragEventHandler<HTMLDivElement> = (event) => {

@@ -36,6 +36,18 @@ export type CameraAsset = {
   preview?: ThumbnailMetadata & { version?: string };
 };
 
+export type SceneAsset = {
+  id: string;
+  name: string;
+  kind: 'hdr' | 'gaussian-splat';
+  origin: 'builtin' | 'user' | 'candidate';
+  url?: string;
+  sourceUrl?: string;
+  license?: string;
+  format?: 'hdr' | 'exr' | 'splat' | 'ply' | 'spz' | 'sog';
+  note?: string;
+};
+
 export type AvatarEffectMode = 'none' | 'outline' | 'poster' | 'bitmap' | 'ascii' | 'sprint';
 
 export type CameraPreset = 'free' | 'orbit' | 'front' | 'back' | 'left' | 'right' | 'top' | 'bottom' | 'dollycurve';
@@ -212,6 +224,7 @@ export type TransferJson = {
 
 export type Selection =
   | { kind: 'none' }
+  | { kind: 'scene-object'; objectId: string }
   | { kind: 'actor'; trackId: string }
   | { kind: 'clip'; clipId: string }
   | { kind: 'track'; trackId: string }

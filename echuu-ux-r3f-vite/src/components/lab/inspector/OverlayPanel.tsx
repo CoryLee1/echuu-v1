@@ -288,6 +288,8 @@ export function OverlayPanel() {
             <img
               src={clip.sticker?.src ?? clip.image?.src}
               alt=""
+              width={128}
+              height={128}
               className="max-h-32 w-auto rounded border border-[var(--lab-border)] bg-[var(--lab-bg)] p-2"
             />
           ) : null}

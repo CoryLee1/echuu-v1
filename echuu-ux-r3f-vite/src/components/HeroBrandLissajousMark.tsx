@@ -41,8 +41,10 @@ export function HeroBrandLissajousMark({ className }: HeroBrandLissajousMarkProp
       viewBox="0 0 100 100"
       width={24}
       height={24}
-      aria-hidden="true"
+      role="img"
+      aria-labelledby="hero-brand-lissajous-title"
     >
+      <title id="hero-brand-lissajous-title">Echuu Lissajous mark</title>
       <path
         ref={pathRef}
         fill="none"

@@ -40,7 +40,7 @@ export function CharacterLibrary({
       {characters.length === 0 ? (
         <EmptyState title={t('no_characters')} hint={t('drop_files')} />
       ) : (
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(132px,1fr))] gap-3">
           {characters.map((character) => (
             <AssetTile
               key={character.id}

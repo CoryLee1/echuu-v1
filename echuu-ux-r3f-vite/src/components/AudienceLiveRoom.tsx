@@ -4,8 +4,10 @@ import {
   useMemo,
   useRef,
   useState,
+  type ChangeEvent,
   type ComponentRef,
   type FormEvent,
+  type KeyboardEvent,
   type MouseEvent,
   type PointerEvent,
 } from 'react';
@@ -62,6 +64,7 @@ export function AudienceLiveRoom({
   const [chatOpen, setChatOpen] = useState(true);
   const [message, setMessage] = useState('');
   const [followed, setFollowed] = useState(false);
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
     setFollowed(false);
@@ -108,6 +111,31 @@ export function AudienceLiveRoom({
     },
     [seekFromBar],
   );
+
+  const onProgressKey = useCallback(
+    (event: KeyboardEvent<HTMLDivElement>) => {
+      if (event.key === 'ArrowLeft') {
+        skip(-5);
+        event.preventDefault();
+      } else if (event.key === 'ArrowRight') {
+        skip(5);
+        event.preventDefault();
+      } else if (event.key === 'Home') {
+        seekFromBar(0);
+        event.preventDefault();
+      } else if (event.key === 'End') {
+        seekFromBar(1);
+        event.preventDefault();
+      }
+    },
+    [seekFromBar, skip],
+  );
+
+  const onVolumeChange = useCallback((event: ChangeEvent<HTMLInputElement>) => {
+    const next = Number(event.target.value);
+    setVolume(next);
+    setMuted(next === 0);
+  }, []);
 
   const sendChat = useCallback(
     (event: FormEvent) => {
@@ -223,10 +251,16 @@ export function AudienceLiveRoom({
                     volume={volume}
                     controls={false}
                     progressInterval={500}
+                    onReady={() => setReady(true)}
                     onDuration={setDuration}
                     onProgress={({ playedSeconds: ps }) => setPlayedSeconds(ps)}
                     playsinline
                   />
+                  {!ready ? (
+                    <div className="audience-live__player-loading" aria-live="polite">
+                      Loading…
+                    </div>
+                  ) : null}
                 </div>
               </div>
 
@@ -244,9 +278,11 @@ export function AudienceLiveRoom({
                   className="audience-live__ctrl-progress"
                   role="slider"
                   tabIndex={0}
+                  aria-label="Seek"
                   aria-valuemin={0}
                   aria-valuemax={100}
                   aria-valuenow={Math.round(progress * 100)}
+                  onKeyDown={onProgressKey}
                   onPointerDown={onProgressBarPointer}
                   onPointerMove={(e) => ((e.buttons & 1) === 1 ? onProgressBarPointer(e) : null)}
                 >
@@ -283,6 +319,16 @@ export function AudienceLiveRoom({
                     >
                       <img src={assets.webBtn.volume} alt="" width={24} height={24} />
                     </button>
+                    <input
+                      type="range"
+                      className="audience-live__volume"
+                      min={0}
+                      max={1}
+                      step={0.05}
+                      value={muted ? 0 : volume}
+                      onChange={onVolumeChange}
+                      aria-label="Volume"
+                    />
                     <button type="button" className="audience-live__wb" aria-label="Subtitles">
                       <img src={assets.webBtn.cc} alt="" width={24} height={24} />
                     </button>
@@ -365,10 +411,17 @@ export function AudienceLiveRoom({
             {chatOpen ? (
               <>
                 <div className="audience-live__pinned">置顶信息</div>
-                <div className="audience-live__chat-body" role="log" aria-label="Chat messages" />
+                <div className="audience-live__chat-body" role="log" aria-label="Chat messages">
+                  <p className="audience-live__chat-empty">还没有消息，来抢个沙发吧～</p>
+                </div>
                 <form className="audience-live__chat-form" onSubmit={sendChat}>
                   <span className="audience-live__chat-input-shell">
-                    <input value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Send a Message" />
+                    <input
+                      value={message}
+                      onChange={(e) => setMessage(e.target.value)}
+                      placeholder="Send a Message"
+                      aria-label="Send a message to chat"
+                    />
                   </span>
                   <button type="submit" className="audience-live__chat-send">
                     Send

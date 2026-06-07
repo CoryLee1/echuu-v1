@@ -304,7 +304,7 @@ export function ExportDialog({
               <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--lab-panel)]">
                 <div
                   className={cn(
-                    'h-full transition-all',
+                    'h-full transition-[background-color,width] duration-150 ease-out',
                     status === 'error'
                       ? 'bg-[var(--lab-red)]'
                       : status === 'cancelled'

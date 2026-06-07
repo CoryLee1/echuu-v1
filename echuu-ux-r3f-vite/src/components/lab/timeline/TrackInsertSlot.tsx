@@ -104,7 +104,7 @@ export function TrackInsertSlot({
         onDragOver={handleDragOver}
         onDragLeave={() => setActive(null)}
         onDrop={handleDrop}
-        className={`shrink-0 transition-all ${bandClass}`}
+        className={`shrink-0 transition-[background-color,box-shadow,min-height,height,opacity] duration-150 ease-out ${bandClass}`}
         title={t('timeline_insert_track_title')}
         aria-hidden={!showBand}
       />
@@ -118,7 +118,7 @@ export function TrackInsertSlot({
         onDragOver={handleDragOver}
         onDragLeave={() => setActive(null)}
         onDrop={handleDrop}
-        className={`relative shrink-0 transition-all ${bandClass}`}
+        className={`relative shrink-0 transition-[background-color,box-shadow,min-height,height,opacity] duration-150 ease-out ${bandClass}`}
         title={t('timeline_insert_track_title')}
       >
         {showBand && label ? (
@@ -136,7 +136,7 @@ export function TrackInsertSlot({
       onDragOver={handleDragOver}
       onDragLeave={() => setActive(null)}
       onDrop={handleDrop}
-      className={`relative mx-2 my-0.5 transition-all ${
+      className={`relative mx-2 my-0.5 transition-[background-color,box-shadow,min-height,height,opacity] duration-150 ease-out ${
         showBand
           ? 'grid h-7 min-h-[28px] grid-cols-[160px_minmax(0,1fr)] items-center rounded-md bg-[var(--lab-cyan)]/30 ring-1 ring-[var(--lab-cyan)]'
           : 'min-h-[20px] h-5'
@@ -144,7 +144,7 @@ export function TrackInsertSlot({
     >
       {showBand && label ? (
         <>
-          <div className="pl-2 text-[9px] font-semibold uppercase tracking-wider text-white" aria-hidden>
+          <div className="pl-2 text-[10px] font-semibold uppercase tracking-wider text-white" aria-hidden>
             ↓
           </div>
           <div className="px-2 text-[10px] font-medium text-white">{label}</div>

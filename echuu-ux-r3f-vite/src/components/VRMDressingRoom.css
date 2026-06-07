@@ -26,13 +26,13 @@
 }
 @font-face {
   font-family: 'BHN Puntino Star';
-  src: url('/fonts/BHN Puntino Star.ttf') format('truetype');
+  src: url('/fonts/bhn-puntino-star.ttf') format('truetype');
   font-weight: normal;
   font-style: normal;
 }
 @font-face {
   font-family: 'FZLanTingHei';
-  src: local('Microsoft YaHei'), local('PingFang SC'), local('Noto Sans CJK SC'), local('Noto Sans SC');
+  src: url('/fonts/fz-lantinghei.ttf') format('truetype'), local('Microsoft YaHei'), local('PingFang SC'), local('Noto Sans CJK SC'), local('Noto Sans SC');
   font-weight: normal;
   font-style: normal;
 }
@@ -88,6 +88,105 @@
 
 .vrm-room * {
   box-sizing: border-box;
+}
+
+.vrm-room-app-shell {
+  display: contents;
+}
+
+.vrm-room-app-shell.is-intro-blocked {
+  pointer-events: none;
+  user-select: none;
+}
+
+.vrm-action-toast {
+  position: absolute;
+  right: 18px;
+  top: 58px;
+  z-index: 35;
+  max-width: min(260px, calc(100% - 36px));
+  padding: 8px 10px;
+  border: 1px solid rgba(11, 77, 62, 0.18);
+  border-radius: 8px;
+  background: rgba(245, 250, 249, 0.82);
+  box-shadow: 0 14px 34px rgba(18, 36, 33, 0.12);
+  color: var(--vrm-accent);
+  font-family: 'Futura PT Book', 'FZLanTingHei', sans-serif;
+  font-size: 10.5px;
+  font-weight: 800;
+  backdrop-filter: blur(18px) saturate(130%);
+  -webkit-backdrop-filter: blur(18px) saturate(130%);
+}
+
+.lab-timeline-icon-button {
+  border: 1px solid rgba(18, 36, 33, 0.08);
+  background: rgba(255, 255, 255, 0.34);
+  box-shadow: 0 3px 10px rgba(18, 36, 33, 0.035);
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease,
+    opacity 120ms ease,
+    transform 120ms ease;
+}
+
+.lab-timeline-icon-button svg,
+.vrm-timeline-actions button svg,
+[data-tour="topbar"] button svg,
+[data-tour="viewport"] button svg,
+[data-tour="inspector"] button svg,
+[data-tour="timeline"] button svg {
+  width: 15px !important;
+  min-width: 15px !important;
+  height: 15px !important;
+  min-height: 15px !important;
+  flex-shrink: 0;
+  stroke-width: 2.2;
+}
+
+.lab-timeline-icon-button:hover {
+  border-color: rgba(36, 139, 108, 0.28);
+  background: rgba(255, 255, 255, 0.68);
+}
+
+.lab-timeline-icon-button:active {
+  transform: translateY(1px);
+}
+
+.lab-timeline-icon-button--danger {
+  opacity: 0.72;
+}
+
+.lab-timeline-icon-button--danger:hover {
+  border-color: rgba(217, 78, 52, 0.24);
+  background: rgba(255, 246, 243, 0.84);
+  opacity: 1;
+}
+
+.lab-inspector-tab {
+  min-width: max-content !important;
+  max-width: 88px;
+  padding: 4px 5px !important;
+  font-size: 10.5px !important;
+  line-height: 1.1 !important;
+  white-space: nowrap !important;
+}
+
+.vrm-timeline-actions {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.vrm-timeline-actions > * {
+  min-width: 0;
+}
+
+[data-timeline-lane-content] {
+  min-width: 100%;
+}
+
+[data-timeline-track-header='true'] {
+  min-width: 0;
 }
 
 /* Custom Scrollbars */
@@ -1659,7 +1758,7 @@
 }
 
 .vrm-splash-version {
-  font-size: 9.5px;
+  font-size: 10px;
   letter-spacing: 0.1em;
   color: var(--vrm-dim);
   margin-bottom: 24px;
@@ -1692,7 +1791,7 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  font-size: 9px;
+  font-size: 10px;
   line-height: 1.5;
   color: var(--vrm-muted);
   margin-bottom: 28px;
@@ -1911,39 +2010,28 @@
   position: absolute;
   inset: 0;
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: center;
-  transform-origin: center 52%;
 }
 
-.lab-camera-preview__avatar {
-  z-index: 1;
-  width: 62%;
-  height: 82%;
+.lab-camera-preview__still {
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.lab-camera-preview__still {
   object-fit: cover;
-  object-position: center top;
-  border-radius: 4px;
 }
 
 .lab-camera-preview__standin {
-  z-index: 1;
-  margin-bottom: 17%;
   display: flex;
-  height: 44%;
-  width: 33%;
+  height: 46%;
+  width: 46%;
   align-items: center;
   justify-content: center;
-  border-radius: 44% 44% 28% 28%;
+  border-radius: 6px;
   color: rgba(30, 70, 66, 0.72);
   background: rgba(43, 97, 91, 0.16);
-}
-
-.lab-camera-preview__floor {
-  position: absolute;
-  bottom: 14%;
-  left: 9%;
-  right: 9%;
-  border-top: 1px solid rgba(35, 100, 93, 0.18);
 }
 
 .lab-camera-preview__badge {

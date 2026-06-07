@@ -18,6 +18,7 @@ import type {
   CameraPreset,
   RenderSettings,
   RetargetReport,
+  SceneAsset,
   VrmBounds,
   VrmModelInfo,
 } from '../domain/types';
@@ -80,6 +81,7 @@ function ViewportScene({
   restartSignal,
   bounds,
   hdrUrl,
+  sceneAsset,
   lutTexture,
   curveLutTexture,
   gizmoMode,
@@ -107,6 +109,7 @@ function ViewportScene({
   restartSignal: number;
   bounds: VrmBounds | null;
   hdrUrl: string;
+  sceneAsset?: SceneAsset | null;
   lutTexture?: THREE.Data3DTexture | null;
   curveLutTexture?: THREE.Data3DTexture | null;
   gizmoMode?: GizmoMode;
@@ -130,7 +133,7 @@ function ViewportScene({
 
   return (
     <>
-      <SceneLighting hdrUrl={hdrUrl} settings={settings} />
+      <SceneLighting hdrUrl={hdrUrl} settings={settings} sceneAsset={sceneAsset} />
       <ViewportGrid visible={settings.showGrid} />
       <DollyCameraRig
         action={cameraAction}
@@ -193,6 +196,7 @@ export function ViewportCanvas({
   restartSignal,
   bounds,
   hdrUrl,
+  sceneAsset,
   lutTexture,
   curveLutTexture,
   overlayTitle,
@@ -223,6 +227,7 @@ export function ViewportCanvas({
   restartSignal: number;
   bounds: VrmBounds | null;
   hdrUrl: string;
+  sceneAsset?: SceneAsset | null;
   lutTexture?: THREE.Data3DTexture | null;
   curveLutTexture?: THREE.Data3DTexture | null;
   overlayTitle: string;
@@ -269,6 +274,7 @@ export function ViewportCanvas({
           restartSignal={restartSignal}
           bounds={bounds}
           hdrUrl={hdrUrl}
+          sceneAsset={sceneAsset}
           lutTexture={lutTexture}
           curveLutTexture={curveLutTexture}
           gizmoMode={gizmoMode}

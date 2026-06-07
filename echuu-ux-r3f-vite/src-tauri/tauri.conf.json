@@ -1,8 +1,8 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-  "productName": "Echuu Studio",
+  "productName": "Oshi Stage",
   "version": "0.1.0",
-  "identifier": "com.echuu.studio",
+  "identifier": "com.echuu.oshistage",
   "build": {
     "frontendDist": "../dist",
     "devUrl": "http://127.0.0.1:5174",
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "Echuu Studio",
+        "title": "Oshi Stage",
         "width": 1600,
         "height": 1000,
         "minWidth": 1200,
@@ -31,8 +31,8 @@
     "active": true,
     "category": "Productivity",
     "copyright": "Copyrights belongs to Anngel LLC & Echuu.",
-    "shortDescription": "Echuu Studio — VRM dressing room",
-    "longDescription": "Echuu Studio: professional VRM dressing-room editor with timeline, gizmo, retarget, and video export.",
+    "shortDescription": "Oshi Stage — VTuber scene editor (by Echuu / Anngel LLC)",
+    "longDescription": "Oshi Stage: professional VTuber 3D scene editor with timeline, retarget, layered compositing and video export. An Echuu product by Anngel LLC.",
     "targets": ["nsis"],
     "icon": [
       "icons/32x32.png",

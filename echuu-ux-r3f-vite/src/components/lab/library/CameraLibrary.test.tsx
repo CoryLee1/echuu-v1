@@ -1,7 +1,11 @@
-import { fireEvent, render, screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useLibraryStore } from '../store/useLibraryStore';
 import { CameraLibrary } from './CameraLibrary';
+
+vi.mock('./AssetThumbnailService', () => ({
+  requestCameraThumbnail: vi.fn(async () => 'blob:camera-preview'),
+}));
 
 describe('CameraLibrary', () => {
   beforeEach(() => {
@@ -26,15 +30,21 @@ describe('CameraLibrary', () => {
     expect(screen.getByText('Concert push-in')).toBeInTheDocument();
   });
 
-  it('animates a preview only while its camera tile is hovered', () => {
+  it('shows a rendered VRM camera still and animates that view only while hovered', async () => {
     render(<CameraLibrary />);
     const tile = screen.getByRole('button', { name: /Front/ });
     const preview = tile.querySelector('[data-camera-preview]');
 
+    await waitFor(() => expect(tile.querySelector('img')).toHaveAttribute('src', 'blob:camera-preview'));
     expect(preview).toHaveAttribute('data-playing', 'false');
     fireEvent.mouseEnter(tile);
     expect(preview).toHaveAttribute('data-playing', 'true');
+    expect(tile.querySelector('img')).toHaveAttribute('src', 'blob:camera-preview');
     fireEvent.mouseLeave(tile);
+    expect(preview).toHaveAttribute('data-playing', 'false');
+    fireEvent.focus(tile);
+    expect(preview).toHaveAttribute('data-playing', 'true');
+    fireEvent.blur(tile);
     expect(preview).toHaveAttribute('data-playing', 'false');
   });
 

@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, Trash2, UserRound } from 'lucide-react';
 import { Playhead } from './Playhead';
 import { TimelineRuler } from './TimelineRuler';
@@ -52,6 +52,7 @@ export function Timeline({ splitToolActive = false, onSplitApplied }: TimelinePr
   const clips = useTimelineStore((state) => state.clips);
   const zoom = useTimelineStore((state) => state.timelineZoom);
   const [pendingKind, setPendingKind] = useState<'avatar' | 'camera' | 'audio' | 'blendshape' | 'overlay' | null>(null);
+  const [dropNotice, setDropNotice] = useState<string | null>(null);
   const [reorderInsertIndex, setReorderInsertIndex] = useState<number | null>(null);
   const [assetInsertIndex, setAssetInsertIndex] = useState<number | null>(null);
   const labelsRef = useRef<HTMLDivElement>(null);
@@ -62,6 +63,16 @@ export function Timeline({ splitToolActive = false, onSplitApplied }: TimelinePr
   useTimelineShortcuts();
   useKeyframePlayback();
   useHistoryShortcuts();
+
+  const showDropNotice = useCallback((message: string) => {
+    setDropNotice(message);
+  }, []);
+
+  useEffect(() => {
+    if (!dropNotice) return undefined;
+    const timeout = window.setTimeout(() => setDropNotice(null), 1600);
+    return () => window.clearTimeout(timeout);
+  }, [dropNotice]);
 
   const totalFrames = getTimelineDuration(clips, 120);
   const contentWidthPx = useMemo(
@@ -114,13 +125,15 @@ export function Timeline({ splitToolActive = false, onSplitApplied }: TimelinePr
             useTimelineStore.getState().updateTrack(target.id, { characterId: payload.id, label: payload.id });
             return;
           }
-          addClipForPayload(payload, target.id, kind, frame, target.characterId);
+          const clipId = addClipForPayload(payload, target.id, kind, frame, target.characterId);
+          if (clipId) showDropNotice(`Added to ${target.label}`);
           return;
         }
       }
     }
-    createTrackAndClipFromPayload(payload, frame, insertIndex);
-  }, [resolveTimelineScope, totalFrames]);
+    const result = createTrackAndClipFromPayload(payload, frame, insertIndex);
+    if (result?.clipId) showDropNotice('Created new track');
+  }, [resolveTimelineScope, showDropNotice, totalFrames]);
 
   const handleZoneDragOver: React.DragEventHandler<HTMLDivElement> = (event) => {
     handleAssetDragOver(event);
@@ -211,7 +224,7 @@ export function Timeline({ splitToolActive = false, onSplitApplied }: TimelinePr
       >
         <button
           type="button"
-          className="lab-timeline-icon-button flex h-5 w-5 shrink-0 items-center justify-center rounded text-[var(--lab-text-mute)] hover:text-[var(--lab-cyan)]"
+          className="lab-timeline-icon-button flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[var(--lab-text-mute)] hover:text-[var(--lab-cyan)]"
           title={actor.collapsed ? 'Expand actor' : 'Collapse actor'}
           onClick={() => useTimelineStore.getState().toggleActorCollapsed(actorId)}
         >
@@ -221,7 +234,7 @@ export function Timeline({ splitToolActive = false, onSplitApplied }: TimelinePr
         <span className="min-w-0 flex-1 truncate">{actor.name}</span>
         <button
           type="button"
-          className="lab-timeline-icon-button flex h-5 w-5 shrink-0 items-center justify-center rounded text-[var(--lab-text-mute)] opacity-0 hover:text-[var(--lab-red)] group-hover:opacity-100"
+          className="lab-timeline-icon-button lab-timeline-icon-button--danger flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[var(--lab-text-mute)] hover:text-[var(--lab-red)]"
           title="Delete actor"
           aria-label={`Delete ${actor.name} actor`}
           onClick={() => {
@@ -326,7 +339,7 @@ export function Timeline({ splitToolActive = false, onSplitApplied }: TimelinePr
           <div
             data-timeline-lane-content
             className="relative"
-            style={{ width: contentWidthPx, minHeight: '100%' }}
+            style={{ width: contentWidthPx, minWidth: '100%', minHeight: '100%' }}
           >
             <Playhead />
             <TimelineRuler />
@@ -349,9 +362,9 @@ export function Timeline({ splitToolActive = false, onSplitApplied }: TimelinePr
               onDragEnter={refinePendingKind}
               onDragLeave={handleTimelineDragLeave}
               onDrop={handleTimelineDrop}
-              className={`mx-2 mt-1.5 mb-2 flex h-9 items-center rounded-md border border-dashed px-2 transition-colors ${
+              className={`mx-2 mt-1.5 mb-2 flex h-12 items-center rounded-md border border-dashed px-3 transition-colors ${
                 pendingKind
-                  ? 'border-[var(--lab-cyan)] bg-[rgba(56,189,248,0.08)] text-[var(--lab-cyan)]'
+                  ? 'border-[var(--lab-cyan)] bg-[rgba(56,189,248,0.12)] text-[var(--lab-cyan)] shadow-[inset_0_0_0_1px_rgba(56,189,248,0.12)]'
                   : 'border-[var(--lab-border)] text-[var(--lab-text-mute)]'
               }`}
             >
@@ -359,6 +372,15 @@ export function Timeline({ splitToolActive = false, onSplitApplied }: TimelinePr
                 {pendingKind ? t(DROP_ZONE_LABELS[pendingKind]) : t('timeline_drop_default')}
               </span>
             </div>
+            {dropNotice ? (
+              <div
+                className="pointer-events-none sticky bottom-2 z-30 mx-auto w-fit rounded-md border border-[rgba(36,139,108,0.22)] bg-[rgba(245,250,249,0.88)] px-3 py-1.5 text-[10px] font-bold text-[var(--lab-cyan)] shadow-[0_12px_28px_rgba(18,36,33,0.12)] backdrop-blur"
+                role="status"
+                aria-live="polite"
+              >
+                {dropNotice}
+              </div>
+            ) : null}
           </div>
         </div>
       </div>

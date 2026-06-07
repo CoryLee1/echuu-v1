@@ -6,6 +6,7 @@ type SelectionState = {
 };
 
 type SelectionActions = {
+  selectSceneObject: (objectId: string) => void;
   selectActor: (trackId: string) => void;
   selectClip: (clipId: string) => void;
   selectTrack: (trackId: string) => void;
@@ -15,6 +16,7 @@ type SelectionActions = {
 
 export const useSelectionStore = create<SelectionState & SelectionActions>((set) => ({
   selection: { kind: 'none' },
+  selectSceneObject: (objectId) => set({ selection: { kind: 'scene-object', objectId } }),
   selectActor: (trackId) => set({ selection: { kind: 'actor', trackId } }),
   selectClip: (clipId) => set({ selection: { kind: 'clip', clipId } }),
   selectTrack: (trackId) => set({ selection: { kind: 'track', trackId } }),

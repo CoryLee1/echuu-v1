@@ -1,6 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { useSceneLayerStore } from '../store/useSceneLayerStore';
+import { useSceneObjectStore } from '../store/useSceneObjectStore';
+import { useSelectionStore } from '../store/useSelectionStore';
 import { useTimelineStore } from '../store/useTimelineStore';
 import { Timeline } from './Timeline';
 
@@ -8,6 +10,8 @@ describe('Timeline', () => {
   beforeEach(() => {
     useTimelineStore.getState().reset();
     useSceneLayerStore.getState().reset();
+    useSceneObjectStore.getState().reset();
+    useSelectionStore.getState().clear();
   });
 
   it('renders default tracks and seed clips', () => {
@@ -62,6 +66,33 @@ describe('Timeline', () => {
     ))).toBe(true);
   });
 
+  it('creates the right track when a compatible asset is dropped on the wrong row', () => {
+    render(<Timeline />);
+    const body = document.querySelector('[data-timeline-track-body="true"][data-timeline-track-id="avatar-cory"]');
+    expect(body).toBeInTheDocument();
+
+    const payload = JSON.stringify({
+      kind: 'text-preset',
+      id: 'caption',
+      label: '字幕条',
+      text: { content: 'Hello timeline' },
+    });
+    fireEvent.drop(body!, {
+      clientX: 20,
+      dataTransfer: {
+        types: ['application/x-echuu-asset', 'application/x-echuu-asset-kind+text-preset'],
+        getData: (type: string) => (type === 'application/x-echuu-asset' || type === 'text/plain' ? payload : ''),
+        dropEffect: 'copy',
+      },
+    });
+
+    const overlayTrack = useTimelineStore.getState().tracks.find((track) => track.kind === 'overlay');
+    expect(overlayTrack).toBeTruthy();
+    expect(useTimelineStore.getState().clips.some((clip) => (
+      clip.trackId === overlayTrack?.id && clip.trackKind === 'overlay' && clip.label === '字幕条'
+    ))).toBe(true);
+  });
+
   it('deletes a track from its header', () => {
     const trackId = useTimelineStore.getState().addAudioTrack({ label: 'SFX' });
     render(<Timeline />);
@@ -88,6 +119,17 @@ describe('Timeline', () => {
     expect(screen.getByLabelText('Unlock Motion track')).toBeInTheDocument();
     expect(screen.getByLabelText('Show Motion track')).toBeInTheDocument();
     expect(screen.getByLabelText('Unmute audio track')).toBeInTheDocument();
+  });
+
+  it('selects the bound scene object from a track header', () => {
+    render(<Timeline />);
+
+    fireEvent.click(screen.getByTitle('avatar · Motion'));
+
+    expect(useSelectionStore.getState().selection).toEqual({
+      kind: 'scene-object',
+      objectId: 'object-layer-avatar-cory',
+    });
   });
 
   it('splits a clip by clicking it while the scissor tool is active', () => {

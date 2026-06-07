@@ -147,7 +147,7 @@ export function FontPicker({ selectedFamily, onSelect, showUpload = true }: Font
             type="button"
             onClick={() => setCategory(cat.id)}
             className={cn(
-              'rounded-full px-2 py-0.5 text-[9px] uppercase tracking-wide transition',
+              'rounded-full px-2 py-0.5 text-[10px] uppercase tracking-wide transition',
               category === cat.id
                 ? 'bg-[var(--lab-cyan)] text-[#06121e]'
                 : 'border border-[var(--lab-border)] bg-[var(--lab-bg)] text-[var(--lab-text-mute)] hover:text-[var(--lab-text)]',
@@ -190,7 +190,7 @@ export function FontPicker({ selectedFamily, onSelect, showUpload = true }: Font
                     >
                       {entry.displayName}
                     </span>
-                    <span className="flex shrink-0 items-center gap-1 text-[9px] text-[var(--lab-text-mute)]">
+                    <span className="flex shrink-0 items-center gap-1 text-[10px] text-[var(--lab-text-mute)]">
                       {entry.source === 'user' ? (
                         <span className="rounded bg-[var(--lab-cyan)]/20 px-1 py-px text-[var(--lab-cyan)]">user</span>
                       ) : entry.source === 'builtin' ? (

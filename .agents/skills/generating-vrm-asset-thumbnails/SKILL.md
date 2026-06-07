@@ -36,8 +36,9 @@ Produce stable, useful library previews without asking users to capture images m
 
 ## Camera Previews
 
-- Render Camera asset motion in a card-local preview stage with a normalized reference avatar and neutral lighting.
-- Hover playback must evaluate only the preview action and must not seek, select, or mutate the main viewport, timeline, or undo history.
+- Render Camera asset media from a normalized 3D VRM scene with neutral lighting; never substitute the character portrait thumbnail.
+- Keep heavyweight VRM loading and spring settlement out of the hover handler. Generate settled card media asynchronously and cache it before lightweight hover playback.
+- Hover playback must stay card-local and must not seek, select, or mutate the main viewport, timeline, or undo history.
 - Built-in camera templates remain recoverable originals; editable clips and user-saved variants carry their own action data.
 - Invalidate and regenerate the card preview whenever a saved camera action changes.
 

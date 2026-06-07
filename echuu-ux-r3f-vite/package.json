@@ -88,6 +88,7 @@
     "html-to-image": "^1.11.13",
     "idb-keyval": "^6.2.4",
     "lucide-react": "^0.536.0",
+    "motion": "^12.40.0",
     "react": "^18.2.0",
     "react-colorful": "^5.7.0",
     "react-dom": "^18.2.0",
