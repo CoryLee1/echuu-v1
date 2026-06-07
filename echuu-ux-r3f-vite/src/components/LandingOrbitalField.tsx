@@ -206,7 +206,6 @@ export const LandingOrbitalField = memo(function LandingOrbitalField({
   onRightAction,
   showCharacter = true,
   characterSrc = LANDING_HERO_FIGMA_1146.characterFigure,
-  playIconSrc = LANDING_HERO_FIGMA_1146.play,
   ellipseLeftSrc = LANDING_HERO_FIGMA_1146.ellipseLeft,
   ellipseRightSrc = LANDING_HERO_FIGMA_1146.ellipseLeft,
   ellipseCenterFillSrc = LANDING_HERO_FIGMA_1146.ellipseCenterB,
@@ -315,19 +314,6 @@ export const LandingOrbitalField = memo(function LandingOrbitalField({
             alt=""
             aria-hidden
           />
-          {playIconSrc ? (
-            <button
-              type="button"
-              className="hero-play"
-              onClick={(event) => {
-                event.stopPropagation();
-                onCenterAction?.();
-              }}
-              aria-label="Create Streamer"
-            >
-              <img src={playIconSrc} alt="" />
-            </button>
-          ) : null}
           <span className="landing-orbital-chip landing-orbital-chip--center">Create Streamer</span>
         </div>
       </div>
