@@ -6,13 +6,14 @@ import { useOnboardingCharacterThumbnails } from '../../hooks/useOnboardingChara
 import { ObCharacterCarousel } from './ObCharacterCarousel';
 import { ObCharacterThumbRail } from './ObCharacterThumbRail';
 import {
+  obStepActionEnter,
+  obStepActionsRow,
   obStepRevealContainer,
-  obStepRevealItem,
   obStepRevealItemSoft,
-  obThumbSpring,
+  obStepTopChrome,
+  obStepTopChromeField,
+  obStepTopChromeLine,
 } from './obCharacterMotion';
-
-const STEP_LABELS = ['Character', 'Persona', 'Topic'];
 
 type StepCharacterProps = {
   characters: OnboardingCharacter[];
@@ -22,7 +23,6 @@ type StepCharacterProps = {
   onName: (value: string) => void;
   onUpload: (file: File) => void;
   onNext: () => void;
-  stepIndex?: number;
 };
 
 /** Step 1 角色选择与上传 — Figma 1147:1681。 */
@@ -34,7 +34,6 @@ export function StepCharacter({
   onName,
   onUpload,
   onNext,
-  stepIndex = 0,
 }: StepCharacterProps) {
   const count = characters.length;
   const shift = (delta: number) => onSelect((selected + delta + count) % count);
@@ -77,22 +76,25 @@ export function StepCharacter({
       initial={motionInitial}
       animate="show"
     >
-      <motion.header className="ob-header" variants={obStepRevealItem}>
-        <h2 className="ob-title">
+      <motion.header className="ob-header" variants={obStepTopChrome}>
+        <motion.h2 className="ob-title" variants={obStepTopChromeLine}>
           Choose your character <em>or</em> upload your own avatar
-        </h2>
-        <p className="ob-subtitle">
+        </motion.h2>
+        <motion.p className="ob-subtitle" variants={obStepTopChromeLine}>
           How to get your VRM Model?{' '}
           <a href="https://vrm.dev/en/" target="_blank" rel="noopener noreferrer">
             Click here!
           </a>
-        </p>
+        </motion.p>
       </motion.header>
 
-      <motion.div className="ob-name-field" variants={obStepRevealItem}>
-        <span className="ob-name-label">Name</span>
-        <input
+      <motion.div className="ob-name-field" variants={obStepTopChrome}>
+        <motion.span className="ob-name-label" variants={obStepTopChromeLine}>
+          Name
+        </motion.span>
+        <motion.input
           className="ob-name-input"
+          variants={obStepTopChromeField}
           value={name}
           maxLength={20}
           onChange={(event) => onName(event.target.value)}
@@ -101,19 +103,18 @@ export function StepCharacter({
         <motion.span
           key={selected}
           className="ob-name-count"
-          initial={reducedMotion ? false : { opacity: 0.5 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.24 }}
+          variants={obStepTopChromeField}
         >
           {name.length}/20
         </motion.span>
       </motion.div>
 
-      <motion.footer className="ob-footer ob-footer--character" variants={obStepRevealItem}>
-        <div className="ob-actions">
+      <motion.footer className="ob-footer ob-footer--character" variants={obStepTopChrome}>
+        <motion.div className="ob-actions" variants={obStepActionsRow}>
           <motion.button
             type="button"
             className="ob-btn ob-btn--upload"
+            variants={obStepActionEnter}
             onClick={() => fileInputRef.current?.click()}
             whileHover={reducedMotion ? undefined : { scale: 1.02 }}
             whileTap={reducedMotion ? undefined : { scale: tapScale }}
@@ -130,13 +131,14 @@ export function StepCharacter({
           <motion.button
             type="button"
             className="ob-btn ob-btn--next"
+            variants={obStepActionEnter}
             onClick={onNext}
             whileHover={reducedMotion ? undefined : { scale: 1.02 }}
             whileTap={reducedMotion ? undefined : { scale: tapScale }}
           >
             Next <ArrowRight size={14} />
           </motion.button>
-        </div>
+        </motion.div>
       </motion.footer>
 
       <motion.div
@@ -180,37 +182,6 @@ export function StepCharacter({
         loading={loading}
         onSelect={onSelect}
       />
-
-      <motion.div
-        className="ob-progress ob-progress--inline ob-progress--character"
-        variants={obStepRevealItemSoft}
-        initial={motionInitial}
-        animate="show"
-      >
-        <div className="ob-progress__track">
-          {STEP_LABELS.map((label, index) => {
-            const isActive = index === stepIndex;
-            const isDone = index < stepIndex;
-            return (
-              <motion.span
-                key={label}
-                layout={!reducedMotion}
-                className={isActive ? 'is-active' : isDone ? 'is-done' : ''}
-                transition={obThumbSpring}
-                animate={
-                  reducedMotion
-                    ? undefined
-                    : isActive
-                      ? { scale: 1.04, opacity: 1 }
-                      : { scale: 1, opacity: isDone ? 0.92 : 0.72 }
-                }
-              >
-                {label}
-              </motion.span>
-            );
-          })}
-        </div>
-      </motion.div>
     </motion.div>
   );
 };

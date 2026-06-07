@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { StepCharacter } from './StepCharacter';
 import { StepPersona } from './StepPersona';
 import { StepTopic } from './StepTopic';
+import { ObProgressTrack } from './ObProgressTrack';
 import {
   onboardingCharacters,
   onboardingVoices,
@@ -9,8 +10,6 @@ import {
   backgroundTemplates,
   ONBOARDING_IDLE_ANIMATION_URL,
 } from '../../data/onboarding';
-
-const STEP_LABELS = ['Character', 'Persona', 'Topic'];
 
 /**
  * Onboarding 三步引导编排器 —— Figma 1147:1681 / 1733 / 1825。
@@ -62,22 +61,12 @@ export function OnboardingStage({ onDone }: { onDone: () => void }) {
 
   return (
     <section className="screen onboarding-screen">
+      <ObProgressTrack stepIndex={step} />
+
       {step > 0 ? (
-        <>
-          <div className="ob-progress">
-            {STEP_LABELS.map((label, index) => (
-              <span
-                key={label}
-                className={index === step ? 'is-active' : index < step ? 'is-done' : ''}
-              >
-                {label}
-              </span>
-            ))}
-          </div>
-          <button type="button" className="ob-back" onClick={back}>
-            ← Back
-          </button>
-        </>
+        <button type="button" className="ob-back" onClick={back}>
+          ← Back
+        </button>
       ) : null}
 
       {step === 0 ? (
@@ -89,7 +78,6 @@ export function OnboardingStage({ onDone }: { onDone: () => void }) {
           onName={setName}
           onUpload={uploadCharacter}
           onNext={next}
-          stepIndex={step}
         />
       ) : null}
       {step === 1 ? (

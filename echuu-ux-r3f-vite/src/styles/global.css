@@ -4174,7 +4174,8 @@ button {
   justify-content: flex-end;
 }
 
-.ob-step-character .ob-progress--character {
+.ob-step-character .ob-progress--character,
+.onboarding-screen > .ob-progress--onboarding {
   position: absolute;
   top: auto;
   left: 0;
