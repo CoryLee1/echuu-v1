@@ -1643,8 +1643,8 @@ button {
   --auth-orbital-width: min(52vw, 880px);
   --auth-orbital-center-y: 32.6%;
   --auth-orbital-tilt-landing: -47deg;
-  --auth-orbital-tilt-auth: -6deg;
-  --auth-lower-ring-drop: 17%;
+  --auth-orbital-tilt-auth: 0deg;
+  --auth-lower-ring-drop: 21%;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -1700,7 +1700,7 @@ button {
 
 @keyframes authOrbitalCenterFlatten {
   to {
-    transform: rotate(-6deg) scale(1);
+    transform: rotate(var(--auth-orbital-tilt-auth)) scale(1);
   }
 }
 
@@ -2921,6 +2921,7 @@ button {
   top: var(--auth-orbital-center-y);
   width: min(62vw, 900px);
   height: min(38vh, 360px);
+  z-index: 3;
 }
 
 .landing-auth-hero-decor__tilt {
@@ -2954,7 +2955,7 @@ button {
   transform-origin: center center;
   pointer-events: none;
   opacity: 0;
-  z-index: 3;
+  z-index: 2;
 }
 
 .landing-auth-hero-decor__lower-ring-svg {

@@ -8,7 +8,7 @@ export const AUTH_ORBITAL_DRAG_RING_MS = 720;
 export const AUTH_ORBITAL_CONTENT_MS = 480;
 
 /** Final auth center ellipse tilt (Figma LogIn / SignUp). */
-export const AUTH_ORBITAL_TILT_DEG = -6;
+export const AUTH_ORBITAL_TILT_DEG = 0;
 
 /** Landing tilt for transition start — must match LANDING_ORBITAL_TILT_DEG. */
 export const AUTH_ORBITAL_LANDING_TILT_DEG = -47;
