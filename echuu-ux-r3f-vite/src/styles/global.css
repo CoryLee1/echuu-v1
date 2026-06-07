@@ -1911,9 +1911,9 @@ button {
 
 .landing-header__bar {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, max-content) auto minmax(0, max-content);
   align-items: center;
-  column-gap: 24px;
+  column-gap: 40px;
   width: 100%;
   height: 90px;
   padding: 0 46px 0 var(--site-chrome-gutter-left, 58px);
@@ -1946,6 +1946,7 @@ button {
   white-space: nowrap;
   pointer-events: auto;
   z-index: 2;
+  margin-inline: 8px;
 }
 
 .landing-header__taglines {
@@ -1954,9 +1955,10 @@ button {
   align-items: center;
   justify-self: start;
   gap: 27px;
-  width: auto;
-  max-width: 435px;
+  width: max-content;
+  max-width: min(435px, 34vw);
   min-width: 0;
+  flex-shrink: 1;
   overflow: hidden;
 }
 
@@ -1973,17 +1975,21 @@ button {
 }
 
 .landing-header__tagline--left {
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   min-width: 0;
   max-width: 234px;
   text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .landing-header__tagline--right {
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   min-width: 0;
   max-width: 155px;
   text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .landing-header__brand-name {
@@ -2117,39 +2123,6 @@ button {
   pointer-events: none;
 }
 
-.site-chrome-layer .landing-header__bar {
-  position: relative;
-}
-
-.site-chrome-layer .landing-header__taglines {
-  position: absolute;
-  left: calc(
-    (var(--site-chrome-viewport-left, 58px) - (100vw - 1348px * var(--site-chrome-scale, 1)) / 2) /
-      max(var(--site-chrome-scale, 1), 0.0001)
-  );
-  top: 50%;
-  transform: translateY(-50%);
-  flex-direction: row;
-  align-items: center;
-  gap: 27px;
-  max-width: min(435px, 42vw);
-  z-index: 3;
-  pointer-events: auto;
-}
-
-.site-chrome-layer .landing-header__tagline--left {
-  position: static;
-  flex: 1 1 auto;
-  min-width: 0;
-  max-width: 234px;
-}
-
-.site-chrome-layer .landing-header__tagline--right {
-  flex: 1 1 auto;
-  min-width: 0;
-  max-width: 155px;
-}
-
 @media (max-width: 1080px) {
   .app.has-site-chrome {
     --site-chrome-gutter-left: 50px;
@@ -2157,7 +2130,7 @@ button {
   }
 
   .landing-header__bar {
-    column-gap: 16px;
+    column-gap: 24px;
     padding: 0 36px 0 var(--site-chrome-gutter-left, 58px);
   }
 
@@ -2177,7 +2150,7 @@ button {
   }
 
   .landing-header__bar {
-    column-gap: 10px;
+    column-gap: 20px;
     padding: 0 24px 0 var(--site-chrome-gutter-left, 58px);
   }
 
