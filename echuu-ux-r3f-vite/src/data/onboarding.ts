@@ -16,15 +16,23 @@ const DISPLAY_NAMES: Record<string, string> = {
   'avatar-sample-x': 'Hana',
   cory: 'Miku',
   sample: 'Sora',
+  cat: 'Mimi',
+  fox: 'Ren',
+  girl1: 'Yui',
+  mermaid: 'Marina',
 };
 
-/** 轮播预览：5 个角色各绑一条不同全身/站立向动画。 */
+/** 轮播预览：每个角色绑一条不同全身/站立向动画。 */
 const PREVIEW_ANIMATION_FILE_NAMES = [
   'Idle.fbx',
   'Standing Greeting (1).fbx',
   'Joyful Jump.fbx',
   'Female Dynamic Pose.fbx',
   'Thankful.fbx',
+  'Surprised.fbx',
+  'Thinking.fbx',
+  'Arm Stretching.fbx',
+  'Running.fbx',
 ] as const;
 
 const animationByFileName = new Map(DEFAULT_CHARACTER_ANIMATIONS.map((item) => [item.name, item]));
@@ -41,8 +49,8 @@ export type OnboardingCharacter = {
 
 const portraitFallback = ob('s2-character.png');
 
-/** Step 1 角色列表 — for 循环把 5 个 VRM 与 5 条动画一一对应。 */
-export const onboardingCharacters: OnboardingCharacter[] = DEFAULT_CHARACTER_MODELS.slice(0, 5).map(
+/** Step 1 角色列表 — 与 `public/assets/charactermodel/` 默认 VRM 一一对应。 */
+export const onboardingCharacters: OnboardingCharacter[] = DEFAULT_CHARACTER_MODELS.map(
   (model, index) => {
     const fileName = PREVIEW_ANIMATION_FILE_NAMES[index];
     const animation =
