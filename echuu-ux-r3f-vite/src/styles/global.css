@@ -2123,10 +2123,7 @@ button {
 
 .site-chrome-layer .landing-header__tagline--left {
   position: absolute;
-  left: calc(
-    (var(--site-chrome-viewport-left, 58px) - (100vw - 1348px * var(--site-chrome-scale, 1)) / 2) /
-      max(var(--site-chrome-scale, 1), 0.0001)
-  );
+  left: var(--site-chrome-tagline-left, 300px);
   top: 50%;
   transform: translateY(-50%);
   z-index: 3;
@@ -2244,6 +2241,7 @@ button {
   --site-chrome-scale: 1;
   --site-chrome-gutter-left: 58px;
   --site-chrome-viewport-left: max(58px, env(safe-area-inset-left, 0px));
+  --site-chrome-tagline-left: 300px;
   --site-chrome-content-left: var(--site-chrome-viewport-left);
 }
 
