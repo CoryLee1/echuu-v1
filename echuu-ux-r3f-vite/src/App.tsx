@@ -1,5 +1,6 @@
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { ArrowRight, Camera, Mic2, Play, RotateCcw, SendHorizontal, Wifi } from 'lucide-react';
+import { motion, MotionConfig, animate, useMotionValue, useReducedMotion, useTransform } from 'motion/react';
 import { AppColorGradeProvider, AppColorGradeStack } from './components/AppColorGrade';
 import LoadingWorld, { LoadingSky } from './components/LoadingWorld';
 import { OrbitalDrawRing } from './components/OrbitalDrawRing';
@@ -382,6 +383,8 @@ function LandingStage({
   );
 }
 
+const PLAYGROUND_INITIAL_VIEW = { x: -760, y: -360, scale: 0.72 };
+
 function PlaygroundStage({
   isAuthenticated,
   onEnterLive,
@@ -400,7 +403,7 @@ function PlaygroundStage({
   /** true：由 App 根部 LoadingSky 提供 HDR，此处不再挂载第二块 Canvas */
   useRootHdrBackdrop?: boolean;
 }) {
-  const [view, setView] = useState({ x: -760, y: -360, scale: 0.72 });
+  const [view, setView] = useState(PLAYGROUND_INITIAL_VIEW);
   const [drag, setDrag] = useState<{ px: number; py: number; x: number; y: number } | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
   const [dashboardView, setDashboardView] = useState<DashboardView | null>(null);
@@ -415,12 +418,89 @@ function PlaygroundStage({
     topic: 'Late night memory repair',
   });
   const viewportRef = useRef<HTMLDivElement>(null);
+  const profileRootRef = useRef<HTMLDivElement>(null);
+  const streamModalRef = useRef<HTMLDivElement>(null);
+  const streamOpenerRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     const onResize = () => setWin({ w: window.innerWidth, h: window.innerHeight });
     onResize();
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  // Profile 下拉：Esc 关闭 + 点击菜单外部关闭
+  useEffect(() => {
+    if (!profileOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setProfileOpen(false);
+    };
+    const onPointer = (event: PointerEvent) => {
+      if (!profileRootRef.current?.contains(event.target as Node)) setProfileOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('pointerdown', onPointer);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('pointerdown', onPointer);
+    };
+  }, [profileOpen]);
+
+  // 创建直播弹窗：Esc 关闭 + 焦点陷阱 + 关闭后归还焦点给触发按钮
+  useEffect(() => {
+    if (!streamModalOpen) return;
+    const node = streamModalRef.current;
+    const focusables = node
+      ? Array.from(
+          node.querySelectorAll<HTMLElement>(
+            'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+          ),
+        )
+      : [];
+    focusables[0]?.focus();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setStreamModalOpen(false);
+        return;
+      }
+      if (event.key === 'Tab' && focusables.length > 0) {
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      streamOpenerRef.current?.focus();
+    };
+  }, [streamModalOpen]);
+
+  const resetView = useCallback(() => setView(PLAYGROUND_INITIAL_VIEW), []);
+
+  // 画布键盘操作：方向键平移、+/- 缩放、0 复位（仅当焦点在画布本身时生效）
+  const onCanvasKeyDown = useCallback((event: ReactKeyboardEvent<HTMLElement>) => {
+    if (event.target !== event.currentTarget) return;
+    const PAN = 80;
+    switch (event.key) {
+      case 'ArrowLeft': setView((v) => ({ ...v, x: v.x + PAN })); break;
+      case 'ArrowRight': setView((v) => ({ ...v, x: v.x - PAN })); break;
+      case 'ArrowUp': setView((v) => ({ ...v, y: v.y + PAN })); break;
+      case 'ArrowDown': setView((v) => ({ ...v, y: v.y - PAN })); break;
+      case '+':
+      case '=': setView((v) => ({ ...v, scale: Math.min(1.2, v.scale + 0.1) })); break;
+      case '-':
+      case '_': setView((v) => ({ ...v, scale: Math.max(0.45, v.scale - 0.1) })); break;
+      case '0': setView(PLAYGROUND_INITIAL_VIEW); break;
+      default: return;
+    }
+    event.preventDefault();
   }, []);
 
   const visibleCards = useMemo(() => {
@@ -468,6 +548,10 @@ function PlaygroundStage({
     <section
       className="screen infinite-playground"
       ref={viewportRef}
+      tabIndex={0}
+      role="application"
+      aria-label="Stream rooms canvas — arrow keys to pan, plus and minus to zoom, 0 to reset"
+      onKeyDown={onCanvasKeyDown}
       onPointerDown={(event) => setDrag({ px: event.clientX, py: event.clientY, x: view.x, y: view.y })}
       onPointerMove={(event) => {
         if (!drag) return;
@@ -485,7 +569,7 @@ function PlaygroundStage({
         <div className="playground-sky-r3f-bloom" />
         <div className="playground-sky-r3f-mist" />
       </div>
-      <div className="profile-menu-root" onPointerDown={(event) => event.stopPropagation()}>
+      <div className="profile-menu-root" ref={profileRootRef} onPointerDown={(event) => event.stopPropagation()}>
         <button className="profile-avatar-button" onClick={() => setProfileOpen((value) => !value)} aria-label="Open profile menu">
           <span className="profile-avatar-art" />
         </button>
@@ -565,7 +649,7 @@ function PlaygroundStage({
         <button type="button" className="playground-figma-dock__pill playground-figma-dock__pill--left" onClick={() => openDashboard('help')} aria-label="About">
           <img src={publicUrl('figma/playground-ux/about-btn.svg')} alt="" width={91} height={83} decoding="async" />
         </button>
-        <button type="button" className="playground-figma-dock__start" onClick={openStreamModal} aria-label="开始直播">
+        <button type="button" className="playground-figma-dock__start" ref={streamOpenerRef} onClick={openStreamModal} aria-label="开始直播">
           <img src={publicUrl('figma/playground-ux/start-stream-btn.svg')} alt="" width={168} height={142} decoding="async" />
         </button>
         <button type="button" className="playground-figma-dock__pill playground-figma-dock__pill--right" onClick={() => openDashboard('help')} aria-label="Contact">
@@ -579,7 +663,10 @@ function PlaygroundStage({
         </span>
       </p>
       <div className="canvas-hint">
-        Drag to pan · wheel to zoom · visible {visibleCards.length} / {playgroundStreamCatalog.length} rooms (virtual)
+        Drag to pan · wheel to zoom · arrows / +- / 0 keys · visible {visibleCards.length} / {playgroundStreamCatalog.length} rooms (virtual)
+        <button type="button" className="canvas-reset-view" onClick={resetView}>
+          <RotateCcw size={13} /> Reset view
+        </button>
       </div>
       {dashboardView ? (
         <CreatorDashboard activeView={dashboardView} onChange={handleProfileMenu} onClose={() => setDashboardView(null)} />
@@ -594,7 +681,7 @@ function PlaygroundStage({
             if (event.target === event.currentTarget) setStreamModalOpen(false);
           }}
         >
-          <div className="quick-stream-modal-anchor" onPointerDown={(event) => event.stopPropagation()}>
+          <div className="quick-stream-modal-anchor" ref={streamModalRef} onPointerDown={(event) => event.stopPropagation()}>
             <div className="quick-stream-modal-glow">
               <div className="quick-stream-card">
                 <button type="button" className="quick-stream-close" onClick={() => setStreamModalOpen(false)} aria-label="关闭">
@@ -617,6 +704,7 @@ function PlaygroundStage({
                   <label>
                     <span>设定直播主题</span>
                     <input maxLength={20} value={quickStream.topic} onChange={updateQuickStream('topic')} />
+                    <small className="quick-stream-count" aria-hidden="true">{quickStream.topic.length}/20</small>
                   </label>
                 </div>
                 <button
@@ -662,7 +750,7 @@ function LiveStage({ onEnd, preset }: { onEnd: () => void; preset: CreatorStream
   };
 
   return (
-    <section className={`screen live-screen ${monitor ? 'has-monitor' : ''} ${webcam ? 'webcam-on' : ''}`}>
+    <section className={`screen live-screen ${monitor ? 'has-monitor' : ''} ${webcam ? 'webcam-on' : ''} ${started ? 'is-live' : ''}`}>
       <div className="live-atmosphere" aria-hidden="true" />
       <aside className="live-tools" aria-label="Streamer tools">
         {streamerTools.map((item) => (
@@ -702,6 +790,7 @@ function LiveStage({ onEnd, preset }: { onEnd: () => void; preset: CreatorStream
             maxLength={20}
             onChange={(event) => setTopic(event.target.value)}
           />
+          <span className="stream-topic-count" aria-hidden="true">{topic.length}/20</span>
         </div>
       </main>
       <aside className="stream-chat-panel" aria-label="Live chat panel">
@@ -732,12 +821,12 @@ function LiveStage({ onEnd, preset }: { onEnd: () => void; preset: CreatorStream
         >
           <input
             aria-label="Chat with your streamer"
-            placeholder="Chat with your streamer..."
+            placeholder="Chat with your streamer…"
             value={message}
             onChange={(event) => setMessage(event.target.value)}
           />
           <button type="submit" aria-label="Send chat message"><SendHorizontal size={22} /></button>
-          <Mic2 size={22} aria-hidden="true" />
+          <button type="button" className="stream-chat-mic" aria-label="Voice message"><Mic2 size={22} /></button>
         </form>
         <div className="stream-tool-state" aria-live="polite">
           <strong>Live Room</strong>
@@ -755,39 +844,164 @@ function LiveStage({ onEnd, preset }: { onEnd: () => void; preset: CreatorStream
   );
 }
 
+const ENDING_EASE_OUT = [0.22, 1, 0.36, 1] as const;
+const ENDING_EASE_BACK = [0.34, 1.56, 0.64, 1] as const;
+
+/** 结算页数字滚动：rAF 由 Motion 的 animate 驱动；reduced-motion 直接落到终值。 */
+function EndingCountUp({ to, duration, delay }: { to: number; duration: number; delay: number }) {
+  const reduced = useReducedMotion();
+  const value = useMotionValue(reduced ? to : 0);
+  const rounded = useTransform(value, (latest) => Math.round(latest));
+  useEffect(() => {
+    if (reduced) {
+      value.set(to);
+      return;
+    }
+    const controls = animate(value, to, { duration, delay, ease: ENDING_EASE_OUT });
+    return () => controls.stop();
+  }, [value, to, duration, delay, reduced]);
+  return <motion.span>{rounded}</motion.span>;
+}
+
 function EndingStage({ onResume, onLeave }: { onResume: () => void; onLeave: () => void }) {
   // 真实实现 Figma 1147:2485（StreamRoom-StreamEnd-MVP）：天空/角色为图层，
   // 标题/数据/链接均为真实 DOM 文本与按钮，不再用整张 PNG 垫底。
+  // 入场分镜由 Motion 编排：天空淡入沉降 → 角色显影 → 贴纸卡气泡弹入 →
+  // 标题字距收束 → 副标题/时长上浮 → 数据滚动 → 装饰弹入并持续漂浮 → 操作链接收尾。
   return (
     <section className="screen ending-screen" aria-label="Stream ended summary">
-      <div className="ending-sky" aria-hidden />
-      <div className="ending-haze" aria-hidden />
-      <img className="ending-avatar" src={streamRoomAsset('streamer-3d.png')} alt="" aria-hidden />
+      <MotionConfig reducedMotion="user">
+        <motion.div
+          className="ending-sky"
+          aria-hidden
+          initial={{ opacity: 0, scale: 1.06 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 1, ease: ENDING_EASE_OUT }}
+        />
+        <motion.div
+          className="ending-haze"
+          aria-hidden
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 1.1, delay: 0.12 }}
+        />
+        <motion.img
+          className="ending-avatar"
+          src={streamRoomAsset('streamer-3d.png')}
+          alt="Your AI streamer waving goodbye"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.9, delay: 0.18 }}
+        />
 
-      <div className="ending-card">
-        <span className="ending-blob ending-blob--a" aria-hidden />
-        <span className="ending-blob ending-blob--b" aria-hidden />
-        <img className="ending-deco ending-deco--wings" src={publicUrl('figma/ending/ending-halo.png')} alt="" aria-hidden />
-        <img className="ending-deco ending-deco--sparkle" src={publicUrl('figma/ending/ending-sparkle.png')} alt="" aria-hidden />
+        <div className="ending-card">
+          <motion.span
+            className="ending-blob ending-blob--a"
+            aria-hidden
+            initial={{ opacity: 0, scale: 0.7, rotate: -1 }}
+            animate={{ opacity: 1, scale: 1, rotate: -1 }}
+            transition={{ duration: 0.62, delay: 0.42, ease: ENDING_EASE_BACK }}
+          />
+          <motion.span
+            className="ending-blob ending-blob--b"
+            aria-hidden
+            initial={{ opacity: 0, scale: 0.7, rotate: -1 }}
+            animate={{ opacity: 1, scale: 1, rotate: -1 }}
+            transition={{ duration: 0.62, delay: 0.5, ease: ENDING_EASE_BACK }}
+          />
+          <motion.img
+            className="ending-deco ending-deco--wings"
+            src={publicUrl('figma/ending/ending-halo.png')}
+            alt=""
+            aria-hidden
+            initial={{ opacity: 0, scale: 0.5, rotate: 8, y: 0 }}
+            animate={{ opacity: 1, scale: 1, rotate: 8, y: [0, -6, 0] }}
+            transition={{
+              opacity: { duration: 0.56, delay: 1.0 },
+              scale: { duration: 0.56, delay: 1.0, ease: ENDING_EASE_BACK },
+              rotate: { duration: 0.56, delay: 1.0 },
+              y: { duration: 5.5, delay: 1.7, repeat: Infinity, ease: 'easeInOut' },
+            }}
+          />
+          <motion.img
+            className="ending-deco ending-deco--sparkle"
+            src={publicUrl('figma/ending/ending-sparkle.png')}
+            alt=""
+            aria-hidden
+            initial={{ opacity: 0, scale: 1, rotate: -8, y: 6 }}
+            animate={{ opacity: 0.95, rotate: 0, y: 0, scale: [1, 0.95, 1] }}
+            transition={{
+              opacity: { duration: 0.6, delay: 1.08 },
+              rotate: { duration: 0.6, delay: 1.08, ease: ENDING_EASE_BACK },
+              y: { duration: 0.6, delay: 1.08, ease: ENDING_EASE_BACK },
+              scale: { duration: 4.5, delay: 1.6, repeat: Infinity, ease: 'easeInOut' },
+            }}
+          />
 
-        <div className="ending-headline">
-          <h1 className="ending-title">
-            That <span className="ending-title__hit">Hiiiiit</span>!
-          </h1>
-          <p className="ending-subtitle">virtual cat-parenting</p>
-          <p className="ending-time">23:14&nbsp;–&nbsp;23:47</p>
+          <div className="ending-headline">
+            <motion.h1
+              className="ending-title"
+              initial={{ opacity: 0, y: 18, letterSpacing: '0.08em' }}
+              animate={{ opacity: 1, y: 0, letterSpacing: '-0.01em' }}
+              transition={{ duration: 0.76, delay: 0.56, ease: ENDING_EASE_OUT }}
+            >
+              That <span className="ending-title__hit">Hiiiiit</span>!
+            </motion.h1>
+            <motion.p
+              className="ending-subtitle"
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.64, delay: 0.7, ease: ENDING_EASE_OUT }}
+            >
+              virtual cat-parenting
+            </motion.p>
+            <motion.p
+              className="ending-time"
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.64, delay: 0.78, ease: ENDING_EASE_OUT }}
+            >
+              23:14&nbsp;–&nbsp;23:47
+            </motion.p>
+          </div>
+
+          <dl className="ending-stats">
+            <motion.div
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6, delay: 0.9, ease: ENDING_EASE_OUT }}
+            >
+              <dt>You stayed</dt>
+              <span aria-hidden>·</span>
+              <dd>
+                <EndingCountUp to={23} duration={0.9} delay={0.9} /> min
+              </dd>
+            </motion.div>
+            <motion.div
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6, delay: 1.0, ease: ENDING_EASE_OUT }}
+            >
+              <dt>Interactions</dt>
+              <span aria-hidden>·</span>
+              <dd>
+                <EndingCountUp to={4} duration={0.7} delay={1.05} />
+              </dd>
+            </motion.div>
+          </dl>
         </div>
 
-        <dl className="ending-stats">
-          <div><dt>You stayed</dt><span aria-hidden>·</span><dd>23 min</dd></div>
-          <div><dt>Interactions</dt><span aria-hidden>·</span><dd>4</dd></div>
-        </dl>
-      </div>
-
-      <nav className="ending-actions" aria-label="Stream end actions">
-        <button type="button" className="ending-link" onClick={onResume}>[ Resume later ]</button>
-        <button type="button" className="ending-link" onClick={onLeave}>[ Leave ]</button>
-      </nav>
+        <motion.nav
+          className="ending-actions"
+          aria-label="Stream end actions"
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.64, delay: 1.18, ease: ENDING_EASE_OUT }}
+        >
+          <button type="button" className="ending-link" onClick={onResume}>[ Resume later ]</button>
+          <button type="button" className="ending-link" onClick={onLeave}>[ Leave ]</button>
+        </motion.nav>
+      </MotionConfig>
     </section>
   );
 }

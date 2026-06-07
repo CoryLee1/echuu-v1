@@ -1,0 +1,80 @@
+/**
+ * Echuu UX — UI typography system
+ *
+ * System / titles: NewEdge666 Test (Rounded Regular 400, Rounded Medium 600)
+ * Decorative chrome: BlurWeb-LightW03-Regular @ 12pt
+ * Body copy: NewEdge666 Test Rounded Regular @ 20pt
+ */
+
+@font-face {
+  font-family: 'NewEdge666 Test';
+  src: url('/assets/Fonts/NewEdge666Test-RegularRounded.otf') format('opentype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'NewEdge666 Test';
+  src: url('/assets/Fonts/NewEdge666Test-SemiboldRounded.otf') format('opentype');
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'BlurWeb-LightW03-Regular';
+  src: url('/fonts/BlurWeb-Light%20W03%20Regular.ttf') format('truetype');
+  font-weight: 300;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'BlurWeb-MediumW03-Regular';
+  src: url('/fonts/BlurWeb-Medium%20W03%20Regular.ttf') format('truetype');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --font-system: 'NewEdge666 Test', ui-sans-serif, system-ui, sans-serif;
+  --font-deco: 'BlurWeb-LightW03-Regular', ui-sans-serif, sans-serif;
+  --font-deco-medium: 'BlurWeb-MediumW03-Regular', ui-sans-serif, sans-serif;
+  --font-size-system-body: 20pt;
+  --font-size-deco: 12pt;
+  --font-weight-system-regular: 400;
+  --font-weight-system-medium: 600;
+}
+
+/* Prefer these classes in CSS / JSX over ad-hoc font-family */
+.font-system {
+  font-family: var(--font-system);
+}
+
+.font-system-body {
+  font-family: var(--font-system);
+  font-size: var(--font-size-system-body);
+  font-weight: var(--font-weight-system-regular);
+  line-height: 1.25;
+}
+
+.font-system-title {
+  font-family: var(--font-system);
+  font-weight: var(--font-weight-system-regular);
+  line-height: 1.2;
+}
+
+.font-system-title-medium {
+  font-family: var(--font-system);
+  font-weight: var(--font-weight-system-medium);
+  line-height: 1.2;
+}
+
+.font-deco {
+  font-family: var(--font-deco);
+  font-size: var(--font-size-deco);
+  font-weight: 300;
+  line-height: 1.25;
+}

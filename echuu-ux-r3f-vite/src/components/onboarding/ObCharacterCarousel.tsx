@@ -1,0 +1,257 @@
+import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber';
+import { Preload } from '@react-three/drei';
+import { VRMLoaderPlugin, VRMUtils, VRMHumanBoneName, type VRM } from '@pixiv/three-vrm';
+import { Suspense, memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import * as THREE from 'three';
+import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { remapAnimationToVrm } from '../../lib/vrmRetarget';
+import { computeAvatarNormalization } from '../lab/viewport/avatarNormalization';
+import type { OnboardingCharacter } from '../../data/onboarding';
+
+const CAROUSEL_OFFSETS = [-2, -1, 0, 1, 2] as const;
+const CAROUSEL_BODY_HEIGHT = 1.72;
+/** 5 槽水平间距；须与 frameCarouselCamera 的 halfSpan 一致。 */
+const CAROUSEL_SLOT_SPACING = 1.22;
+/** 整体上移，避免脚被 canvas 下沿裁切。 */
+const CAROUSEL_STAGE_LIFT = 0.14;
+
+function initCarouselVrm(vrm: VRM) {
+  if (vrm.scene.userData.__obCarouselInit) return;
+  VRMUtils.removeUnnecessaryVertices(vrm.scene);
+  VRMUtils.removeUnnecessaryJoints(vrm.scene);
+  computeAvatarNormalization(vrm);
+  const humanoid = vrm.humanoid;
+  const setBone = (name: VRMHumanBoneName, z: number) => {
+    const node = humanoid?.getNormalizedBoneNode(name);
+    if (node) node.rotation.z = z;
+  };
+  setBone(VRMHumanBoneName.LeftUpperArm, 1.2);
+  setBone(VRMHumanBoneName.RightUpperArm, -1.2);
+  setBone(VRMHumanBoneName.LeftLowerArm, 0.2);
+  setBone(VRMHumanBoneName.RightLowerArm, -0.2);
+  humanoid?.update();
+  vrm.scene.traverse((child) => {
+    const mesh = child as THREE.Mesh;
+    if (mesh.isMesh) mesh.frustumCulled = false;
+  });
+  vrm.update(0);
+  vrm.scene.userData.__obCarouselInit = true;
+}
+
+function slotLayout(offset: number) {
+  const depth = Math.abs(offset);
+  return {
+    x: offset * CAROUSEL_SLOT_SPACING,
+    z: -depth * 0.2,
+    scale: offset === 0 ? 1 : depth === 1 ? 0.9 : 0.78,
+    y: 0,
+  };
+}
+
+/** rotateVRM0 后面向 +Z；相机 +Z 侧为正面。同时保证 5 槽都在水平/垂直视锥内。 */
+function frameCarouselCamera(camera: THREE.PerspectiveCamera, aspect: number) {
+  camera.fov = 44;
+  const focusY = CAROUSEL_BODY_HEIGHT * 0.5 + CAROUSEL_STAGE_LIFT;
+  const visibleHeight = CAROUSEL_BODY_HEIGHT * 1.52;
+  const fovRad = (camera.fov * Math.PI) / 180;
+  const verticalDistance = visibleHeight / 2 / Math.tan(fovRad / 2);
+
+  const halfSpan = 2 * CAROUSEL_SLOT_SPACING + 0.62;
+  const horizontalFov = 2 * Math.atan(Math.tan(fovRad / 2) * Math.max(aspect, 0.85));
+  const horizontalDistance = halfSpan / Math.tan(horizontalFov / 2);
+
+  const distance = Math.max(verticalDistance, horizontalDistance) * 1.1;
+
+  camera.position.set(0, focusY, distance);
+  camera.lookAt(0, focusY * 0.78, 0);
+  camera.updateProjectionMatrix();
+}
+
+function NormalizedVrmRoot({ vrm }: { vrm: VRM }) {
+  const [offset, setOffset] = useState<[number, number, number]>([0, 0, 0]);
+
+  useLayoutEffect(() => {
+    initCarouselVrm(vrm);
+    setOffset(computeAvatarNormalization(vrm).offset);
+  }, [vrm]);
+
+  return (
+    <group position={offset}>
+      <primitive object={vrm.scene} />
+    </group>
+  );
+}
+
+function CarouselVrmSlot({
+  vrmUrl,
+  animationUrl,
+  previewTime,
+  active,
+}: {
+  vrmUrl: string;
+  animationUrl: string;
+  previewTime: number;
+  active: boolean;
+}) {
+  const gltf = useLoader(GLTFLoader, vrmUrl, (loader) => {
+    loader.register((parser) => new VRMLoaderPlugin(parser));
+  });
+  const fbx = useLoader(FBXLoader, animationUrl);
+  const vrm = (gltf as { userData: { vrm: VRM } }).userData.vrm;
+  const mixerRef = useRef<THREE.AnimationMixer | null>(null);
+  const actionRef = useRef<THREE.AnimationAction | null>(null);
+
+  useEffect(() => {
+    initCarouselVrm(vrm);
+    mixerRef.current?.stopAllAction();
+    mixerRef.current = new THREE.AnimationMixer(vrm.scene);
+
+    const clip = remapAnimationToVrm(vrm, fbx);
+    if (!clip) return;
+
+    const action = mixerRef.current.clipAction(clip);
+    action.loop = THREE.LoopRepeat;
+    action.play();
+    actionRef.current = action;
+
+    if (active) {
+      action.paused = false;
+      action.time = 0;
+    } else {
+      action.paused = true;
+      action.time = clip.duration * previewTime;
+      mixerRef.current.update(0);
+    }
+
+    return () => {
+      mixerRef.current?.stopAllAction();
+      mixerRef.current = null;
+      actionRef.current = null;
+    };
+  }, [active, fbx, previewTime, vrm]);
+
+  useEffect(() => {
+    const action = actionRef.current;
+    const mixer = mixerRef.current;
+    if (!action || !mixer) return;
+
+    if (active) {
+      action.paused = false;
+    } else {
+      action.paused = true;
+      action.time = action.getClip().duration * previewTime;
+      mixer.update(0);
+    }
+  }, [active, previewTime]);
+
+  useFrame((_, delta) => {
+    if (active) {
+      mixerRef.current?.update(delta);
+    }
+    vrm.update(active ? delta : 0);
+  });
+
+  return <NormalizedVrmRoot vrm={vrm} />;
+}
+
+function CarouselScene({
+  characters,
+  selected,
+}: {
+  characters: OnboardingCharacter[];
+  selected: number;
+}) {
+  const count = characters.length;
+  const { camera, size } = useThree();
+  const aspect = size.width / Math.max(size.height, 1);
+
+  useEffect(() => {
+    frameCarouselCamera(camera as THREE.PerspectiveCamera, aspect);
+  }, [aspect, camera, selected]);
+
+  return (
+    <group position={[0, CAROUSEL_STAGE_LIFT, 0]}>
+      <ambientLight intensity={1.3} />
+      <directionalLight position={[0, 3.2, 4.5]} intensity={1.5} />
+      <directionalLight position={[-2.4, 2.2, 3.2]} intensity={0.55} color="#cfe9ff" />
+      <directionalLight position={[2.4, 2.2, 3.2]} intensity={0.35} color="#fff4e8" />
+
+      {CAROUSEL_OFFSETS.map((offset) => {
+        const index = (selected + offset + count) % count;
+        const character = characters[index];
+        const layout = slotLayout(offset);
+        const isCenter = offset === 0;
+        return (
+          <group
+            key={`${offset}-${character.id}-${selected}`}
+            position={[layout.x, layout.y, layout.z]}
+            scale={layout.scale}
+          >
+            <CarouselVrmSlot
+              vrmUrl={character.vrmUrl}
+              animationUrl={character.animationUrl}
+              previewTime={character.previewTime}
+              active={isCenter}
+            />
+          </group>
+        );
+      })}
+    </group>
+  );
+}
+
+type ObCharacterCarouselProps = {
+  characters: OnboardingCharacter[];
+  selected: number;
+  onSelect: (index: number) => void;
+};
+
+/** 单 Canvas 渲染 5 个 VRM；正面全身，各绑不同动画，仅中心循环。 */
+export const ObCharacterCarousel = memo(function ObCharacterCarousel({
+  characters,
+  selected,
+  onSelect,
+}: ObCharacterCarouselProps) {
+  const count = characters.length;
+
+  return (
+    <div className="ob-carousel-stage">
+      <Canvas
+        className="ob-carousel-canvas"
+        dpr={[1, 1.75]}
+        gl={{ alpha: true, antialias: true, powerPreference: 'high-performance' }}
+        camera={{ fov: 44, position: [0, 0.98, 5.6], near: 0.01, far: 100 }}
+        onCreated={({ gl, camera, size }) => {
+          gl.setClearColor(0x000000, 0);
+          frameCarouselCamera(
+            camera as THREE.PerspectiveCamera,
+            size.width / Math.max(size.height, 1),
+          );
+        }}
+      >
+        <Suspense fallback={null}>
+          <CarouselScene characters={characters} selected={selected} />
+        </Suspense>
+        <Preload all />
+      </Canvas>
+
+      {CAROUSEL_OFFSETS.map((offset) => {
+        const index = (selected + offset + count) % count;
+        const character = characters[index];
+        return (
+          <button
+            key={`hit-${offset}-${character.id}`}
+            type="button"
+            className={`ob-carousel-hit ob-carousel-hit--offset-${offset}`}
+            onClick={() => onSelect(index)}
+            aria-label={character.name}
+            aria-current={offset === 0 ? 'true' : undefined}
+          />
+        );
+      })}
+
+      <div className="ob-carousel-ring" aria-hidden />
+    </div>
+  );
+});

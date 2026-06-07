@@ -1,3 +1,5 @@
+import { DEFAULT_CHARACTER_MODELS } from './characterModels';
+import { CHARACTER_ANIMATION_ASSET_DIR, DEFAULT_CHARACTER_ANIMATIONS } from './characterAnimations';
 import { publicUrl } from '../lib/publicUrl';
 
 /** `public/figma/onboarding/` 下载自 Figma 的 UI 素材。 */
@@ -6,35 +8,57 @@ export const ob = (file: string) => publicUrl(`figma/onboarding/${file}`);
 /** 单个 VRM 与 HDR 复用 loading 场景已有的资源。 */
 export const ONBOARDING_VRM_URL = publicUrl('assets/loading/corynorootbone.vrm');
 
+export const ONBOARDING_IDLE_ANIMATION_URL = publicUrl(`${CHARACTER_ANIMATION_ASSET_DIR}/Idle.fbx`);
+
+const DISPLAY_NAMES: Record<string, string> = {
+  'avatar-sample-b': 'Cathy',
+  'avatar-sample-c': 'Kira',
+  'avatar-sample-x': 'Hana',
+  cory: 'Miku',
+  sample: 'Sora',
+};
+
+/** 轮播预览：5 个角色各绑一条不同全身/站立向动画。 */
+const PREVIEW_ANIMATION_FILE_NAMES = [
+  'Idle.fbx',
+  'Standing Greeting (1).fbx',
+  'Joyful Jump.fbx',
+  'Female Dynamic Pose.fbx',
+  'Thankful.fbx',
+] as const;
+
+const animationByFileName = new Map(DEFAULT_CHARACTER_ANIMATIONS.map((item) => [item.name, item]));
+
 export type OnboardingCharacter = {
   id: string;
   name: string;
-  /** Step 1 轮播用整身静态图（占位，后续替换为化妆间自动拍摄）。 */
+  vrmUrl: string;
+  animationUrl: string;
+  /** 侧翼静止时采样动画进度（0–1），pose 类动画取中间帧。 */
+  previewTime: number;
   portrait: string;
-  /** Step 1 右侧缩略图栏（正面大头照，灰底）。 */
-  thumb: string;
 };
 
-const portraitPool = [ob('s2-character.png'), ob('s3-char-blur.png')];
-const thumbPool = [
-  publicUrl('figma/dashboard-ux/char-thumb-1.png'),
-  publicUrl('figma/dashboard-ux/char-thumb-2.png'),
-];
+const portraitFallback = ob('s2-character.png');
 
-/** Step 1 角色假数据；轮播与缩略图为静态占位。 */
-export const onboardingCharacters: OnboardingCharacter[] = [
-  'Cathy',
-  'Kira',
-  'Hana',
-  'Miku',
-  'Sora',
-  'Yuki',
-].map((name, index) => ({
-  id: name.toLowerCase(),
-  name,
-  portrait: portraitPool[index % portraitPool.length],
-  thumb: thumbPool[index % thumbPool.length],
-}));
+/** Step 1 角色列表 — for 循环把 5 个 VRM 与 5 条动画一一对应。 */
+export const onboardingCharacters: OnboardingCharacter[] = DEFAULT_CHARACTER_MODELS.slice(0, 5).map(
+  (model, index) => {
+    const fileName = PREVIEW_ANIMATION_FILE_NAMES[index];
+    const animation =
+      animationByFileName.get(fileName) ??
+      DEFAULT_CHARACTER_ANIMATIONS[index % DEFAULT_CHARACTER_ANIMATIONS.length];
+    const isPoseClip = /pose|greeting|thankful|aiming/i.test(fileName);
+    return {
+      id: model.id,
+      name: DISPLAY_NAMES[model.id] ?? model.name.replace(/\.vrm$/i, ''),
+      vrmUrl: model.url,
+      animationUrl: animation.url,
+      previewTime: isPoseClip ? 0.42 : 0,
+      portrait: portraitFallback,
+    };
+  },
+);
 
 /** Step 2 声音预览列表（mock，无真实音频）。 */
 export type VoiceOption = { id: string; label: string; accent: string };

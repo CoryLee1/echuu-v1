@@ -2,15 +2,16 @@ import { VRMLoaderPlugin, type VRM, type VRMHumanBoneName } from '@pixiv/three-v
 import * as THREE from 'three';
 import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { CameraTrackBinding, importCameraActionFromJson } from 'dollycurve';
 import { remapAnimationToVrm } from '../../../lib/vrmRetarget';
-import type { AnimationItem, CharacterItem } from '../domain/types';
+import type { AnimationItem, CameraAsset, CharacterItem, CameraPreset } from '../domain/types';
 import { idbGet, idbSet } from '../store/idb';
 import { computeAvatarNormalization } from '../viewport/avatarNormalization';
 import { selectRepresentativeCandidate } from './motionThumbnailFrame';
 
-type ThumbnailKind = 'character' | 'motion';
+type ThumbnailKind = 'character' | 'motion' | 'camera' | 'blendshape';
 
-const THUMBNAIL_VERSION = 'v4';
+const THUMBNAIL_VERSION = 'v5';
 export const THUMBNAIL_SETTLE_SECONDS = 3;
 const THUMBNAIL_SETTLE_FPS = 60;
 const inFlight = new Map<string, Promise<string | null>>();
@@ -35,6 +36,14 @@ export function getCharacterThumbnailCamera(input: {
   };
 }
 
+export function getBlendshapeThumbnailCamera(input: {
+  height: number;
+  width: number;
+  head: [number, number, number];
+}): ThumbnailCameraFrame {
+  return getCharacterThumbnailCamera(input);
+}
+
 export function getMotionThumbnailCamera(input: {
   center: [number, number, number];
   size: [number, number, number];
@@ -49,6 +58,26 @@ export function getMotionThumbnailCamera(input: {
     position: [input.center[0], input.center[1], input.center[2] + distance],
     lookAt: input.center,
   };
+}
+
+export function getCameraThumbnailCamera(input: {
+  center: [number, number, number];
+  size: [number, number, number];
+  aspect: number;
+  preset: CameraPreset;
+}): ThumbnailCameraFrame {
+  const fitted = getMotionThumbnailCamera(input);
+  const [cx, cy, cz] = input.center;
+  const distance = Math.abs(fitted.position[2] - cz);
+  if (input.preset === 'back') return { position: [cx, cy, cz - distance], lookAt: input.center };
+  if (input.preset === 'left') return { position: [cx - distance, cy, cz], lookAt: input.center };
+  if (input.preset === 'right') return { position: [cx + distance, cy, cz], lookAt: input.center };
+  if (input.preset === 'top') return { position: [cx, cy + distance, cz], lookAt: input.center };
+  if (input.preset === 'bottom') return { position: [cx, cy - distance, cz], lookAt: input.center };
+  if (input.preset === 'orbit' || input.preset === 'dollycurve') {
+    return { position: [cx + distance * 0.62, cy + input.size[1] * 0.08, cz + distance * 0.78], lookAt: input.center };
+  }
+  return fitted;
 }
 
 export function makeThumbnailCacheKey(kind: ThumbnailKind, id: string, sourceUrl: string, previewAvatarUrl?: string): string {
@@ -120,10 +149,11 @@ function canvasToWebp(canvas: HTMLCanvasElement): Promise<Blob | null> {
   return new Promise((resolve) => canvas.toBlob(resolve, 'image/webp', 0.88));
 }
 
-function settleVrmSpringBones(vrm: VRM): void {
+async function settleVrmSpringBones(vrm: VRM): Promise<void> {
   const totalFrames = Math.ceil(THUMBNAIL_SETTLE_SECONDS * THUMBNAIL_SETTLE_FPS);
   for (let frame = 0; frame < totalFrames; frame += 1) {
     vrm.update(1 / THUMBNAIL_SETTLE_FPS);
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
   }
 }
 
@@ -153,7 +183,7 @@ async function renderCharacterThumbnail(character: CharacterItem): Promise<Blob 
   });
   camera.position.fromArray(frame.position);
   camera.lookAt(...frame.lookAt);
-  settleVrmSpringBones(vrm);
+  await settleVrmSpringBones(vrm);
   renderer.render(scene, camera);
   const blob = await canvasToWebp(renderer.domElement);
   renderer.dispose();
@@ -187,7 +217,7 @@ async function renderMotionThumbnail(animation: AnimationItem, previewCharacter:
   });
   const selected = selectRepresentativeCandidate(scores, fractions);
   mixer.setTime(clip.duration * selected);
-  settleVrmSpringBones(vrm);
+  await settleVrmSpringBones(vrm);
 
   const posedBounds = getVisibleBounds(group);
   const frame = getMotionThumbnailCamera({ ...posedBounds, aspect: 480 / 270 });
@@ -200,6 +230,73 @@ async function renderMotionThumbnail(animation: AnimationItem, previewCharacter:
   return blob;
 }
 
+async function renderCameraThumbnail(asset: CameraAsset, previewCharacter: CharacterItem): Promise<Blob | null> {
+  const vrm = await loadVrm(previewCharacter.url);
+  const { camera, group, renderer, scene } = createStage(vrm, 384, 384);
+  await settleVrmSpringBones(vrm);
+  const bounds = getVisibleBounds(group);
+  const frame = getCameraThumbnailCamera({ ...bounds, aspect: 1, preset: asset.cameraPreset });
+  camera.position.fromArray(frame.position);
+  camera.lookAt(...frame.lookAt);
+
+  if (asset.cameraMode === 'dollycurve' && asset.actionJson) {
+    try {
+      const action = importCameraActionFromJson(asset.actionJson);
+      const binding = new CameraTrackBinding(camera, action);
+      binding.evaluate(Math.min(asset.durationFrames / asset.fps, 1));
+      camera.lookAt(...frame.lookAt);
+      camera.updateProjectionMatrix();
+    } catch {
+      // A malformed personal asset still gets the normalized fallback camera frame.
+    }
+  }
+
+  renderer.render(scene, camera);
+  const blob = await canvasToWebp(renderer.domElement);
+  renderer.dispose();
+  return blob;
+}
+
+function applyExpression(vrm: VRM, name: string, value: number): void {
+  const expressionManager = (vrm as VRM & {
+    expressionManager?: { setValue?: (expressionName: string, expressionValue: number) => void; update?: () => void };
+    blendShapeProxy?: { setValue?: (expressionName: string, expressionValue: number) => void; update?: () => void };
+  }).expressionManager;
+  expressionManager?.setValue?.(name, value);
+  expressionManager?.update?.();
+
+  const blendShapeProxy = (vrm as VRM & {
+    blendShapeProxy?: { setValue?: (expressionName: string, expressionValue: number) => void; update?: () => void };
+  }).blendShapeProxy;
+  blendShapeProxy?.setValue?.(name, value);
+  blendShapeProxy?.update?.();
+}
+
+async function renderBlendshapeThumbnail(character: CharacterItem, expressionName: string, value: number): Promise<Blob | null> {
+  const vrm = await loadVrm(character.url);
+  const { camera, group, normalization, renderer, scene } = createStage(vrm, 384, 384);
+  applyExpression(vrm, expressionName, value);
+  await settleVrmSpringBones(vrm);
+  applyExpression(vrm, expressionName, value);
+
+  const height = normalization.bounds.size[1];
+  group.updateWorldMatrix(true, true);
+  const headPosition = vrm.humanoid?.getNormalizedBoneNode('head')?.getWorldPosition(new THREE.Vector3());
+  const frame = getBlendshapeThumbnailCamera({
+    height,
+    width: normalization.bounds.size[0],
+    head: headPosition
+      ? [headPosition.x, headPosition.y, headPosition.z]
+      : [0, height * 0.84, 0],
+  });
+  camera.position.fromArray(frame.position);
+  camera.lookAt(...frame.lookAt);
+  renderer.render(scene, camera);
+  const blob = await canvasToWebp(renderer.domElement);
+  renderer.dispose();
+  return blob;
+}
+
 export function requestCharacterThumbnail(character: CharacterItem): Promise<string | null> {
   const key = makeThumbnailCacheKey('character', character.id, character.url);
   return getOrGenerate(key, () => renderCharacterThumbnail(character));
@@ -208,4 +305,26 @@ export function requestCharacterThumbnail(character: CharacterItem): Promise<str
 export function requestMotionThumbnail(animation: AnimationItem, previewCharacter: CharacterItem): Promise<string | null> {
   const key = makeThumbnailCacheKey('motion', animation.id, animation.url, previewCharacter.url);
   return getOrGenerate(key, () => renderMotionThumbnail(animation, previewCharacter));
+}
+
+export function requestCameraThumbnail(asset: CameraAsset, previewCharacter: CharacterItem): Promise<string | null> {
+  const assetSignature = JSON.stringify({
+    mode: asset.cameraMode,
+    preset: asset.cameraPreset,
+    durationFrames: asset.durationFrames,
+    action: asset.actionJson ?? null,
+  });
+  const key = makeThumbnailCacheKey('camera', asset.id, assetSignature, previewCharacter.url);
+  return getOrGenerate(key, () => renderCameraThumbnail(asset, previewCharacter));
+}
+
+export function requestBlendshapeThumbnail(
+  character: CharacterItem,
+  expressionName: string,
+  previewValue = 0.95,
+): Promise<string | null> {
+  const normalizedValue = Math.max(0, Math.min(1, previewValue));
+  const id = `${expressionName}@${normalizedValue.toFixed(2)}`;
+  const key = makeThumbnailCacheKey('blendshape', id, character.url);
+  return getOrGenerate(key, () => renderBlendshapeThumbnail(character, expressionName, normalizedValue));
 }
