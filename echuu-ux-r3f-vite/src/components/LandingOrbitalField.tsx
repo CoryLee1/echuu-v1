@@ -51,12 +51,8 @@ float smin(float a, float b, float k) {
   return mix(b, a, h) - k * h * (1.0 - h);
 }
 
-float ellipseOutline(float d, float width) {
-  return 1.0 - smoothstep(width * 0.35, width, abs(d));
-}
-
 float ellipseFill(float d, float fillAmt) {
-  return fillAmt * (1.0 - smoothstep(-0.002, 0.018, d));
+  return fillAmt * (1.0 - smoothstep(-0.002, 0.022, d));
 }
 
 void main() {
@@ -69,28 +65,18 @@ void main() {
   float blendK = mix(0.06, 0.14, uIntro);
   float dUnion = smin(d0, smin(d1, d2, blendK), blendK);
 
-  float stroke = 0.016;
-  float pulse = 0.88 + 0.12 * sin(uTime * 1.4);
-  float outlineUnion = ellipseOutline(dUnion, stroke) * pulse;
-  float outline0 = ellipseOutline(d0, stroke);
-  float outline1 = ellipseOutline(d1, stroke);
-  float outline2 = ellipseOutline(d2, stroke);
-  float outline = max(outlineUnion, max(outline0, max(outline1, outline2)));
-
+  // Side hover fill only — center ring/fill comes from Figma SVG layers.
   float fill0 = ellipseFill(d0, uHover.x);
-  float fill1 = ellipseFill(d1, uHover.y);
   float fill2 = ellipseFill(d2, uHover.z);
-  float fill = max(fill0, max(fill1, fill2));
+  float fill = max(fill0, fill2);
 
-  float unionGlow = exp(-abs(dUnion) * 22.0) * 0.28 * uIntro;
+  float unionGlow = exp(-abs(dUnion) * 32.0) * 0.12 * uIntro;
 
   vec3 mint = vec3(0.48, 0.98, 0.86);
-  vec3 ring = vec3(0.94, 1.0, 0.98);
-  vec3 col = ring * outline;
-  col = mix(col, mint, fill * 0.78);
+  vec3 col = mint * fill;
   col += mint * unionGlow;
 
-  float alpha = clamp(outline * 0.55 + fill * 0.62 + unionGlow * 0.45, 0.0, 0.92);
+  float alpha = clamp(fill * 0.38 + unionGlow * 0.22, 0.0, 0.55);
   gl_FragColor = vec4(col, alpha);
 }
 `;
@@ -148,7 +134,8 @@ const OrbitalPlane = memo(function OrbitalPlane({
       uIntro: { value: reducedMotion ? 1 : 0 },
       uHover: { value: new THREE.Vector3(0, 0, 0) },
       uAspect: { value: aspect },
-      uTilt: { value: LANDING_ORBITAL_TILT_RAD },
+      // Negate to match CSS rotate(-47deg) in screen space (y-down).
+      uTilt: { value: -LANDING_ORBITAL_TILT_RAD },
       uCenter0: { value: new THREE.Vector2() },
       uCenter1: { value: new THREE.Vector2() },
       uCenter2: { value: new THREE.Vector2() },
@@ -227,7 +214,7 @@ export const LandingOrbitalField = memo(function LandingOrbitalField({
   ellipseLeftSrc = LANDING_HERO_FIGMA_1146.ellipseLeft,
   ellipseRightSrc = LANDING_HERO_FIGMA_1146.ellipseRight,
   ellipseCenterFillSrc = LANDING_HERO_FIGMA_1146.ellipseCenterB,
-  ellipseCenterRingSrc = LANDING_HERO_FIGMA_1146.ellipseCenterA,
+  ellipseCenterRingSrc = LANDING_HERO_FIGMA_1146.ellipseLeft,
 }: LandingOrbitalFieldProps) {
   const reducedMotion = usePrefersReducedMotion();
   const introRef = useRef(reducedMotion ? 1 : 0);

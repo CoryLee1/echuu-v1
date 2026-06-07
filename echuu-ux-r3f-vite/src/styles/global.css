@@ -1220,7 +1220,7 @@ button {
 }
 
 .hero-middle-oval-stack__tilt:hover {
-  transform: rotate(-47deg) scale(1.04);
+  transform: rotate(-47deg) scale(1.02);
 }
 
 .hero-middle-oval-stack__fill,
@@ -1248,11 +1248,12 @@ button {
 .hero-middle-oval-stack__ring {
   z-index: 3;
   filter: none;
-  transition: filter 0.35s ease;
+  transition: opacity 0.35s ease, filter 0.35s ease;
 }
 
 .hero-middle-oval-stack__tilt:hover .hero-middle-oval-stack__ring {
-  filter: drop-shadow(0 0 12px rgba(160, 255, 220, 0.35));
+  opacity: 0;
+  filter: none;
 }
 
 /* 与外层椭圆同容器：补偿父级 -47°，使人物在屏幕坐标约 142.37° */
@@ -1313,7 +1314,7 @@ button {
   width: 100% !important;
   height: 100% !important;
   z-index: 4;
-  mix-blend-mode: screen;
+  mix-blend-mode: normal;
   pointer-events: none;
 }
 
@@ -1408,18 +1409,18 @@ button {
 
 .hero-middle-oval-stack__tilt.is-hovered,
 .hero-middle-oval-stack__tilt:hover {
-  transform: rotate(-47deg) scale(1.04);
+  transform: rotate(-47deg) scale(1.02);
 }
 
 .hero-middle-oval-stack__tilt.is-hovered .hero-middle-oval-stack__fill,
 .hero-middle-oval-stack__tilt:hover .hero-middle-oval-stack__fill {
   opacity: 1;
-  filter: saturate(1.06) brightness(1.03);
+  filter: saturate(1.04) brightness(1.02);
 }
 
 .hero-middle-oval-stack__tilt.is-hovered .hero-middle-oval-stack__ring,
 .hero-middle-oval-stack__tilt:hover .hero-middle-oval-stack__ring {
-  filter: drop-shadow(0 0 12px rgba(160, 255, 220, 0.35));
+  opacity: 0;
 }
 
 .hero-middle-oval-stack__tilt.is-hovered .hero-vrm-silhouette,
