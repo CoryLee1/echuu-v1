@@ -3541,7 +3541,7 @@ button {
 /* ─── Step 1: Character Selection ─── */
 .ob-step-character {
   grid-template-columns: minmax(0, 1fr) clamp(236px, 16vw, 276px);
-  grid-template-rows: auto auto 1fr auto;
+  grid-template-rows: auto auto auto 1fr;
   column-gap: clamp(12px, 1.6vw, 26px);
   padding:
     clamp(78px, 8.4vh, 92px)
@@ -3600,7 +3600,7 @@ button {
   align-items: baseline;
   gap: clamp(12px, 1.5vw, 22px);
   margin-top: clamp(6px, 1vh, 12px);
-  margin-bottom: clamp(-8px, -1vh, 0);
+  margin-bottom: 0;
   z-index: 4;
   justify-self: start;
   width: min(100%, 560px);
@@ -3626,7 +3626,7 @@ button {
 
 .ob-carousel-area {
   grid-column: 1;
-  grid-row: 3;
+  grid-row: 4;
   display: flex;
   align-items: stretch;
   justify-content: center;
@@ -3643,6 +3643,25 @@ button {
   margin-right: clamp(-136px, -14vw, -68px);
   margin-top: clamp(-108px, -11.5vh, -58px);
   margin-bottom: clamp(-28px, -3vh, -8px);
+}
+
+.ob-step-character .ob-carousel-area {
+  margin-top: clamp(-28px, -3.2vh, -10px);
+}
+
+.ob-step-character .ob-carousel-stage {
+  transform: translateY(clamp(-56px, -6.5vh, -28px));
+}
+
+.ob-step-character .ob-carousel-canvas {
+  top: clamp(-40px, -4.5vh, -16px);
+  transform: translateY(clamp(-24px, -3vh, -10px));
+}
+
+.ob-step-character .ob-carousel-ring-wrap {
+  bottom: 23%;
+  width: clamp(210px, 24vw, 300px);
+  height: clamp(32px, 3.6vw, 46px);
 }
 
 .ob-carousel-arrow {
@@ -3680,6 +3699,11 @@ button {
   padding-bottom: clamp(56px, 6.5vh, 88px);
   overflow: visible;
   transform: translateY(clamp(-28px, -3vh, -10px));
+}
+
+.ob-carousel-stage__content {
+  position: absolute;
+  inset: 0;
 }
 
 .ob-carousel-canvas {
@@ -3763,26 +3787,77 @@ button {
   pointer-events: none;
 }
 
-.ob-carousel-ring {
+.ob-carousel-ring-wrap {
   position: absolute;
   bottom: 16%;
   left: 50%;
-  width: min(84vw, 1040px);
-  height: 0;
+  width: clamp(210px, 24vw, 300px);
+  height: clamp(32px, 3.6vw, 46px);
   transform: translateX(-50%);
-  border: clamp(5px, 0.5vw, 7px) solid rgba(117, 251, 232, 0.9);
-  border-radius: 50%;
-  padding-bottom: min(14%, 196px);
-  box-shadow:
-    0 0 0 2px rgba(153, 228, 255, 0.45),
-    0 0 32px rgba(117, 251, 232, 0.32);
   pointer-events: none;
   z-index: 1;
 }
 
+.ob-carousel-ring {
+  position: relative;
+  inset: auto;
+  left: auto;
+  bottom: auto;
+  width: 100%;
+  height: 100%;
+  transform: none;
+  pointer-events: none;
+}
+
+.ob-carousel-ring__svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 0 16px rgba(117, 251, 232, 0.34));
+}
+
+.ob-carousel-ring__track {
+  fill: none;
+  stroke: rgba(117, 251, 232, 0.34);
+  stroke-width: 5;
+}
+
+.ob-carousel-ring__arc {
+  fill: none;
+  stroke-linecap: round;
+}
+
+.ob-carousel-ring__arc--a {
+  stroke: rgba(139, 255, 234, 0.98);
+  stroke-width: 5;
+  stroke-dasharray: 88 464;
+  animation: ob-carousel-ring-dash 2.2s linear infinite;
+}
+
+.ob-carousel-ring__arc--b {
+  stroke: rgba(153, 228, 255, 0.72);
+  stroke-width: 4;
+  stroke-dasharray: 42 510;
+  animation: ob-carousel-ring-dash 3.4s linear infinite reverse;
+}
+
+@keyframes ob-carousel-ring-dash {
+  to {
+    stroke-dashoffset: -552;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ob-carousel-ring__arc--a,
+  .ob-carousel-ring__arc--b {
+    animation: none;
+  }
+}
+
 .ob-thumb-rail {
   grid-column: 2;
-  grid-row: 3;
+  grid-row: 4;
   min-height: 0;
   margin-left: 0;
   position: relative;
@@ -3890,11 +3965,40 @@ button {
   margin-top: clamp(-4px, -0.5vh, 2px);
 }
 
+.ob-step-character .ob-footer--character {
+  grid-column: 1;
+  grid-row: 3;
+  align-items: flex-start;
+  justify-self: start;
+  width: fit-content;
+  margin-top: clamp(10px, 1.2vh, 16px);
+  margin-bottom: clamp(4px, 0.6vh, 8px);
+}
+
+.ob-step-character .ob-footer .ob-actions {
+  align-self: flex-start;
+  justify-content: flex-start;
+  width: fit-content;
+}
+
 .ob-actions {
   display: flex;
   justify-content: flex-end;
   gap: clamp(18px, 2vw, 26px);
   align-items: center;
+}
+
+.ob-step-character .ob-footer--character .ob-actions {
+  gap: clamp(12px, 1.4vw, 18px);
+}
+
+.ob-step-character .ob-footer--character .ob-btn {
+  min-height: 34px;
+  min-width: 96px;
+  padding: 0 14px;
+  border-width: 4px;
+  font-size: clamp(14px, 1.12vw, 16px);
+  gap: 5px;
 }
 
 .ob-btn {
@@ -4047,8 +4151,30 @@ button {
   justify-content: flex-end;
 }
 
-.ob-step-character .ob-footer .ob-progress--inline {
-  align-self: flex-end;
+.ob-step-character .ob-progress--character {
+  position: absolute;
+  top: auto;
+  left: 0;
+  right: 0;
+  bottom: calc((43px + 61px + 6px) * var(--site-chrome-scale, 1));
+  transform: none;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  height: auto;
+  z-index: 8;
+  margin: 0;
+  pointer-events: auto;
+}
+
+.ob-progress__track {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   width: fit-content;
 }
 

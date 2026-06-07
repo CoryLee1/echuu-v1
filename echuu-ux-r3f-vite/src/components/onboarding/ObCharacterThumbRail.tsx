@@ -1,6 +1,8 @@
 import { LoaderCircle } from 'lucide-react';
 import { memo } from 'react';
+import { motion, useReducedMotion, type Variant } from 'motion/react';
 import type { OnboardingCharacter } from '../../data/onboarding';
+import { obStepRevealItemSoft, obThumbSpring } from './obCharacterMotion';
 
 type ObCharacterThumbRailProps = {
   characters: OnboardingCharacter[];
@@ -10,6 +12,18 @@ type ObCharacterThumbRailProps = {
   onSelect: (index: number) => void;
 };
 
+const thumbGridVariants = {
+  hidden: {},
+  show: {
+    transition: { staggerChildren: 0.045, delayChildren: 0.08 },
+  },
+} as const;
+
+const thumbItemVariants = {
+  hidden: { opacity: 0, scale: 0.9 },
+  show: { opacity: 1, scale: 1, transition: { duration: 0.26 } },
+} as const satisfies Record<string, Variant>;
+
 /** Step 1 右侧缩略图栏 — 复用 Oshi Stage 自动生成的 VRM 头像预览。 */
 export const ObCharacterThumbRail = memo(function ObCharacterThumbRail({
   characters,
@@ -18,23 +32,48 @@ export const ObCharacterThumbRail = memo(function ObCharacterThumbRail({
   loading,
   onSelect,
 }: ObCharacterThumbRailProps) {
+  const reducedMotion = useReducedMotion();
+
   return (
-    <aside className="ob-thumb-rail">
-      <div className="ob-thumb-grid">
+    <motion.aside className="ob-thumb-rail" variants={obStepRevealItemSoft}>
+      <motion.div
+        className="ob-thumb-grid"
+        variants={reducedMotion ? undefined : thumbGridVariants}
+        initial={reducedMotion ? false : 'hidden'}
+        animate="show"
+      >
         {characters.map((character, index) => {
           const thumb = thumbnails[character.id];
           const isLoading = loading[character.id];
+          const isActive = index === selected;
           return (
-            <button
+            <motion.button
               key={character.id}
               type="button"
-              className={`ob-thumb-item ${index === selected ? 'ob-thumb-item--active' : ''}`}
+              layout={!reducedMotion}
+              variants={reducedMotion ? undefined : thumbItemVariants}
+              className={`ob-thumb-item ${isActive ? 'ob-thumb-item--active' : ''}`}
               onClick={() => onSelect(index)}
               aria-label={character.name}
-              aria-pressed={index === selected}
+              aria-pressed={isActive}
+              whileHover={reducedMotion ? undefined : { scale: isActive ? 1.02 : 1.06 }}
+              whileTap={reducedMotion ? undefined : { scale: 0.95 }}
+              animate={
+                reducedMotion
+                  ? undefined
+                  : isActive
+                    ? { scale: 1.04 }
+                    : { scale: 1 }
+              }
+              transition={obThumbSpring}
             >
               {thumb ? (
-                <img src={thumb} alt="" />
+                <motion.img
+                  src={thumb}
+                  alt=""
+                  animate={reducedMotion ? undefined : { opacity: isActive ? 1 : 0.78 }}
+                  transition={{ duration: 0.22 }}
+                />
               ) : isLoading ? (
                 <span className="ob-thumb-item__loading" aria-hidden>
                   <LoaderCircle size={22} />
@@ -42,10 +81,10 @@ export const ObCharacterThumbRail = memo(function ObCharacterThumbRail({
               ) : (
                 <span className="ob-thumb-item__fallback" aria-hidden />
               )}
-            </button>
+            </motion.button>
           );
         })}
-      </div>
-    </aside>
+      </motion.div>
+    </motion.aside>
   );
 });

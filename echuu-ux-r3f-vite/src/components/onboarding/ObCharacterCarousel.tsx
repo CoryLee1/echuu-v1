@@ -1,8 +1,10 @@
 import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber';
 import { Preload } from '@react-three/drei';
 import { VRMLoaderPlugin, VRMUtils, VRMHumanBoneName, type VRM } from '@pixiv/three-vrm';
-import { Suspense, memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Suspense, memo, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useAnimate, useReducedMotion } from 'motion/react';
 import * as THREE from 'three';
+import { obCarouselSwitchTransition } from './obCharacterMotion';
 import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { remapAnimationToVrm } from '../../lib/vrmRetarget';
@@ -23,10 +25,10 @@ const CENTER_SLOT_SCALE = 1.74;
 const WING_NEAR_SCALE = 0.84;
 const WING_FAR_SCALE = 0.7;
 /** 两侧静止角色：灰黑剪影。 */
-const WING_SILHOUETTE_COLOR = '#2f363d';
-/** 相机 Y 下移 → 画面里角色整体上移。 */
-const CAMERA_Y_DROP = 0.66;
-const CAMERA_LOOK_AT_RATIO = 0.54;
+const WING_SILHOUETTE_COLOR = '#98A0A6';
+/** 相机 Y 下移 → 画面里角色整体上移；大幅位移优先用 CSS 上移 canvas。 */
+const CAMERA_Y_DROP = 0.9;
+const CAMERA_LOOK_AT_RATIO = 0.5;
 
 function initCarouselVrm(vrm: VRM) {
   if (vrm.scene.userData.__obCarouselInit) return;
@@ -176,12 +178,68 @@ function CarouselVrmSlot({
   return <NormalizedVrmRoot vrm={vrm} />;
 }
 
+const CENTER_PULSE_MS = 360;
+const CENTER_PULSE_OVERSHOOT = 1.042;
+
+function CarouselSlotGroup({
+  layout,
+  isCenter,
+  pulseKey,
+  enablePulse,
+  children,
+}: {
+  layout: ReturnType<typeof slotLayout>;
+  isCenter: boolean;
+  pulseKey: string;
+  enablePulse: boolean;
+  children: ReactNode;
+}) {
+  const groupRef = useRef<THREE.Group>(null);
+  const pulseStartRef = useRef(0);
+  const targetScale = layout.scale;
+
+  useLayoutEffect(() => {
+    if (isCenter && enablePulse) {
+      pulseStartRef.current = performance.now();
+    }
+  }, [enablePulse, isCenter, pulseKey]);
+
+  useFrame(() => {
+    const group = groupRef.current;
+    if (!group) return;
+
+    if (!isCenter || !enablePulse) {
+      group.scale.setScalar(targetScale);
+      return;
+    }
+
+    const elapsed = performance.now() - pulseStartRef.current;
+    if (elapsed >= CENTER_PULSE_MS) {
+      group.scale.setScalar(targetScale);
+      return;
+    }
+
+    const t = elapsed / CENTER_PULSE_MS;
+    const eased = 1 - (1 - t) ** 3;
+    const startScale = targetScale * CENTER_PULSE_OVERSHOOT;
+    group.scale.setScalar(startScale + (targetScale - startScale) * eased);
+  });
+
+  return (
+    <group ref={groupRef} position={[layout.x, layout.y, layout.z]}>
+      {children}
+    </group>
+  );
+}
+
 function CarouselScene({
   characters,
   selected,
+  enableSlotPulse,
 }: {
   characters: OnboardingCharacter[];
   selected: number;
+  enableSlotPulse: boolean;
 }) {
   const count = characters.length;
   const { camera, size } = useThree();
@@ -204,10 +262,12 @@ function CarouselScene({
         const layout = slotLayout(offset);
         const isCenter = offset === 0;
         return (
-          <group
+          <CarouselSlotGroup
             key={`${offset}-${character.id}-${selected}`}
-            position={[layout.x, layout.y, layout.z]}
-            scale={layout.scale}
+            layout={layout}
+            isCenter={isCenter}
+            pulseKey={`${character.id}-${selected}`}
+            enablePulse={enableSlotPulse}
           >
             <CarouselVrmSlot
               vrmUrl={character.vrmUrl}
@@ -215,7 +275,7 @@ function CarouselScene({
               previewTime={character.previewTime}
               active={isCenter}
             />
-          </group>
+          </CarouselSlotGroup>
         );
       })}
     </group>
@@ -235,9 +295,23 @@ export const ObCharacterCarousel = memo(function ObCharacterCarousel({
   onSelect,
 }: ObCharacterCarouselProps) {
   const count = characters.length;
+  const reducedMotion = useReducedMotion();
+  const [stageRef, animateStage] = useAnimate<HTMLDivElement>();
+  const [ringRef, animateRing] = useAnimate<HTMLDivElement>();
+
+  useEffect(() => {
+    if (reducedMotion) return;
+    if (stageRef.current) {
+      void animateStage(stageRef.current, { opacity: [0.9, 1] }, obCarouselSwitchTransition);
+    }
+    if (ringRef.current) {
+      void animateRing(ringRef.current, { opacity: [0.76, 1] }, obCarouselSwitchTransition);
+    }
+  }, [animateRing, animateStage, reducedMotion, selected]);
 
   return (
     <div className="ob-carousel-stage">
+      <div className="ob-carousel-stage__content" ref={stageRef}>
       <Canvas
         className="ob-carousel-canvas"
         dpr={[1, 1.75]}
@@ -252,7 +326,11 @@ export const ObCharacterCarousel = memo(function ObCharacterCarousel({
         }}
       >
         <Suspense fallback={null}>
-          <CarouselScene characters={characters} selected={selected} />
+          <CarouselScene
+            characters={characters}
+            selected={selected}
+            enableSlotPulse={!reducedMotion}
+          />
         </Suspense>
         <Preload all />
       </Canvas>
@@ -272,7 +350,16 @@ export const ObCharacterCarousel = memo(function ObCharacterCarousel({
         );
       })}
 
-      <div className="ob-carousel-ring" aria-hidden />
+      <div className="ob-carousel-ring-wrap" aria-hidden>
+        <div className="ob-carousel-ring" ref={ringRef}>
+          <svg className="ob-carousel-ring__svg" viewBox="0 0 300 50" preserveAspectRatio="none">
+            <ellipse className="ob-carousel-ring__track" cx="150" cy="25" rx="138" ry="21" />
+            <ellipse className="ob-carousel-ring__arc ob-carousel-ring__arc--a" cx="150" cy="25" rx="138" ry="21" />
+            <ellipse className="ob-carousel-ring__arc ob-carousel-ring__arc--b" cx="150" cy="25" rx="138" ry="21" />
+          </svg>
+        </div>
+      </div>
+      </div>
     </div>
   );
 });
