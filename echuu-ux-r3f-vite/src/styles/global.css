@@ -2129,23 +2129,25 @@ button {
   );
   top: 50%;
   transform: translateY(-50%);
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-  max-width: min(280px, 34vw);
+  flex-direction: row;
+  align-items: center;
+  gap: 27px;
+  max-width: min(435px, 42vw);
   z-index: 3;
   pointer-events: auto;
 }
 
 .site-chrome-layer .landing-header__tagline--left {
   position: static;
-  flex: 0 0 auto;
-  max-width: none;
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 234px;
 }
 
 .site-chrome-layer .landing-header__tagline--right {
-  flex: 0 0 auto;
-  max-width: none;
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 155px;
 }
 
 @media (max-width: 1080px) {
