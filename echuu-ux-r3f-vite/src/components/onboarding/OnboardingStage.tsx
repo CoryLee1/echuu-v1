@@ -125,7 +125,7 @@ export function OnboardingStage({ onDone }: { onDone: () => void }) {
 
       if (step === 2) {
         tl.fromTo(
-          q('.ob-topic-heading, .ob-topic-hint, .ob-profile-pic, .ob-topic-bar'),
+          q('.ob-profile-pic, .ob-topic-bar'),
           { autoAlpha: 0, y: 16, scale: 0.98 },
           { autoAlpha: 1, y: 0, scale: 1, duration: 0.56, stagger: 0.08, clearProps: 'transform,opacity,visibility' },
           '<0.08',

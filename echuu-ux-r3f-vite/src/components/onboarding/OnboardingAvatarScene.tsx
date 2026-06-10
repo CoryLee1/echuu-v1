@@ -6,8 +6,9 @@ import * as THREE from 'three';
 import { clone as cloneSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { pickBodyMotionClipIndex, remapAnimationToVrm } from '../../lib/vrmRetarget';
+import { pickBodyMotionClipIndex } from '../../lib/vrmRetarget';
 import { remapAnimationToVrm as remapMotionWithReport } from '../../lib/retarget';
+import { remapMixamoAnimationToVrm } from '../../lib/retarget/legacyMixamo';
 import { computeAvatarNormalization } from '../lab/viewport/avatarNormalization';
 import { applyLayerEffect, isMesh, restoreOriginalMaterials } from '../lab/viewport/layerEffectMaterial';
 import {
@@ -46,11 +47,25 @@ type LocalTransformSnapshot = {
   scale: THREE.Vector3;
 };
 
+function resetVrmToNormalizedPose(vrm: VRM) {
+  vrm.humanoid?.resetNormalizedPose?.();
+  vrm.humanoid?.update();
+  vrm.update(0);
+  vrm.scene.updateMatrixWorld(true);
+}
+
 function initCarouselVrm(vrm: VRM) {
-  if (vrm.scene.userData.__obCarouselInit) return;
-  VRMUtils.removeUnnecessaryVertices(vrm.scene);
-  VRMUtils.removeUnnecessaryJoints(vrm.scene);
-  computeAvatarNormalization(vrm);
+  if (!vrm.scene.userData.__obCarouselInit) {
+    VRMUtils.removeUnnecessaryVertices(vrm.scene);
+    VRMUtils.removeUnnecessaryJoints(vrm.scene);
+    computeAvatarNormalization(vrm);
+    vrm.scene.traverse((child) => {
+      const mesh = child as THREE.Mesh;
+      if (mesh.isMesh) mesh.frustumCulled = false;
+    });
+    vrm.scene.userData.__obCarouselInit = true;
+  }
+  resetVrmToNormalizedPose(vrm);
   const humanoid = vrm.humanoid;
   const setBone = (name: VRMHumanBoneName, z: number) => {
     const node = humanoid?.getNormalizedBoneNode(name);
@@ -61,26 +76,22 @@ function initCarouselVrm(vrm: VRM) {
   setBone(VRMHumanBoneName.LeftLowerArm, 0.2);
   setBone(VRMHumanBoneName.RightLowerArm, -0.2);
   humanoid?.update();
-  vrm.scene.traverse((child) => {
-    const mesh = child as THREE.Mesh;
-    if (mesh.isMesh) mesh.frustumCulled = false;
-  });
   vrm.update(0);
-  vrm.scene.userData.__obCarouselInit = true;
 }
 
 /** Step2 引导 — 与 Oshi Stage / AssetThumbnail 相同：canonical facing，不展开手臂 T-pose。 */
 function initGuidanceVrm(vrm: VRM) {
-  if (vrm.scene.userData.__obGuidanceInit) return;
-  VRMUtils.removeUnnecessaryVertices(vrm.scene);
-  VRMUtils.removeUnnecessaryJoints(vrm.scene);
-  computeAvatarNormalization(vrm);
-  vrm.scene.traverse((child) => {
-    const mesh = child as THREE.Mesh;
-    if (mesh.isMesh) mesh.frustumCulled = false;
-  });
-  vrm.update(0);
-  vrm.scene.userData.__obGuidanceInit = true;
+  if (!vrm.scene.userData.__obGuidanceInit) {
+    VRMUtils.removeUnnecessaryVertices(vrm.scene);
+    VRMUtils.removeUnnecessaryJoints(vrm.scene);
+    computeAvatarNormalization(vrm);
+    vrm.scene.traverse((child) => {
+      const mesh = child as THREE.Mesh;
+      if (mesh.isMesh) mesh.frustumCulled = false;
+    });
+    vrm.scene.userData.__obGuidanceInit = true;
+  }
+  resetVrmToNormalizedPose(vrm);
 }
 
 function configureCenterBackdrop(root: THREE.Object3D) {
@@ -236,6 +247,10 @@ function slotLayout(offset: number) {
   };
 }
 
+function scopedAssetUrl(url: string, scope: string) {
+  return `${url}${url.includes('?') ? '&' : '?'}obScope=${encodeURIComponent(scope)}`;
+}
+
 /** 与 Oshi Stage 相同 pipeline，仅多一步 pickBodyMotionClipIndex。 */
 function remapOnboardingMotionToVrm(
   vrm: VRM,
@@ -312,8 +327,20 @@ function CarouselVrmSlot({
   const vrm = (gltf as { userData: { vrm: VRM } }).userData.vrm;
   const mixerRef = useRef<THREE.AnimationMixer | null>(null);
   const actionRef = useRef<THREE.AnimationAction | null>(null);
+  const clipRef = useRef<THREE.AnimationClip | null>(null);
+  const restPoseRef = useRef<LocalTransformSnapshot[] | null>(null);
   const silhouetteSceneRef = useRef<THREE.Object3D | null>(null);
   const [silhouetteScene, setSilhouetteScene] = useState<THREE.Object3D | null>(null);
+
+  useEffect(() => {
+    initCarouselVrm(vrm);
+    restPoseRef.current = captureLocalTransforms(vrm.scene);
+    return () => {
+      restoreLocalTransforms(restPoseRef.current);
+      resetVrmToNormalizedPose(vrm);
+      restPoseRef.current = null;
+    };
+  }, [vrm]);
 
   useEffect(() => {
     if (!active) {
@@ -345,10 +372,30 @@ function CarouselVrmSlot({
 
   useEffect(() => {
     initCarouselVrm(vrm);
-    mixerRef.current?.stopAllAction();
+    const previousMixer = mixerRef.current;
+    const previousClip = clipRef.current;
+    const previousAction = actionRef.current;
+    previousAction?.stop();
+    if (previousMixer) {
+      previousMixer.stopAllAction();
+      if (previousClip) {
+        previousMixer.uncacheAction(previousClip, vrm.scene);
+        previousMixer.uncacheClip(previousClip);
+      }
+      previousMixer.uncacheRoot(vrm.scene);
+    }
+    restoreLocalTransforms(restPoseRef.current);
+    vrm.humanoid?.update();
+    vrm.update(0);
+
     mixerRef.current = new THREE.AnimationMixer(vrm.scene);
-    const clip = remapAnimationToVrm(vrm, fbx);
-    if (!clip) return;
+    const clip = remapMixamoAnimationToVrm(vrm, fbx, { includeHipsPosition: true });
+    if (!clip) {
+      mixerRef.current.uncacheRoot(vrm.scene);
+      mixerRef.current = null;
+      return;
+    }
+    clipRef.current = clip;
     const action = mixerRef.current.clipAction(clip);
     action.loop = THREE.LoopRepeat;
     action.play();
@@ -362,9 +409,20 @@ function CarouselVrmSlot({
       mixerRef.current.update(0);
     }
     return () => {
-      mixerRef.current?.stopAllAction();
+      action.stop();
+      const mixer = mixerRef.current;
+      if (mixer) {
+        mixer.stopAllAction();
+        mixer.uncacheAction(clip, vrm.scene);
+        mixer.uncacheClip(clip);
+        mixer.uncacheRoot(vrm.scene);
+      }
+      restoreLocalTransforms(restPoseRef.current);
+      vrm.humanoid?.update();
+      vrm.update(0);
       mixerRef.current = null;
       actionRef.current = null;
+      clipRef.current = null;
     };
   }, [active, fbx, previewTime, vrm]);
 
@@ -603,6 +661,7 @@ function FocusedCharacterStage({
     setOffset(computeAvatarNormalization(vrm).offset);
     restoreOriginalMaterials(vrm.scene);
     configureForegroundCharacter(vrm.scene);
+    resetVrmToNormalizedPose(vrm);
     restPoseRef.current = captureLocalTransforms(vrm.scene);
   }, [vrm]);
 
@@ -836,7 +895,7 @@ function AvatarSceneContent({
   if ((phase === 'guidance' || phase === 'portrait' || phase === 'topic') && selectedUrl) {
     return (
       <FocusedCharacterStage
-        vrmUrl={selectedUrl}
+        vrmUrl={scopedAssetUrl(selectedUrl, 'focused')}
         phase={phase}
         onGuidanceComplete={onGuidanceComplete}
       />

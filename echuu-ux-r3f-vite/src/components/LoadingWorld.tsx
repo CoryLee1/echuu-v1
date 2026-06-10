@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { remapAnimationToVrm } from '../lib/vrmRetarget';
+import { remapMixamoAnimationToVrm } from '../lib/retarget/legacyMixamo';
 import { publicUrl } from '../lib/publicUrl';
 import { computeAvatarNormalization } from './lab/viewport/avatarNormalization';
 
@@ -22,9 +22,8 @@ function CoryAnimationDriver({ vrm }: { vrm: VRM }) {
   const mixerRef = useRef<THREE.AnimationMixer | null>(null);
 
   useEffect(() => {
-    const clip = remapAnimationToVrm(vrm, fbx);
+    const clip = remapMixamoAnimationToVrm(vrm, fbx, { includeHipsPosition: true });
     if (!clip) return undefined;
-    clip.tracks = clip.tracks.filter((track) => !(track instanceof THREE.VectorKeyframeTrack));
 
     const mixer = new THREE.AnimationMixer(vrm.scene);
     const action = mixer.clipAction(clip);
@@ -35,6 +34,8 @@ function CoryAnimationDriver({ vrm }: { vrm: VRM }) {
     return () => {
       action.stop();
       mixer.stopAllAction();
+      mixer.uncacheAction(clip, vrm.scene);
+      mixer.uncacheClip(clip);
       mixer.uncacheRoot(vrm.scene);
       mixerRef.current = null;
     };

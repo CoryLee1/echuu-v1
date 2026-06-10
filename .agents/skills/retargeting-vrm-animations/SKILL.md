@@ -30,6 +30,7 @@ Do not tune quaternion formulas until the first two rows are ruled out.
 5. On cleanup, call `action.stop()`, `mixer.stopAllAction()`, `mixer.uncacheAction(clip, root)`, `mixer.uncacheClip(clip)`, and `mixer.uncacheRoot(root)`.
 6. Restore the VRM snapshot again after cleanup.
 7. When changing motion source, clip, model, preset, rotation mode, or root-motion mode, reset preview time to `0`.
+8. In React Three Fiber, do not let separate UX stages share the same loader-cached VRM object if one stage poses the avatar differently. Either clone the loaded VRM scene or give each stage a distinct loader cache key, for example `model.vrm?scope=step3`.
 
 This lifecycle prevents the classic "the more I switch clips, the more twisted the avatar becomes" failure.
 
@@ -54,6 +55,41 @@ targetLocal.copy(parentAnimatedWorldInverse).multiply(targetAnimatedWorld).norma
 Compute parents before children. If a parent is mapped, use its animated target world rotation for child local conversion. If not, use the target parent's rest world inverse.
 
 For same-rig VRoid/J_Bip local-copy experiments, still restore the VRM snapshot before baking; local-copy is not a substitute for lifecycle cleanup.
+
+## React / R3F Loader Cache Pollution
+
+`useLoader(GLTFLoader, vrmUrl)` caches by URL. If Step 1, loading, a carousel, or a thumbnail preview mutates the loaded VRM, another stage using the same URL can receive the already-posed object. The next stage may then capture that dirty pose as its "rest pose", making a previously correct retarget look wrong.
+
+When a later stage suddenly breaks after a previous stage was fixed, check this before changing bone math:
+
+1. Does the broken stage load the same `vrmUrl` as an earlier preview stage?
+2. Does the earlier stage set display poses, play Mixamo clips, or leave the mixer cached?
+3. Is `restPoseRef.current = captureLocalTransforms(vrm.scene)` called after that mutation?
+4. Does a hard reload temporarily fix the issue?
+
+The durable fix is to isolate stage ownership:
+
+```tsx
+function scopedAssetUrl(url: string, scope: string) {
+  return `${url}${url.includes('?') ? '&' : '?'}scope=${encodeURIComponent(scope)}`;
+}
+
+// Step 1 carousel and Step 2/3 focused scenes must not share the same cached VRM.
+<CarouselVrmSlot vrmUrl={character.vrmUrl} />
+<FocusedCharacterStage vrmUrl={scopedAssetUrl(character.vrmUrl, 'focused')} />
+```
+
+Still reset before taking a rest snapshot:
+
+```ts
+vrm.humanoid?.resetNormalizedPose?.();
+vrm.humanoid?.update();
+vrm.update(0);
+vrm.scene.updateMatrixWorld(true);
+restPoseRef.current = captureLocalTransforms(vrm.scene);
+```
+
+Case study from Oshi/Echuu onboarding: Step 1 carousel used a Mixamo preview pose, while Step 3 used a J_Bip/VRoid topic motion. The Step 3 retarget math was correct, but `useLoader` returned the Step 1 cached VRM object, so Step 3 captured a dirty rest pose and the avatar appeared rolled/tilted. Giving the focused stage a scoped URL and resetting normalized pose before capture fixed it without touching the J_Bip retarget kernel.
 
 ## Debug Page Pattern
 

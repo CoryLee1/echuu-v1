@@ -39,4 +39,12 @@ describe('step2 FBX clip layout', () => {
     expect(picked?.name).toBe('step2|ArmatureAction');
     expect(picked?.duration).toBe(2.5);
   }, 30_000);
+
+  it('Running.fbx selects the Mixamo body clip for loading and previews', () => {
+    const clips = loadFbxAnimations('assets/loading/Running.fbx');
+    const index = pickBodyMotionClipIndex(clips);
+    const picked = clips[index ?? 0];
+    expect(picked?.tracks.some((track) => track.name.endsWith('.quaternion'))).toBe(true);
+    expect(picked?.duration).toBeGreaterThan(0.5);
+  }, 30_000);
 });

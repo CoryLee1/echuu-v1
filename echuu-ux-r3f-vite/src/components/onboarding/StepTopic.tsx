@@ -14,14 +14,6 @@ type StepTopicProps = {
 export function StepTopic({ topic, portrait, onTopic, onDone }: StepTopicProps) {
   return (
     <div className="ob-step ob-step-topic">
-      <p className="ob-topic-hint">
-        How to get your VRM Model?{' '}
-        <a href="https://vrm.dev/en/" target="_blank" rel="noopener noreferrer">Click here!</a>
-      </p>
-      <p className="ob-topic-heading">
-        Set your streamer's <em>voice</em> and <em>character setting</em>
-      </p>
-
       <button type="button" className="ob-profile-pic ob-profile-pic--mint" aria-label="Profile">
         <img src={portrait || ob('s2-profile.png')} alt="" />
       </button>
