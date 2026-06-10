@@ -3555,6 +3555,47 @@ button {
   overflow: visible;
 }
 
+/* Step1/2 共用 VRM Canvas — 过渡时保持同一 WebGL 上下文 */
+.onboarding-avatar-scene {
+  position: absolute;
+  left: var(--site-chrome-viewport-left, 58px);
+  top: clamp(72px, 8vh, 96px);
+  bottom: clamp(48px, 6vh, 72px);
+  width: min(58vw, 680px);
+  z-index: 1;
+  pointer-events: none;
+}
+
+.onboarding-avatar-scene--guidance,
+.onboarding-avatar-scene--portrait {
+  left: max(0px, calc(var(--site-chrome-viewport-left, 58px) - 32px));
+  top: 0;
+  bottom: 0;
+  width: min(78vw, 960px);
+  max-width: 72%;
+}
+
+.onboarding-avatar-scene--topic {
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 100%;
+  max-width: none;
+  opacity: 0.96;
+}
+
+.onboarding-avatar-scene__canvas {
+  position: absolute;
+  inset: 0;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.onboarding-avatar-scene--carousel .onboarding-avatar-scene__canvas {
+  top: clamp(-40px, -4.5vh, -16px);
+  transform: translateY(clamp(-24px, -3vh, -10px));
+}
+
 .ob-step {
   position: absolute;
   inset: 0;
@@ -3674,9 +3715,11 @@ button {
 
 .ob-step-character .ob-carousel-stage {
   transform: translateY(clamp(-56px, -6.5vh, -28px));
+  pointer-events: auto;
 }
 
-.ob-step-character .ob-carousel-canvas {
+.ob-step-character .ob-carousel-canvas,
+.ob-step-character .onboarding-avatar-scene__canvas {
   top: clamp(-40px, -4.5vh, -16px);
   transform: translateY(clamp(-24px, -3vh, -10px));
 }
@@ -4190,7 +4233,7 @@ button {
   height: auto;
   z-index: 8;
   margin: 0;
-  pointer-events: auto;
+  pointer-events: none;
 }
 
 .ob-progress__track {
@@ -10640,5 +10683,153 @@ button {
 
   .live-end-button {
     display: block;
+  }
+}
+
+/* Step2 FBX ↔ VRM debug page — /step2-retarget */
+.step2-retarget-debug {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 20px 20px;
+  background: #eef3f8;
+  color: #122421;
+  font-family: 'Futura PT Book', 'FZLanTingHei', system-ui, sans-serif;
+}
+
+.step2-retarget-debug__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+
+.step2-retarget-debug__header h1 {
+  margin: 0 0 4px;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.step2-retarget-debug__header p {
+  margin: 0;
+  font-size: 0.875rem;
+  opacity: 0.75;
+}
+
+.step2-retarget-debug__select {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.step2-retarget-debug__select select {
+  min-width: 220px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(18, 36, 33, 0.15);
+  background: #fff;
+}
+
+.step2-retarget-debug__grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  min-height: 52vh;
+}
+
+.step2-retarget-debug__panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+
+.step2-retarget-debug__panel h2 {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.step2-retarget-debug__canvas {
+  flex: 1;
+  min-height: 360px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid rgba(18, 36, 33, 0.12);
+  background: #dfeaf4;
+}
+
+.step2-retarget-debug__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  padding: 24px;
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.7;
+  color: rgba(18, 36, 33, 0.62);
+}
+
+.step2-retarget-debug__empty code {
+  font-size: 12px;
+  background: rgba(18, 36, 33, 0.08);
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+
+.step2-retarget-debug__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid rgba(18, 36, 33, 0.08);
+}
+
+.step2-retarget-debug__controls button {
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(18, 36, 33, 0.15);
+  background: #fff;
+  cursor: pointer;
+  font-size: 0.8125rem;
+}
+
+.step2-retarget-debug__controls input[type='range'] {
+  flex: 1;
+  min-width: 180px;
+}
+
+.step2-retarget-debug__meta {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.step2-retarget-debug__meta pre {
+  margin: 6px 0 0;
+  padding: 10px 12px;
+  max-height: 220px;
+  overflow: auto;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(18, 36, 33, 0.08);
+  font-size: 0.72rem;
+  line-height: 1.45;
+}
+
+@media (max-width: 900px) {
+  .step2-retarget-debug__grid,
+  .step2-retarget-debug__meta {
+    grid-template-columns: 1fr;
   }
 }

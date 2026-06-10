@@ -10,6 +10,12 @@ export const ONBOARDING_VRM_URL = publicUrl('assets/loading/corynorootbone.vrm')
 
 export const ONBOARDING_IDLE_ANIMATION_URL = publicUrl(`${CHARACTER_ANIMATION_ASSET_DIR}/Idle.fbx`);
 
+/** Step1 → Step2 引导过渡：FBX → VRM retarget（J_Bip / VRoid 骨骼）。 */
+export const ONBOARDING_STEP2_GUIDANCE_URL = publicUrl('assets/animation/step2.fbx');
+
+/** Step2 → Step3 直播主题过渡：已验证的 J_Bip → VRM workflow。 */
+export const ONBOARDING_STEP3_TOPIC_URL = publicUrl('assets/animation/step2pure.fbx');
+
 const DISPLAY_NAMES: Record<string, string> = {
   'avatar-sample-b': 'Cathy',
   'avatar-sample-c': 'Kira',

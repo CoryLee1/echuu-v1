@@ -13,7 +13,8 @@ export function useSiteChromeScale<T extends HTMLElement>() {
     const update = () => {
       const scale = Math.min(1, window.innerWidth / SITE_CHROME_DESIGN_WIDTH);
       node.style.setProperty('--site-chrome-scale', String(scale));
-      node.closest('.app')?.style.setProperty('--site-chrome-scale', String(scale));
+      const app = node.closest<HTMLElement>('.app');
+      app?.style.setProperty('--site-chrome-scale', String(scale));
     };
 
     update();

@@ -23,6 +23,7 @@ type StepCharacterProps = {
   onName: (value: string) => void;
   onUpload: (file: File) => void;
   onNext: () => void;
+  transitioning?: boolean;
 };
 
 /** Step 1 角色选择与上传 — Figma 1147:1681。 */
@@ -34,6 +35,7 @@ export function StepCharacter({
   onName,
   onUpload,
   onNext,
+  transitioning = false,
 }: StepCharacterProps) {
   const count = characters.length;
   const shift = (delta: number) => onSelect((selected + delta + count) % count);
@@ -133,6 +135,7 @@ export function StepCharacter({
             className="ob-btn ob-btn--next"
             variants={obStepActionEnter}
             onClick={onNext}
+            disabled={transitioning}
             whileHover={reducedMotion ? undefined : { scale: 1.02 }}
             whileTap={reducedMotion ? undefined : { scale: tapScale }}
           >

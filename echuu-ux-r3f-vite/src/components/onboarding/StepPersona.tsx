@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, Mic, Pencil, Play, Sparkles, Upload, WandSparkles } from 'lucide-react';
-import { OnboardingVrm } from './OnboardingVrm';
 import {
   ob,
   onboardingVoices,
@@ -205,9 +204,6 @@ export function StepPersona({
 }: StepPersonaProps) {
   return (
     <div className="ob-step ob-step-persona">
-      {/* 主角色：单 VRM 上半身大头像 */}
-      <OnboardingVrm variant="portrait" className="ob-persona-vrm" />
-
       <div className="ob-persona-title">
         <div className="ob-cloud-shape ob-cloud-shape--title" aria-hidden />
         <p className="ob-persona-title__text">
