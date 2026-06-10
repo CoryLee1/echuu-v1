@@ -10,12 +10,25 @@
 export type RigUpAxis = 'y' | 'z';
 
 export type RootMotionMode =
-  /** Keep hips.position track from the source, scaled to VRM hips height. */
+  /** Drop horizontal hips motion but preserve vertical bounce, good for web VTuber previews. */
+  | 'inPlace'
+  /** Preserve root displacement as frame delta from the rest/first frame. */
+  | 'preserveRootMotion'
+  /** Preserve horizontal displacement but keep vertical motion on the ground plane. */
+  | 'projectToGround'
+  /** Legacy alias for preserveRootMotion. */
   | 'preserve'
-  /** Drop hips.position — actor stays at origin (good when external mover handles displacement). */
+  /** Legacy alias for inPlace. */
   | 'origin'
-  /** Subtract first-frame hips position so motion starts relative to origin but motion within the clip is preserved. */
+  /** Legacy alias for preserveRootMotion. */
   | 'normalize';
+
+/** How quaternion tracks are transferred onto VRM humanoid bones. */
+export type RotationRetargetMode =
+  /** Mixamo-style: compensate source rest pose (default for cross-rig). */
+  | 'rest-offset'
+  /** Same-rig VRoid/J_Bip: copy local quaternions directly (Blender glTF exports). */
+  | 'local-copy';
 
 export type RigPreset = {
   /** Stable id used in UI + persistence. */
@@ -32,6 +45,8 @@ export type RigPreset = {
   hipsNodeNames: string[];
   /** What to do with the hips translation track. */
   rootMotionMode: RootMotionMode;
+  /** Quaternion transfer strategy. VRoid same-rig exports use local-copy. */
+  rotationMode?: RotationRetargetMode;
   /** Set true if source coordinate system has the opposite handedness (Unity → Three). */
   isHandednessMirrored?: boolean;
   /** Optional matcher functions that bump the auto-detector score for this preset. */
@@ -44,12 +59,31 @@ export type RigPreset = {
   description?: string;
 };
 
+export type RestPoseSource = 'bindPose' | 'calibrationClip' | 'profilePreset' | 'firstFrameFallback';
+
+export type BoneMapReason = 'preset' | 'name' | 'topology' | 'symmetry' | 'manual';
+
+export type BoneMapReportEntry = {
+  sourceBone: string;
+  targetBone: string;
+  confidence: number;
+  reason: BoneMapReason;
+};
+
 export type RetargetReport = {
   rawTracks: number;
   mappedTracks: number;
   duration: number;
   clipName: string;
   preset: string;
+  rotationMode?: RotationRetargetMode;
+  rootMotionMode?: RootMotionMode;
+  vrmVersion?: '0.x' | '1.0' | 'unknown';
+  sceneRotationApplied?: boolean;
+  restPoseSource?: RestPoseSource;
+  confidence?: number;
+  warnings?: string[];
+  boneMap?: BoneMapReportEntry[];
   mappedBones: string[];
   unmappedBones: string[];
   error?: string;

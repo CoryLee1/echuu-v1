@@ -85,7 +85,7 @@ export const mixamoPreset: RigPreset = {
   prefixStrip: [/^mixamorig1?/],
   boneMap: MIXAMO_BONE_MAP,
   hipsNodeNames: ['mixamorigHips', 'mixamorig1Hips', 'Hips'],
-  rootMotionMode: 'normalize',
+  rootMotionMode: 'inPlace',
   detect: {
     trackPatterns: [/^mixamorig1?/i],
   },
@@ -155,7 +155,7 @@ export const ue5Preset: RigPreset = {
   prefixStrip: [],
   boneMap: UE5_BONE_MAP,
   hipsNodeNames: ['pelvis', 'root'],
-  rootMotionMode: 'preserve',
+  rootMotionMode: 'inPlace',
   detect: {
     trackPatterns: [/^pelvis\./, /^spine_0[123]\./, /^clavicle_[lr]\./, /^thigh_[lr]\./],
     objectNames: ['pelvis', 'spine_01', 'thigh_l'],
@@ -225,7 +225,7 @@ export const unityHumanoidPreset: RigPreset = {
   prefixStrip: [/^Armature\|/],
   boneMap: UNITY_HUMANOID_MAP,
   hipsNodeNames: ['Hips', 'Armature|Hips'],
-  rootMotionMode: 'preserve',
+  rootMotionMode: 'inPlace',
   isHandednessMirrored: true, // Unity is left-handed; FBX export usually keeps this
   detect: {
     objectNames: ['LeftUpperArm', 'RightUpperArm', 'UpperChest'],
@@ -288,7 +288,7 @@ export const bvhStandardPreset: RigPreset = {
   prefixStrip: [/^Character1_/, /^character_/],
   boneMap: BVH_STANDARD_MAP,
   hipsNodeNames: ['Hips', 'Bip01_Pelvis', 'hip'],
-  rootMotionMode: 'preserve',
+  rootMotionMode: 'inPlace',
   detect: {
     objectNames: ['LeftUpLeg', 'RightUpLeg', 'Bip01_Pelvis'],
   },
@@ -328,12 +328,13 @@ export const vroidPreset: RigPreset = {
   prefixStrip: [],
   boneMap: VROID_MAP,
   hipsNodeNames: ['J_Bip_C_Hips'],
-  rootMotionMode: 'preserve',
+  rootMotionMode: 'inPlace',
+  rotationMode: 'rest-offset',
   detect: {
     objectNames: ['J_Bip_C_Hips', 'J_Bip_L_UpperArm'],
     trackPatterns: [/^J_Bip_/],
   },
-  description: 'VRoid Studio internal naming (J_Bip_*). Useful for VRM-as-source animation.',
+  description: 'VRoid Studio internal naming (J_Bip_*). Uses hierarchical rest-delta because local axes can differ across VRM exports.',
 };
 
 const SMPL_MAP: Record<string, string> = {
@@ -368,7 +369,7 @@ export const smplPreset: RigPreset = {
   prefixStrip: [/^body_/, /^smpl_/i],
   boneMap: SMPL_MAP,
   hipsNodeNames: ['pelvis'],
-  rootMotionMode: 'preserve',
+  rootMotionMode: 'inPlace',
   detect: {
     objectNames: ['pelvis', 'left_collar', 'right_wrist'],
     trackPatterns: [/^left_(hip|knee|ankle)\./, /^right_(hip|knee|ankle)\./, /^left_collar\./],

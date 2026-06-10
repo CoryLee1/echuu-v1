@@ -17,5 +17,7 @@ export function remapAnimationToVrm(
   return result.clip;
 }
 
-export { allPresets, detectRigPreset, presetById } from './retarget';
-export type { RigPreset, RetargetReport } from './retarget';
+export { allPresets, presetById } from './retarget/presets';
+export { detectRigPreset } from './retarget/detect';
+export { pickBodyMotionClipIndex } from './retarget/motionLoader';
+export type { RigPreset, RetargetReport, RotationRetargetMode } from './retarget/types';

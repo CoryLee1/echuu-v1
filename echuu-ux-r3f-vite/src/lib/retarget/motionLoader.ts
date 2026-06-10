@@ -55,10 +55,50 @@ export async function loadMotion(url: string, format?: MotionFormat): Promise<Lo
   }
 }
 
+const BODY_CLIP_SKIP = /camera|t-?pose/i;
+const MIN_BODY_CLIP_DURATION = 1e-3;
+
+function clipHasBodyMotion(clip: THREE.AnimationClip) {
+  if (clip.duration < MIN_BODY_CLIP_DURATION) return false;
+  const quatTrack = clip.tracks.find((track) => track.name.endsWith('.quaternion'));
+  if (!quatTrack?.times?.length) return false;
+  return quatTrack.times.length >= 2 || clip.duration >= MIN_BODY_CLIP_DURATION;
+}
+
+/** Pick the skeleton body clip from multi-stack FBX/GLB (Blender exports). */
+export function pickBodyMotionClipIndex(clips: THREE.AnimationClip[]): number | undefined {
+  if (!clips?.length) return undefined;
+
+  const baseCandidates = clips
+    .map((clip, index) => ({ clip, index }))
+    .filter(({ clip }) => !BODY_CLIP_SKIP.test(clip.name))
+    .filter(({ clip }) => clip.tracks.some((track) => track.name.endsWith('.quaternion')));
+
+  if (!baseCandidates.length) return 0;
+
+  let candidates = baseCandidates.filter(({ clip }) => clipHasBodyMotion(clip));
+  if (!candidates.length) candidates = baseCandidates;
+
+  // Prefer the longest body clip — e.g. step2.fbx `step2|ArmatureAction` (2.5s),
+  // not zero-length stubs or shorter Armature.001Action takes.
+  candidates.sort((a, b) => {
+    if (b.clip.duration !== a.clip.duration) return b.clip.duration - a.clip.duration;
+    const quatCount = (clip: THREE.AnimationClip) =>
+      clip.tracks.filter((track) => track.name.endsWith('.quaternion')).length;
+    if (quatCount(b.clip) !== quatCount(a.clip)) return quatCount(b.clip) - quatCount(a.clip);
+    const nameScore = (name: string) => (/\|ArmatureAction$/i.test(name) || /^ArmatureAction$/i.test(name) ? 1 : 0);
+    return nameScore(b.clip.name) - nameScore(a.clip.name);
+  });
+
+  return candidates[0].index;
+}
+
 async function loadFbx(url: string): Promise<LoadedMotion> {
   const loader = new FBXLoader();
   const root = await loader.loadAsync(url);
-  const clip = root.animations?.[0];
+  const clipIndex = pickBodyMotionClipIndex(root.animations ?? []);
+  const clip =
+    (typeof clipIndex === 'number' ? root.animations?.[clipIndex] : undefined) ?? root.animations?.[0];
   if (!clip) throw new Error(`FBX "${url}" has no animations`);
   return { clip, source: root, preTargeted: false, format: 'fbx' };
 }
