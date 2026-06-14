@@ -42,6 +42,36 @@ This lifecycle prevents the classic "the more I switch clips, the more twisted t
 - Compute source world deltas only after this calibration frame is applied.
 - If there is no calibration clip, report `restPoseSource: firstFrameFallback` or equivalent and treat the result as lower confidence.
 
+## VRoid Studio Unity Humanoid to VRMA Export
+
+VRoid Studio `data.unity3d` animation clips can be Unity Humanoid muscle clips (`m_MuscleClip`). Do not try to decode these with ad hoc Python quaternion parsing. Use Unity's `Animator` / `PlayableGraph` to evaluate the clip on a humanoid VRM, then use UniVRM's `VrmAnimationExporter` to record VRMA frames.
+
+When batch-exporting many clips, treat every clip as a fresh bake:
+
+1. Load one humanoid VRM and strip renderers if only skeleton animation is needed.
+2. Capture all local transforms immediately after the VRM is loaded and normalized.
+3. Before each clip, restore the transform snapshot, call `animator.Rebind()`, `animator.Update(0f)`, then restore the snapshot again.
+4. Create a fresh manual `PlayableGraph` and `AnimationClipPlayable` for the clip.
+5. Call `graph.Play()`, then for each frame set `clipPlayable.SetTime(t)`, call `graph.Evaluate()`, and record `vrma.AddFrame(...)`.
+6. Destroy the graph in `finally`, restore the snapshot, and repeat the same restore/rebind/restore after the export.
+7. Preserve source subdirectories in output paths because different folders can contain clips with the same internal name.
+
+If a VRMA validates structurally but a known pose is visually wrong, suspect exporter state pollution before changing browser-side VRMA binding. In the Oshi/Echuu VRoid Studio 2.4.1 case, `yay.vrma` first rendered as one arm high and one arm folded; restoring the target skeleton around every Unity export fixed it, and the same file then rendered as the expected raised-arm V/Y pose via `createVRMAnimationClip`.
+
+Use sentinel exports before publishing all files:
+
+```powershell
+$env:VRMA_RUN='all'
+$env:VRMA_OUT='E:\vroid_extract\vrma_probe_restored'
+$env:VRMA_FILTER='Resources/animations/pv/female/yay;Resources/animations/defaultposes/VRoid_F00_DefaultPose;Resources/animations/VRoid_UMA_APose;AnimationClip/VRoid_F00_DefaultPose'
+& 'C:\Program Files\Unity\Hub\Editor\2022.3.17f1\Editor\Unity.exe' -batchmode -nographics -projectPath 'E:\vroid_extract\UnityVRMA' -logFile 'E:\vroid_extract\unity_probe_restored.log'
+```
+
+Only publish after both checks pass:
+
+- Structural validation: every file has VRMC_vrm_animation data, expected humanoid bone channels, duration, and moving/static classification.
+- Browser visual validation: render sentinel clips through the real app path (`createVRMAnimationClip`), sample known timestamps such as `yay` at `0.85s`, and compare to the expected pose.
+
 ## Quaternion Retarget Pattern
 
 For cross-rig rest-offset retargeting, sample the animated source world rotation, compare it to the calibrated source rest world rotation, then apply that delta in target rest space.

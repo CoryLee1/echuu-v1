@@ -7,6 +7,7 @@ import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { DEFAULT_CHARACTER_MODELS } from '../../data/characterModels';
+import { VROID_ANIMATIONS, VROID_POSES } from '../../data/vroidAnimations';
 import { publicUrl } from '../../lib/publicUrl';
 import {
   bakeMotionForVrm,
@@ -29,6 +30,37 @@ type MotionSource = {
   url: string;
   format: MotionFormat;
 };
+
+const VROID_DISPLAY_NAMES: Record<string, string> = {
+  DAMAGED00: 'Damaged 0',
+  DAMAGED01: 'Damaged 1',
+  Hub_laugh01: 'Laughing',
+  REFLESH00: 'Tired',
+  SLIDE00: 'Sliding',
+  WIN00: 'Victory',
+  emote_hey: 'Hey!',
+  UMATOBI00: 'Vaulting Horse',
+};
+
+function vroidDisplayName(name: string) {
+  const displayName = VROID_DISPLAY_NAMES[name];
+  return displayName ? `${displayName} (${name})` : name;
+}
+
+const VROID_MOTION_SOURCES: MotionSource[] = [
+  ...VROID_ANIMATIONS.map((item) => ({
+    id: `vroid-animation-${item.id}`,
+    label: `VRoid 动作: ${vroidDisplayName(item.name)}`,
+    url: item.url,
+    format: 'vrma' as const,
+  })),
+  ...VROID_POSES.map((item) => ({
+    id: `vroid-pose-${item.id}`,
+    label: `VRoid 姿势: ${vroidDisplayName(item.name)}`,
+    url: item.url,
+    format: 'vrma' as const,
+  })),
+];
 
 // Motion sources are data-driven — NOT hardcoded to "FBX → VRM". Each source
 // declares its own format and the right pipeline is picked from it (FBX/BVH/GLTF
@@ -64,6 +96,7 @@ const MOTION_SOURCES: MotionSource[] = [
     url: publicUrl('assets/animation/guidance2.vrma'),
     format: 'vrma',
   },
+  ...VROID_MOTION_SOURCES,
 ];
 
 const AUTO_CLIP = -1;

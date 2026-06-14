@@ -4,6 +4,7 @@ export const CAROUSEL_OFFSETS = [-2, -1, 0, 1, 2] as const;
 export const CAROUSEL_BODY_HEIGHT = 1.72;
 export const CAROUSEL_SLOT_SPACING = 1.28;
 export const CAROUSEL_STAGE_LIFT = 0.62;
+export const CAROUSEL_SCREEN_DROP = -1.45;
 export const CENTER_SLOT_LIFT = 0.18;
 export const CENTER_SLOT_SCALE = 1.74;
 export const WING_NEAR_SCALE = 0.84;

@@ -57,8 +57,8 @@ export const ObCharacterThumbRail = memo(function ObCharacterThumbRail({
             const isLoading = loading[character.id];
             const isActive = index === selected;
             const distance = Math.min(Math.abs(index - selected), 4);
-            const visualScale = isActive ? 1.16 : distance === 1 ? 1.02 : distance === 2 ? 0.9 : 0.78;
-            const visualOpacity = isActive ? 1 : distance === 1 ? 0.86 : distance === 2 ? 0.68 : 0.5;
+            const visualOpacity = isActive ? 1 : distance === 1 ? 0.9 : distance === 2 ? 0.72 : 0.54;
+            const visualY = isActive ? 0 : distance >= 3 ? 8 : 0;
             return (
               <motion.button
                 key={character.id}
@@ -70,9 +70,9 @@ export const ObCharacterThumbRail = memo(function ObCharacterThumbRail({
                 onClick={() => onSelect(index)}
                 aria-label={character.name}
                 aria-pressed={isActive}
-                whileHover={reducedMotion ? undefined : { scale: isActive ? 1.18 : 1.08, opacity: 1 }}
-                whileTap={reducedMotion ? undefined : { scale: 0.95 }}
-                animate={reducedMotion ? undefined : { scale: visualScale, opacity: visualOpacity }}
+                whileHover={reducedMotion ? undefined : { opacity: 1, y: 0 }}
+                whileTap={reducedMotion ? undefined : { scale: 0.97 }}
+                animate={reducedMotion ? undefined : { scale: 1, opacity: visualOpacity, y: visualY }}
                 transition={obThumbSpring}
               >
                 {thumb ? (

@@ -8,16 +8,19 @@ import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { pickBodyMotionClipIndex } from '../../lib/vrmRetarget';
 import { remapAnimationToVrm as remapMotionWithReport } from '../../lib/retarget';
+import { bakeMotionForVrm, loadMotion, type LoadedMotion } from '../../lib/retarget/motionLoader';
 import { remapMixamoAnimationToVrm } from '../../lib/retarget/legacyMixamo';
 import { computeAvatarNormalization } from '../lab/viewport/avatarNormalization';
 import { applyLayerEffect, isMesh, restoreOriginalMaterials } from '../lab/viewport/layerEffectMaterial';
 import {
+  ONBOARDING_STEP2_GUIDANCE_MIRROR_X,
   ONBOARDING_STEP2_GUIDANCE_URL,
   ONBOARDING_STEP3_TOPIC_URL,
   type OnboardingCharacter,
 } from '../../data/onboarding';
 import {
   CAROUSEL_OFFSETS,
+  CAROUSEL_SCREEN_DROP,
   CAROUSEL_SLOT_SPACING,
   CAROUSEL_STAGE_LIFT,
   CENTER_BACKDROP_SCALE_XY,
@@ -36,9 +39,10 @@ import {
   carouselCameraFrame,
   easeInOutCubic,
   lerpCameraFrame,
+  type CameraFrame,
 } from './onboardingSceneCamera';
 
-export type OnboardingScenePhase = 'carousel' | 'guidance' | 'portrait' | 'topic';
+export type OnboardingScenePhase = 'carousel' | 'guidance' | 'portrait' | 'topicTransition' | 'topic';
 
 type LocalTransformSnapshot = {
   object: THREE.Object3D;
@@ -230,7 +234,31 @@ function faceCameraFrameFromBounds(
 }
 
 function personaCameraFrameFromBounds(root: THREE.Object3D, vrm: VRM) {
-  return faceCameraFrameFromBounds(root, vrm, 'persona');
+  const box = computeMeshBounds(root);
+  const size = box.getSize(new THREE.Vector3());
+  const center = box.getCenter(new THREE.Vector3());
+  const head = vrm.humanoid?.getNormalizedBoneNode(VRMHumanBoneName.Head);
+  const chest = vrm.humanoid?.getNormalizedBoneNode(VRMHumanBoneName.UpperChest)
+    ?? vrm.humanoid?.getNormalizedBoneNode(VRMHumanBoneName.Chest);
+  const headPosition = head
+    ? head.getWorldPosition(new THREE.Vector3())
+    : new THREE.Vector3(center.x, box.max.y - size.y * 0.18, center.z);
+  const chestPosition = chest
+    ? chest.getWorldPosition(new THREE.Vector3())
+    : new THREE.Vector3(center.x, box.max.y - size.y * 0.4, center.z);
+  const lookAt = headPosition.clone().lerp(chestPosition, 0.1);
+  const fov = 25;
+  const fovRad = THREE.MathUtils.degToRad(fov);
+  const visibleHeight = Math.max(size.y * 0.46, 0.68);
+  const distance = visibleHeight / 2 / Math.tan(fovRad / 2);
+
+  return {
+    position: lookAt.clone().add(new THREE.Vector3(-size.x * 0.08, size.y * 0.68, distance * 0.48)),
+    lookAt: lookAt.clone().add(new THREE.Vector3(-size.x * 0.04, -size.y * 0.04, 0)),
+    fov,
+    near: 0.01,
+    far: 100,
+  };
 }
 
 function topicCameraFrameFromBounds(root: THREE.Object3D, vrm: VRM) {
@@ -251,12 +279,31 @@ function scopedAssetUrl(url: string, scope: string) {
   return `${url}${url.includes('?') ? '&' : '?'}obScope=${encodeURIComponent(scope)}`;
 }
 
-/** 与 Oshi Stage 相同 pipeline，仅多一步 pickBodyMotionClipIndex。 */
-function remapOnboardingMotionToVrm(
+/** 与 Oshi Stage 相同 pipeline；VRMA 直绑，FBX/BVH/GLB 仍走 retarget kernel。 */
+function bakeOnboardingMotionToVrm(
   vrm: VRM,
-  source: THREE.Object3D & { animations?: THREE.AnimationClip[] },
+  motion: LoadedMotion,
   label: string,
 ) {
+  if (motion.preTargeted) {
+    const { clip, report } = bakeMotionForVrm(motion, vrm as never, { includeLookAt: false });
+    if (import.meta.env.DEV) {
+      if (!clip) {
+        console.warn(`[onboarding ${label}] VRMA bake failed`, report);
+      } else {
+        console.debug(`[onboarding ${label}] VRMA bake ok`, {
+          clipName: report?.clipName ?? clip.name,
+          clipDuration: clip.duration,
+          mappedTracks: report?.mappedTracks ?? clip.tracks.length,
+          rawTracks: report?.rawTracks ?? clip.tracks.length,
+        });
+      }
+    }
+    return clip;
+  }
+
+  const source = motion.source;
+  if (!source) return null;
   const clips = source.animations ?? [];
   const clipIndex = pickBodyMotionClipIndex(clips);
   const { clip, report } = remapMotionWithReport(
@@ -516,7 +563,7 @@ function CarouselScene({
   }, [aspect, camera, selected]);
 
   return (
-    <group position={[0, CAROUSEL_STAGE_LIFT, 0]}>
+    <group position={[0, CAROUSEL_STAGE_LIFT + CAROUSEL_SCREEN_DROP, 0]}>
       <ambientLight intensity={1.3} />
       <directionalLight position={[0, 3.2, 4.5]} intensity={1.5} />
       <directionalLight position={[-2.4, 2.2, 3.2]} intensity={0.55} color="#cfe9ff" />
@@ -554,23 +601,24 @@ function FocusedCharacterStage({
   onGuidanceComplete,
 }: {
   vrmUrl: string;
-  phase: 'guidance' | 'portrait' | 'topic';
+  phase: 'guidance' | 'portrait' | 'topicTransition' | 'topic';
   onGuidanceComplete: () => void;
 }) {
   const gltf = useLoader(GLTFLoader, vrmUrl, (loader) => {
     loader.register((parser) => new VRMLoaderPlugin(parser));
   });
-  const step2Fbx = useLoader(FBXLoader, ONBOARDING_STEP2_GUIDANCE_URL);
-  const step3Fbx = useLoader(FBXLoader, ONBOARDING_STEP3_TOPIC_URL);
   const vrm = (gltf as { userData: { vrm: VRM } }).userData.vrm;
   const groupRef = useRef<THREE.Group>(null);
   const mixerRef = useRef<THREE.AnimationMixer | null>(null);
   const actionRef = useRef<THREE.AnimationAction | null>(null);
   const activeClipRef = useRef<THREE.AnimationClip | null>(null);
   const durationRef = useRef(1);
+  const guidanceElapsedRef = useRef(0);
   const guidanceDoneRef = useRef(phase === 'portrait');
   const portraitFrameRef = useRef<ReturnType<typeof personaCameraFrameFromBounds> | null>(null);
   const topicFrameRef = useRef<ReturnType<typeof topicCameraFrameFromBounds> | null>(null);
+  const topicTransitionElapsedRef = useRef(0);
+  const topicTransitionFromFrameRef = useRef<CameraFrame | null>(null);
   const restPoseRef = useRef<LocalTransformSnapshot[] | null>(null);
   const topicSilhouetteRef = useRef<THREE.Object3D | null>(null);
   const topicSilhouetteGroupRef = useRef<THREE.Group>(null);
@@ -582,7 +630,9 @@ function FocusedCharacterStage({
   const aspect = size.width / Math.max(size.height, 1);
   const [offset, setOffset] = useState<[number, number, number]>([0, 0, 0]);
   const [topicSilhouetteScene, setTopicSilhouetteScene] = useState<THREE.Object3D | null>(null);
-  const carouselStageY = CAROUSEL_STAGE_LIFT + CENTER_SLOT_LIFT;
+  const [step2Motion, setStep2Motion] = useState<LoadedMotion | null>(null);
+  const [step3Motion, setStep3Motion] = useState<LoadedMotion | null>(null);
+  const carouselStageY = CAROUSEL_STAGE_LIFT + CENTER_SLOT_LIFT + CAROUSEL_SCREEN_DROP;
 
   const resolvePortraitFrame = () => {
     const root = innerGroupRef.current;
@@ -620,12 +670,13 @@ function FocusedCharacterStage({
   };
 
   const startMotion = (
-    source: THREE.Object3D & { animations?: THREE.AnimationClip[] },
+    motion: LoadedMotion | null,
     label: string,
     loop: typeof THREE.LoopOnce | typeof THREE.LoopRepeat | typeof THREE.LoopPingPong,
     freezeAtEnd = false,
     freezeProgress = 1,
   ) => {
+    if (!motion) return null;
     cleanupMotion(true);
     initGuidanceVrm(vrm);
     restoreLocalTransforms(restPoseRef.current);
@@ -634,11 +685,12 @@ function FocusedCharacterStage({
 
     const mixer = new THREE.AnimationMixer(vrm.scene);
     mixerRef.current = mixer;
-    const clip = remapOnboardingMotionToVrm(vrm, source, label);
+    const clip = bakeOnboardingMotionToVrm(vrm, motion, label);
     if (!clip) return null;
 
     activeClipRef.current = clip;
-    durationRef.current = Math.max(clip.duration, 0.001);
+    const transitionMinimum = label === 'step2' ? 0.92 : 0.001;
+    durationRef.current = Math.max(clip.duration, transitionMinimum);
     const action = mixer.clipAction(clip);
     action.loop = loop;
     action.clampWhenFinished = true;
@@ -666,6 +718,40 @@ function FocusedCharacterStage({
   }, [vrm]);
 
   useEffect(() => {
+    let cancelled = false;
+    loadMotion(ONBOARDING_STEP2_GUIDANCE_URL)
+      .then((motion) => {
+        if (!cancelled) setStep2Motion(motion);
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          setStep2Motion(null);
+          console.warn('[onboarding step2] motion load failed', error);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    loadMotion(ONBOARDING_STEP3_TOPIC_URL)
+      .then((motion) => {
+        if (!cancelled) setStep3Motion(motion);
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          setStep3Motion(null);
+          console.warn('[onboarding step3] motion load failed', error);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
     portraitFrameRef.current = resolvePortraitFrame();
     topicFrameRef.current = resolveTopicFrame();
   }, [offset, vrm]);
@@ -674,30 +760,34 @@ function FocusedCharacterStage({
     if (phase !== 'guidance') return;
 
     guidanceDoneRef.current = false;
-    const action = startMotion(step2Fbx, 'step2', THREE.LoopOnce);
+    guidanceElapsedRef.current = 0;
+    if (!step2Motion) return;
+    const action = startMotion(step2Motion, 'step2', THREE.LoopOnce);
     if (!action) {
       onGuidanceComplete();
       return;
     }
     return () => cleanupMotion(false);
-  }, [onGuidanceComplete, phase, step2Fbx, vrm]);
+  }, [onGuidanceComplete, phase, step2Motion, vrm]);
 
   useEffect(() => {
     if (phase !== 'portrait') return;
-    startMotion(step2Fbx, 'step2-hold', THREE.LoopOnce, true);
+    if (!step2Motion) return;
+    startMotion(step2Motion, 'step2-hold', THREE.LoopOnce, true);
     guidanceDoneRef.current = true;
     return () => cleanupMotion(false);
-  }, [phase, step2Fbx, vrm]);
+  }, [phase, step2Motion, vrm]);
 
   useEffect(() => {
-    if (phase !== 'topic') return;
-    startMotion(step3Fbx, 'step3-topic', THREE.LoopOnce, true, 0.92);
+    if (phase !== 'topic' && phase !== 'topicTransition') return;
+    if (!step3Motion) return;
+    startMotion(step3Motion, 'step3-topic', THREE.LoopOnce, true, 0.92);
     guidanceDoneRef.current = true;
     return () => cleanupMotion(false);
-  }, [phase, step3Fbx, vrm]);
+  }, [phase, step3Motion, vrm]);
 
   useEffect(() => {
-    if (phase !== 'topic') {
+    if (phase !== 'topic' && phase !== 'topicTransition') {
       setTopicSilhouetteScene(null);
       topicSilhouetteRef.current = null;
       return;
@@ -722,6 +812,14 @@ function FocusedCharacterStage({
       setTopicSilhouetteScene(null);
     };
   }, [phase, vrm]);
+
+  useEffect(() => {
+    if (phase !== 'topicTransition') return;
+    topicTransitionElapsedRef.current = 0;
+    topicTransitionFromFrameRef.current =
+      portraitFrameRef.current ?? resolvePortraitFrame() ?? carouselCameraFrame(aspect);
+    topicFrameRef.current = resolveTopicFrame() ?? topicFrameRef.current;
+  }, [aspect, phase, vrm]);
 
   useEffect(
     () => () => {
@@ -759,7 +857,9 @@ function FocusedCharacterStage({
       vrm.update(delta);
 
       const duration = Math.max(durationRef.current, 0.001);
-      const progress = easeInOutCubic(Math.min(action.time / duration, 1));
+      guidanceElapsedRef.current += delta;
+      const rawProgress = Math.min(guidanceElapsedRef.current / duration, 1);
+      const progress = easeInOutCubic(rawProgress);
       const stageScale = THREE.MathUtils.lerp(CENTER_SLOT_SCALE, 1, progress);
       const stageY = THREE.MathUtils.lerp(carouselStageY, 0, progress);
       group.scale.setScalar(stageScale);
@@ -776,7 +876,7 @@ function FocusedCharacterStage({
         progress,
       );
 
-      if (action.time >= duration - 0.02 && !guidanceDoneRef.current) {
+      if (rawProgress >= 1 && !guidanceDoneRef.current) {
         guidanceDoneRef.current = true;
         onGuidanceComplete();
       }
@@ -784,20 +884,26 @@ function FocusedCharacterStage({
     }
 
     const t = state.clock.elapsedTime;
-    if (phase === 'topic') {
+    if (phase === 'topic' || phase === 'topicTransition') {
+      const isTopicTransition = phase === 'topicTransition';
+      if (isTopicTransition) topicTransitionElapsedRef.current += delta;
+      const topicProgress = isTopicTransition
+        ? easeInOutCubic(Math.min(topicTransitionElapsedRef.current / 0.92, 1))
+        : 1;
       mixerRef.current?.update(0);
-      group.scale.setScalar(1.18);
-      group.position.x = -0.08;
-      group.position.y = Math.sin(t * 1.05) * 0.008;
+      group.scale.setScalar(THREE.MathUtils.lerp(1, 1.18, topicProgress));
+      group.position.x = THREE.MathUtils.lerp(0, -0.08, topicProgress);
+      group.position.y = Math.sin(t * 1.05) * 0.008 * topicProgress;
       group.rotation.y = 0;
       topicFrameRef.current = resolveTopicFrame() ?? topicFrameRef.current;
       const target = topicFrameRef.current ?? portraitFrameRef.current ?? resolvePortraitFrame();
       if (target) {
+        const from = topicTransitionFromFrameRef.current ?? portraitFrameRef.current ?? target;
         lerpCameraFrame(
           camera as THREE.PerspectiveCamera,
+          from,
           target,
-          target,
-          1,
+          topicProgress,
         );
       }
       const silhouette = topicSilhouetteRef.current;
@@ -836,6 +942,10 @@ function FocusedCharacterStage({
       group.scale.setScalar(1.18);
       group.position.x = -0.08;
       group.position.y = 0;
+    } else if (phase === 'topicTransition') {
+      group.scale.setScalar(1);
+      group.position.x = 0;
+      group.position.y = 0;
     } else {
       group.scale.setScalar(CENTER_SLOT_SCALE);
       group.position.x = 0;
@@ -849,12 +959,16 @@ function FocusedCharacterStage({
       <ambientLight intensity={phase === 'guidance' ? 1.3 : 1.15} />
       <directionalLight position={[0, 3.2, 4.5]} intensity={phase === 'guidance' ? 1.5 : 1.35} />
       <directionalLight position={[-2.4, 2.2, 3.2]} intensity={0.55} color="#cfe9ff" />
-      {phase === 'portrait' || phase === 'topic' ? (
+      {phase === 'portrait' || phase === 'topic' || phase === 'topicTransition' ? (
         <directionalLight position={[2.4, 3.2, 4]} intensity={1.35} />
       ) : (
         <directionalLight position={[2.4, 2.2, 3.2]} intensity={0.35} color="#fff4e8" />
       )}
-      <group position={offset} ref={innerGroupRef}>
+      <group
+        position={offset}
+        ref={innerGroupRef}
+        scale={ONBOARDING_STEP2_GUIDANCE_MIRROR_X && phase !== 'topic' && phase !== 'topicTransition' ? [-1, 1, 1] : [1, 1, 1]}
+      >
         <primitive object={vrm.scene} />
       </group>
       </group>
@@ -892,7 +1006,7 @@ function AvatarSceneContent({
     );
   }
 
-  if ((phase === 'guidance' || phase === 'portrait' || phase === 'topic') && selectedUrl) {
+  if ((phase === 'guidance' || phase === 'portrait' || phase === 'topicTransition' || phase === 'topic') && selectedUrl) {
     return (
       <FocusedCharacterStage
         vrmUrl={scopedAssetUrl(selectedUrl, 'focused')}

@@ -7,6 +7,7 @@ import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { publicUrl } from '@/lib/publicUrl';
 import { remapAnimationToVrm } from '@/lib/vrmRetarget';
+import { loadMotion, bakeMotionForVrm, detectMotionFormat, type LoadedMotion } from '@/lib/retarget/motionLoader';
 import type { AnimationItem, AvatarEffectMode, RenderSettings, RetargetReport, VrmBounds, VrmModelInfo } from '../domain/types';
 import { ensureCanonicalVrmFacing } from './avatarNormalization';
 import { NormalizedAvatarRoot } from './NormalizedAvatarRoot';
@@ -137,8 +138,35 @@ export function VrmActor({
   const gltf = useLoader(GLTFLoader, modelUrl, (loader) => {
     loader.register((parser) => new VRMLoaderPlugin(parser));
   });
-  const fbx = useLoader(FBXLoader, animation?.url ?? DEFAULT_FBX);
+  // Format-aware: VRMA binds directly to the VRM humanoid (createVRMAnimationClip),
+  // so it must NOT go through FBXLoader. Only feed FBX/BVH/GLTF urls to FBXLoader;
+  // for VRMA we load a placeholder FBX and bake the VRMA separately.
+  const isVrma = animation ? detectMotionFormat(animation.url) === 'vrma' : false;
+  const fbxUrl = animation && !isVrma ? animation.url : DEFAULT_FBX;
+  const fbx = useLoader(FBXLoader, fbxUrl);
   const vrm = (gltf as { userData: { vrm: VRM } }).userData.vrm;
+  const [vrmaMotion, setVrmaMotion] = useState<LoadedMotion | null>(null);
+
+  useEffect(() => {
+    if (!isVrma || !animation?.url) {
+      setVrmaMotion(null);
+      return;
+    }
+    let cancelled = false;
+    loadMotion(animation.url, 'vrma')
+      .then((motion) => {
+        if (!cancelled) setVrmaMotion(motion);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setVrmaMotion(null);
+          onReport({ rawTracks: 0, mappedTracks: 0, duration: 0, clipName: animation?.name ?? 'vrma', error: String(err) });
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [animation?.url, animation?.name, isVrma, onReport]);
   const mixerRef = useRef<THREE.AnimationMixer | null>(null);
   const actionRef = useRef<THREE.AnimationAction | null>(null);
   const actorRootRef = useRef<THREE.Group | null>(null);
@@ -167,19 +195,39 @@ export function VrmActor({
   }, [onBounds, onModelInfo, onVrmLoaded, vrm]);
 
   useEffect(() => {
-    if (!vrm || !fbx) return;
+    if (!vrm) return;
+    // For VRMA, wait until the async motion has loaded.
+    if (isVrma && !vrmaMotion) return;
+    if (!isVrma && !fbx) return;
     mixerRef.current?.stopAllAction();
     mixerRef.current = new THREE.AnimationMixer(vrm.scene);
 
-    const sourceClip = fbx.animations[0];
-    const clip = remapAnimationToVrm(vrm, fbx);
+    let clip: THREE.AnimationClip | null = null;
+    let sourceTracks = 0;
+    let sourceName = animation?.name ?? 'unknown';
+
+    if (isVrma && vrmaMotion) {
+      // VRMA binds directly to the VRM humanoid — no retarget kernel.
+      const baked = bakeMotionForVrm(vrmaMotion, vrm as never);
+      clip = baked.clip;
+      sourceTracks = baked.report?.rawTracks ?? clip?.tracks.length ?? 0;
+      sourceName = animation?.name ?? clip?.name ?? 'vrma';
+    } else if (fbx) {
+      const sourceClip = fbx.animations[0];
+      sourceTracks = sourceClip?.tracks?.length ?? 0;
+      sourceName = sourceClip?.name || animation?.name || 'unknown';
+      clip = remapAnimationToVrm(vrm, fbx);
+    }
+
     if (!clip) {
       onReport({
-        rawTracks: sourceClip?.tracks?.length ?? 0,
+        rawTracks: sourceTracks,
         mappedTracks: 0,
-        duration: sourceClip?.duration ?? 0,
-        clipName: sourceClip?.name ?? animation?.name ?? 'unknown',
-        error: 'No VRM tracks mapped. Check FBX rig naming or mapping table.',
+        duration: 0,
+        clipName: sourceName,
+        error: isVrma
+          ? 'VRMA bake produced no clip. Check the .vrma humanoid bones.'
+          : 'No VRM tracks mapped. Check FBX rig naming or mapping table.',
       });
       return;
     }
@@ -190,12 +238,12 @@ export function VrmActor({
     actionRef.current.enabled = true;
     actionRef.current.play();
     onReport({
-      rawTracks: sourceClip?.tracks?.length ?? 0,
+      rawTracks: sourceTracks,
       mappedTracks: clip.tracks.length,
       duration: clip.duration,
-      clipName: sourceClip?.name || animation?.name || clip.name,
+      clipName: sourceName || clip.name,
     });
-  }, [animation?.name, animation?.url, fbx, loop, onReport, restartSignal, vrm]);
+  }, [animation?.name, animation?.url, fbx, isVrma, vrmaMotion, loop, onReport, restartSignal, vrm]);
 
   useEffect(() => {
     if (actionRef.current) actionRef.current.paused = !playing;

@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { publicUrl } from '@/lib/publicUrl';
 import { DEFAULT_CHARACTER_ANIMATIONS } from '@/data/characterAnimations';
+import { VROID_ANIMATIONS, VROID_POSES } from '@/data/vroidAnimations';
 import { DEFAULT_CHARACTER_MODELS } from '@/data/characterModels';
 import { FLORAL_GLITCH_SOUND_EFFECTS } from '@/data/floralGlitchesSoundEffects';
 import type { AnimationItem, AudioItem, CameraAsset, CharacterItem, SceneAsset, ThumbnailMetadata } from '../domain/types';
@@ -8,7 +9,11 @@ import type { AnimationItem, AudioItem, CameraAsset, CharacterItem, SceneAsset, 
 const DEFAULT_HDR = publicUrl('assets/loading/HDR_IntoTheClouds__38_.HDR');
 
 const initialCharacters: CharacterItem[] = DEFAULT_CHARACTER_MODELS;
-const initialAnimations: AnimationItem[] = DEFAULT_CHARACTER_ANIMATIONS;
+const initialAnimations: AnimationItem[] = [
+  ...DEFAULT_CHARACTER_ANIMATIONS,
+  ...VROID_ANIMATIONS,
+  ...VROID_POSES,
+];
 const initialAudios: AudioItem[] = FLORAL_GLITCH_SOUND_EFFECTS;
 const initialCameras: CameraAsset[] = [
   { id: 'front', name: 'Front', origin: 'builtin', cameraMode: 'preset', cameraPreset: 'front', durationFrames: 60, fps: 30 },

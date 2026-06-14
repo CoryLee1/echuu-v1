@@ -1,5 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, Mic, Pencil, Play, Sparkles, Upload, WandSparkles } from 'lucide-react';
+import {
+  layoutNextLineRange,
+  materializeLineRange,
+  prepareWithSegments,
+  type LayoutCursor,
+} from '@chenglou/pretext';
 import {
   ob,
   onboardingVoices,
@@ -8,6 +14,100 @@ import {
   backgroundTemplates,
   backgroundContinuations,
 } from '../../data/onboarding';
+
+type WrappedTextShape = 'persona' | 'background';
+
+function getWrappedTextSlot(shape: WrappedTextShape, y: number, width: number, height: number, lineHeight: number) {
+  const rowCenterY = y + lineHeight * 0.55;
+  const centerY = shape === 'background' ? height * 0.44 : height * 0.42;
+  const radiusY = shape === 'background' ? height * 0.72 : height * 0.76;
+  const normalizedY = (rowCenterY - centerY) / radiusY;
+  const ellipseScale = Math.sqrt(Math.max(0, 1 - normalizedY * normalizedY));
+
+  const baseInset = shape === 'background' ? width * 0.03 : width * 0.02;
+  const maxHalfWidth = width * (shape === 'background' ? 0.48 : 0.5);
+  let slotWidth = maxHalfWidth * 2 * ellipseScale - baseInset * 2;
+  let x = width * 0.5 - slotWidth * 0.5;
+
+  if (shape === 'persona' && y < lineHeight * 1.25) {
+    x += width * 0.04;
+    slotWidth -= width * 0.08;
+  }
+
+  if (shape === 'background' && y < lineHeight * 0.75) {
+    x += width * 0.05;
+    slotWidth -= width * 0.1;
+  }
+
+  return {
+    x: Math.max(0, x),
+    width: Math.max(24, Math.min(width, slotWidth)),
+  };
+}
+
+function ShapeWrappedText({ value, shape }: { value: string; shape: WrappedTextShape }) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [box, setBox] = useState({ width: 0, height: 0 });
+  const lineHeight = 19.5;
+  const font = '13px "MHTIROGLA", "MuseoModerno", sans-serif';
+
+  useEffect(() => {
+    const node = rootRef.current;
+    if (!node) return;
+    const update = () => {
+      const rect = node.getBoundingClientRect();
+      setBox({ width: rect.width, height: rect.height });
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+
+  const lines = useMemo(() => {
+    if (box.width <= 0 || box.height <= 0 || !value.trim()) return [];
+    const prepared = prepareWithSegments(value, font);
+    const nextLines: Array<{ text: string; x: number; y: number; width: number }> = [];
+    let cursor: LayoutCursor = { segmentIndex: 0, graphemeIndex: 0 };
+    let y = 0;
+
+    while (y + lineHeight <= box.height + 0.5) {
+      const slot = getWrappedTextSlot(shape, y, box.width, box.height, lineHeight);
+      const range = layoutNextLineRange(prepared, cursor, slot.width);
+      if (range === null) break;
+      const line = materializeLineRange(prepared, range);
+      nextLines.push({
+        text: line.text,
+        x: slot.x,
+        y,
+        width: slot.width,
+      });
+      cursor = range.end;
+      y += lineHeight;
+    }
+
+    return nextLines;
+  }, [box.height, box.width, shape, value]);
+
+  return (
+    <div ref={rootRef} className={`ob-cloud-text-wrap ob-cloud-text-wrap--${shape}`} aria-label={value} title={value}>
+      {lines.map((line, index) => (
+        <span
+          key={`${index}-${line.text}`}
+          className="ob-cloud-text-line"
+          style={{
+            left: line.x,
+            top: line.y,
+            width: line.width,
+            lineHeight: `${lineHeight}px`,
+          }}
+        >
+          {line.text}
+        </span>
+      ))}
+    </div>
+  );
+}
 
 /** 声音预览面板：列表格式，每行可点击切换 + 试听（mock，无真实音频）。 */
 function VoicePanel({ voiceId, onVoice }: { voiceId: string; onVoice: (id: string) => void }) {
@@ -95,12 +195,14 @@ function EditableField({
   onChange,
   templates,
   continuations,
+  shape,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   templates: string[];
   continuations: string[];
+  shape: WrappedTextShape;
 }) {
   const [editing, setEditing] = useState(false);
   const [templatesOpen, setTemplatesOpen] = useState(false);
@@ -139,7 +241,7 @@ function EditableField({
           onChange={(event) => onChange(event.target.value)}
         />
       ) : (
-        <p className="ob-cloud-text">{value}</p>
+        <ShapeWrappedText value={value} shape={shape} />
       )}
 
       {editing ? (
@@ -236,6 +338,7 @@ export function StepPersona({
             onChange={onPersona}
             templates={personaTemplates}
             continuations={personaContinuations}
+            shape="persona"
           />
         </div>
       </div>
@@ -250,6 +353,7 @@ export function StepPersona({
             onChange={onBackground}
             templates={backgroundTemplates}
             continuations={backgroundContinuations}
+            shape="background"
           />
         </div>
       </div>

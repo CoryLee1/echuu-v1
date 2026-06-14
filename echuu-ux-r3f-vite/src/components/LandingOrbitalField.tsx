@@ -3,6 +3,7 @@ import { memo, useEffect, useMemo, useRef, useState, type MutableRefObject } fro
 import * as THREE from 'three';
 import { LANDING_HERO_FIGMA_1146 } from '../data/landingHeroAssets';
 import { OrbitalDrawRing } from './OrbitalDrawRing';
+import { LandingHeroVrm } from './LandingHeroVrm';
 import {
   getOrbitalIntroProgress,
   LANDING_ORBITAL_ELLIPSES,
@@ -209,7 +210,6 @@ export const LandingOrbitalField = memo(function LandingOrbitalField({
   onLeftAction,
   onRightAction,
   showCharacter = true,
-  characterSrc = LANDING_HERO_FIGMA_1146.characterFigure,
   ellipseLeftSrc = LANDING_HERO_FIGMA_1146.ellipseLeft,
   ellipseRightSrc = LANDING_HERO_FIGMA_1146.ellipseLeft,
   ellipseCenterFillSrc = LANDING_HERO_FIGMA_1146.ellipseCenterB,
@@ -326,8 +326,8 @@ export const LandingOrbitalField = memo(function LandingOrbitalField({
             alt=""
             aria-hidden
           />
-          {showCharacter && characterSrc ? (
-            <img className="hero-vrm-silhouette" src={characterSrc} alt="" />
+          {showCharacter ? (
+            <LandingHeroVrm className="hero-vrm-silhouette landing-hero-vrm--home" variant="home" tone="dark" />
           ) : null}
           <OrbitalDrawRing
             className="landing-orbital-static-ring landing-orbital-static-ring--center"

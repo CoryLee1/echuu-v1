@@ -1,0 +1,905 @@
+[
+ {
+  "rel": "AnimationClip/ExpanderCollapsed.vrma",
+  "name": "ExpanderCollapsed",
+  "group": "pose",
+  "duration": 1.0,
+  "frames": 61
+ },
+ {
+  "rel": "AnimationClip/ExpanderExpanded.vrma",
+  "name": "ExpanderExpanded",
+  "group": "pose",
+  "duration": 1.0,
+  "frames": 61
+ },
+ {
+  "rel": "AnimationClip/GroupTransformCollapsed.vrma",
+  "name": "GroupTransformCollapsed",
+  "group": "pose",
+  "duration": 1.0,
+  "frames": 61
+ },
+ {
+  "rel": "AnimationClip/GroupTransformExpanded.vrma",
+  "name": "GroupTransformExpanded",
+  "group": "pose",
+  "duration": 1.0,
+  "frames": 61
+ },
+ {
+  "rel": "AnimationClip/L_Hand_Gao.vrma",
+  "name": "L_Hand_Gao",
+  "group": "pose",
+  "duration": 0.042,
+  "frames": 2
+ },
+ {
+  "rel": "AnimationClip/L_Hand_Good.vrma",
+  "name": "L_Hand_Good",
+  "group": "pose",
+  "duration": 0.042,
+  "frames": 2
+ },
+ {
+  "rel": "AnimationClip/L_Hand_Grip.vrma",
+  "name": "L_Hand_Grip",
+  "group": "pose",
+  "duration": 0.042,
+  "frames": 2
+ },
+ {
+  "rel": "AnimationClip/L_Hand_Natural.vrma",
+  "name": "L_Hand_Natural",
+  "group": "pose",
+  "duration": 0.042,
+  "frames": 2
+ },
+ {
+  "rel": "AnimationClip/L_Hand_Open.vrma",
+  "name": "L_Hand_Open",
+  "group": "pose",
+  "duration": 0.042,
+  "frames": 2
+ },
+ {
+  "rel": "AnimationClip/L_Hand_Open_Index.vrma",
+  "name": "L_Hand_Open_Index",
+  "group": "pose",
+  "duration": 0.042,
+  "frames": 2
+ },
+ {
+  "rel": "AnimationClip/L_Hand_Open_V.vrma",
+  "name": "L_Hand_Open_V",
+  "group": "pose",
+  "duration": 0.042,
+  "frames": 2
+ },
+ {
+  "rel": "AnimationClip/Take 001.vrma",
+  "name": "Take 001",
+  "group": "pose",
+  "duration": 2.0,
+  "frames": 121
+ },
+ {
+  "rel": "AnimationClip/Take 001_0.vrma",
+  "name": "Take 001_0",
+  "group": "pose",
+  "duration": 2.0,
+  "frames": 121
+ },
+ {
+  "rel": "AnimationClip/VRoid_F00_DefaultPose.vrma",
+  "name": "VRoid_F00_DefaultPose",
+  "group": "pose",
+  "duration": 0.0,
+  "frames": 2
+ },
+ {
+  "rel": "AnimationClip/VRoid_M00_DefaultPose.vrma",
+  "name": "VRoid_M00_DefaultPose",
+  "group": "pose",
+  "duration": 1.0,
+  "frames": 61
+ },
+ {
+  "rel": "AnimationClip/change_bottoms_m.vrma",
+  "name": "change_bottoms_m",
+  "group": "animation",
+  "duration": 4.017,
+  "frames": 242
+ },
+ {
+  "rel": "AnimationClip/change_bottoms_w.vrma",
+  "name": "change_bottoms_w",
+  "group": "animation",
+  "duration": 4.017,
+  "frames": 242
+ },
+ {
+  "rel": "AnimationClip/change_shoes_m.vrma",
+  "name": "change_shoes_m",
+  "group": "animation",
+  "duration": 4.017,
+  "frames": 242
+ },
+ {
+  "rel": "AnimationClip/change_shoes_w.vrma",
+  "name": "change_shoes_w",
+  "group": "animation",
+  "duration": 4.017,
+  "frames": 242
+ },
+ {
+  "rel": "AnimationClip/change_tops_m.vrma",
+  "name": "change_tops_m",
+  "group": "animation",
+  "duration": 4.017,
+  "frames": 242
+ },
+ {
+  "rel": "AnimationClip/change_tops_w.vrma",
+  "name": "change_tops_w",
+  "group": "animation",
+  "duration": 4.017,
+  "frames": 242
+ },
+ {
+  "rel": "AnimationClip/change_wait_m.vrma",
+  "name": "change_wait_m",
+  "group": "animation",
+  "duration": 2.017,
+  "frames": 122
+ },
+ {
+  "rel": "AnimationClip/change_wait_w.vrma",
+  "name": "change_wait_w",
+  "group": "animation",
+  "duration": 2.017,
+  "frames": 122
+ },
+ {
+  "rel": "AnimationClip/home_idling_001_m.vrma",
+  "name": "home_idling_001_m",
+  "group": "animation",
+  "duration": 6.017,
+  "frames": 362
+ },
+ {
+  "rel": "AnimationClip/home_idling_001_w.vrma",
+  "name": "home_idling_001_w",
+  "group": "animation",
+  "duration": 6.017,
+  "frames": 362
+ },
+ {
+  "rel": "AnimationClip/home_intro_m.vrma",
+  "name": "home_intro_m",
+  "group": "animation",
+  "duration": 3.667,
+  "frames": 221
+ },
+ {
+  "rel": "AnimationClip/home_intro_w.vrma",
+  "name": "home_intro_w",
+  "group": "animation",
+  "duration": 3.667,
+  "frames": 221
+ },
+ {
+  "rel": "AnimationClip/home_tap_m.vrma",
+  "name": "home_tap_m",
+  "group": "animation",
+  "duration": 4.017,
+  "frames": 242
+ },
+ {
+  "rel": "AnimationClip/home_tap_w.vrma",
+  "name": "home_tap_w",
+  "group": "animation",
+  "duration": 4.017,
+  "frames": 242
+ },
+ {
+  "rel": "AnimationClip/shot_aori.vrma",
+  "name": "shot_aori",
+  "group": "pose",
+  "duration": 0.017,
+  "frames": 2
+ },
+ {
+  "rel": "AnimationClip/shot_face_hand.vrma",
+  "name": "shot_face_hand",
+  "group": "pose",
+  "duration": 0.017,
+  "frames": 2
+ },
+ {
+  "rel": "AnimationClip/shot_fight.vrma",
+  "name": "shot_fight",
+  "group": "pose",
+  "duration": 0.017,
+  "frames": 2
+ },
+ {
+  "rel": "AnimationClip/shot_hair_up.vrma",
+  "name": "shot_hair_up",
+  "group": "pose",
+  "duration": 0.017,
+  "frames": 2
+ },
+ {
+  "rel": "AnimationClip/shot_hizidon.vrma",
+  "name": "shot_hizidon",
+  "group": "pose",
+  "duration": 0.017,
+  "frames": 2
+ },
+ {
+  "rel": "AnimationClip/shot_left_hand.vrma",
+  "name": "shot_left_hand",
+  "group": "pose",
+  "duration": 0.017,
+  "frames": 2
+ },
+ {
+  "rel": "AnimationClip/shot_newyear_kirarajump_a.vrma",
+  "name": "shot_newyear_kirarajump_a",
+  "group": "pose",
+  "duration": 0.0,
+  "frames": 2
+ },
+ {
+  "rel": "AnimationClip/shot_newyear_nezumi.vrma",
+  "name": "shot_newyear_nezumi",
+  "group": "pose",
+  "duration": 0.0,
+  "frames": 2
+ },
+ {
+  "rel": "AnimationClip/shot_nicely_stand.vrma",
+  "name": "shot_nicely_stand",
+  "group": "pose",
+  "duration": 0.017,
+  "frames": 2
+ },
+ {
+  "rel": "AnimationClip/shot_nose.vrma",
+  "name": "shot_nose",
+  "group": "pose",
+  "duration": 0.017,
+  "frames": 2
+ },
+ {
+  "rel": "AnimationClip/shot_question.vrma",
+  "name": "shot_question",
+  "group": "pose",
+  "duration": 0.017,
+  "frames": 2
+ },
+ {
+  "rel": "AnimationClip/shot_salute.vrma",
+  "name": "shot_salute",
+  "group": "pose",
+  "duration": 0.017,
+  "frames": 2
+ },
+ {
+  "rel": "AnimationClip/shot_sitting.vrma",
+  "name": "shot_sitting",
+  "group": "pose",
+  "duration": 0.0,
+  "frames": 2
+ },
+ {
+  "rel": "AnimationClip/shot_standingKnee.vrma",
+  "name": "shot_standingKnee",
+  "group": "pose",
+  "duration": 0.0,
+  "frames": 2
+ },
+ {
+  "rel": "Resources/animations/VRoid_UMA_APose.vrma",
+  "name": "VRoid_UMA_APose",
+  "group": "pose",
+  "duration": 0.083,
+  "frames": 3
+ },
+ {
+  "rel": "Resources/animations/defaultposes/VRoid_F00_DefaultPose.vrma",
+  "name": "VRoid_F00_DefaultPose",
+  "group": "pose",
+  "duration": 0.0,
+  "frames": 2
+ },
+ {
+  "rel": "Resources/animations/female/DAMAGED00.vrma",
+  "name": "DAMAGED00",
+  "group": "animation",
+  "duration": 1.133,
+  "frames": 35
+ },
+ {
+  "rel": "Resources/animations/female/DAMAGED01.vrma",
+  "name": "DAMAGED01",
+  "group": "animation",
+  "duration": 3.567,
+  "frames": 108
+ },
+ {
+  "rel": "Resources/animations/female/Female_Standby10.vrma",
+  "name": "Female_Standby10",
+  "group": "animation",
+  "duration": 9.417,
+  "frames": 227
+ },
+ {
+  "rel": "Resources/animations/female/Female_Standby9.vrma",
+  "name": "Female_Standby9",
+  "group": "animation",
+  "duration": 8.833,
+  "frames": 213
+ },
+ {
+  "rel": "Resources/animations/female/HANDUP00_R.vrma",
+  "name": "HANDUP00_R",
+  "group": "animation",
+  "duration": 0.8,
+  "frames": 25
+ },
+ {
+  "rel": "Resources/animations/female/Hub_Idle01.vrma",
+  "name": "Hub_Idle01",
+  "group": "animation",
+  "duration": 14.533,
+  "frames": 437
+ },
+ {
+  "rel": "Resources/animations/female/Hub_Idle02.vrma",
+  "name": "Hub_Idle02",
+  "group": "animation",
+  "duration": 20.533,
+  "frames": 617
+ },
+ {
+  "rel": "Resources/animations/female/Hub_Idle03.vrma",
+  "name": "Hub_Idle03",
+  "group": "animation",
+  "duration": 12.133,
+  "frames": 365
+ },
+ {
+  "rel": "Resources/animations/female/Hub_Idle04.vrma",
+  "name": "Hub_Idle04",
+  "group": "animation",
+  "duration": 13.7,
+  "frames": 412
+ },
+ {
+  "rel": "Resources/animations/female/Hub_laugh01.vrma",
+  "name": "Hub_laugh01",
+  "group": "animation",
+  "duration": 7.9,
+  "frames": 238
+ },
+ {
+  "rel": "Resources/animations/female/JUMP00.vrma",
+  "name": "JUMP00",
+  "group": "animation",
+  "duration": 1.833,
+  "frames": 56
+ },
+ {
+  "rel": "Resources/animations/female/JUMP00B.vrma",
+  "name": "JUMP00B",
+  "group": "animation",
+  "duration": 1.833,
+  "frames": 56
+ },
+ {
+  "rel": "Resources/animations/female/JUMP01.vrma",
+  "name": "JUMP01",
+  "group": "animation",
+  "duration": 2.067,
+  "frames": 63
+ },
+ {
+  "rel": "Resources/animations/female/JUMP01B.vrma",
+  "name": "JUMP01B",
+  "group": "animation",
+  "duration": 2.033,
+  "frames": 62
+ },
+ {
+  "rel": "Resources/animations/female/LOSE00.vrma",
+  "name": "LOSE00",
+  "group": "animation",
+  "duration": 3.567,
+  "frames": 108
+ },
+ {
+  "rel": "Resources/animations/female/REFLESH00.vrma",
+  "name": "REFLESH00",
+  "group": "animation",
+  "duration": 3.867,
+  "frames": 117
+ },
+ {
+  "rel": "Resources/animations/female/RUN00_F.vrma",
+  "name": "RUN00_F",
+  "group": "animation",
+  "duration": 0.8,
+  "frames": 25
+ },
+ {
+  "rel": "Resources/animations/female/RUN00_L.vrma",
+  "name": "RUN00_L",
+  "group": "animation",
+  "duration": 0.8,
+  "frames": 25
+ },
+ {
+  "rel": "Resources/animations/female/RUN00_R.vrma",
+  "name": "RUN00_R",
+  "group": "animation",
+  "duration": 0.8,
+  "frames": 25
+ },
+ {
+  "rel": "Resources/animations/female/SLIDE00.vrma",
+  "name": "SLIDE00",
+  "group": "animation",
+  "duration": 1.367,
+  "frames": 42
+ },
+ {
+  "rel": "Resources/animations/female/UMATOBI00.vrma",
+  "name": "UMATOBI00",
+  "group": "animation",
+  "duration": 1.267,
+  "frames": 39
+ },
+ {
+  "rel": "Resources/animations/female/WAIT00.vrma",
+  "name": "WAIT00",
+  "group": "animation",
+  "duration": 0.067,
+  "frames": 3
+ },
+ {
+  "rel": "Resources/animations/female/WAIT01.vrma",
+  "name": "WAIT01",
+  "group": "animation",
+  "duration": 6.6,
+  "frames": 199
+ },
+ {
+  "rel": "Resources/animations/female/WAIT02.vrma",
+  "name": "WAIT02",
+  "group": "animation",
+  "duration": 8.3,
+  "frames": 250
+ },
+ {
+  "rel": "Resources/animations/female/WAIT03.vrma",
+  "name": "WAIT03",
+  "group": "animation",
+  "duration": 5.167,
+  "frames": 156
+ },
+ {
+  "rel": "Resources/animations/female/WAIT04.vrma",
+  "name": "WAIT04",
+  "group": "animation",
+  "duration": 5.167,
+  "frames": 156
+ },
+ {
+  "rel": "Resources/animations/female/WALK00_B.vrma",
+  "name": "WALK00_B",
+  "group": "animation",
+  "duration": 4.467,
+  "frames": 135
+ },
+ {
+  "rel": "Resources/animations/female/WALK00_F.vrma",
+  "name": "WALK00_F",
+  "group": "animation",
+  "duration": 1.3,
+  "frames": 40
+ },
+ {
+  "rel": "Resources/animations/female/WALK00_L.vrma",
+  "name": "WALK00_L",
+  "group": "animation",
+  "duration": 1.3,
+  "frames": 40
+ },
+ {
+  "rel": "Resources/animations/female/WALK00_R.vrma",
+  "name": "WALK00_R",
+  "group": "animation",
+  "duration": 1.3,
+  "frames": 40
+ },
+ {
+  "rel": "Resources/animations/female/WIN00.vrma",
+  "name": "WIN00",
+  "group": "animation",
+  "duration": 3.967,
+  "frames": 120
+ },
+ {
+  "rel": "Resources/animations/male/Hub_Idle01.vrma",
+  "name": "Hub_Idle01",
+  "group": "animation",
+  "duration": 11.7,
+  "frames": 352
+ },
+ {
+  "rel": "Resources/animations/male/Hub_Idle02.vrma",
+  "name": "Hub_Idle02",
+  "group": "animation",
+  "duration": 15.267,
+  "frames": 459
+ },
+ {
+  "rel": "Resources/animations/male/Hub_Idle03.vrma",
+  "name": "Hub_Idle03",
+  "group": "animation",
+  "duration": 10.867,
+  "frames": 327
+ },
+ {
+  "rel": "Resources/animations/male/Hub_Idle04.vrma",
+  "name": "Hub_Idle04",
+  "group": "animation",
+  "duration": 18.233,
+  "frames": 548
+ },
+ {
+  "rel": "Resources/animations/male/Hub_Idle05.vrma",
+  "name": "Hub_Idle05",
+  "group": "animation",
+  "duration": 21.2,
+  "frames": 637
+ },
+ {
+  "rel": "Resources/animations/male/Male_Standby7.vrma",
+  "name": "Male_Standby7",
+  "group": "animation",
+  "duration": 10.0,
+  "frames": 241
+ },
+ {
+  "rel": "Resources/animations/male/damage_25.vrma",
+  "name": "damage_25",
+  "group": "animation",
+  "duration": 1.133,
+  "frames": 69
+ },
+ {
+  "rel": "Resources/animations/male/embar_01.vrma",
+  "name": "embar_01",
+  "group": "animation",
+  "duration": 4.85,
+  "frames": 292
+ },
+ {
+  "rel": "Resources/animations/male/greet_00.vrma",
+  "name": "greet_00",
+  "group": "animation",
+  "duration": 2.1,
+  "frames": 127
+ },
+ {
+  "rel": "Resources/animations/male/greet_02.vrma",
+  "name": "greet_02",
+  "group": "animation",
+  "duration": 2.35,
+  "frames": 142
+ },
+ {
+  "rel": "Resources/animations/male/greet_03.vrma",
+  "name": "greet_03",
+  "group": "animation",
+  "duration": 1.517,
+  "frames": 92
+ },
+ {
+  "rel": "Resources/animations/male/idle_01.vrma",
+  "name": "idle_01",
+  "group": "animation",
+  "duration": 2.017,
+  "frames": 122
+ },
+ {
+  "rel": "Resources/animations/male/idle_20.vrma",
+  "name": "idle_20",
+  "group": "animation",
+  "duration": 1.183,
+  "frames": 72
+ },
+ {
+  "rel": "Resources/animations/male/jump_10.vrma",
+  "name": "jump_10",
+  "group": "animation",
+  "duration": 1.183,
+  "frames": 72
+ },
+ {
+  "rel": "Resources/animations/male/jump_11.vrma",
+  "name": "jump_11",
+  "group": "animation",
+  "duration": 1.517,
+  "frames": 92
+ },
+ {
+  "rel": "Resources/animations/male/kick_21.vrma",
+  "name": "kick_21",
+  "group": "animation",
+  "duration": 1.317,
+  "frames": 80
+ },
+ {
+  "rel": "Resources/animations/male/kick_23.vrma",
+  "name": "kick_23",
+  "group": "animation",
+  "duration": 0.983,
+  "frames": 60
+ },
+ {
+  "rel": "Resources/animations/male/kick_25.vrma",
+  "name": "kick_25",
+  "group": "animation",
+  "duration": 1.183,
+  "frames": 72
+ },
+ {
+  "rel": "Resources/animations/male/pose_00.vrma",
+  "name": "pose_00",
+  "group": "animation",
+  "duration": 4.017,
+  "frames": 242
+ },
+ {
+  "rel": "Resources/animations/male/pose_01.vrma",
+  "name": "pose_01",
+  "group": "animation",
+  "duration": 4.017,
+  "frames": 242
+ },
+ {
+  "rel": "Resources/animations/male/punch_21.vrma",
+  "name": "punch_21",
+  "group": "animation",
+  "duration": 0.683,
+  "frames": 42
+ },
+ {
+  "rel": "Resources/animations/male/run_00.vrma",
+  "name": "run_00",
+  "group": "animation",
+  "duration": 0.85,
+  "frames": 52
+ },
+ {
+  "rel": "Resources/animations/male/salute_00.vrma",
+  "name": "salute_00",
+  "group": "animation",
+  "duration": 4.183,
+  "frames": 252
+ },
+ {
+  "rel": "Resources/animations/male/special_20.vrma",
+  "name": "special_20",
+  "group": "animation",
+  "duration": 1.183,
+  "frames": 72
+ },
+ {
+  "rel": "Resources/animations/male/walk_00.vrma",
+  "name": "walk_00",
+  "group": "animation",
+  "duration": 1.35,
+  "frames": 82
+ },
+ {
+  "rel": "Resources/animations/pv/female/determined.vrma",
+  "name": "determined",
+  "group": "animation",
+  "duration": 1.5,
+  "frames": 37
+ },
+ {
+  "rel": "Resources/animations/pv/female/elated.vrma",
+  "name": "elated",
+  "group": "animation",
+  "duration": 2.5,
+  "frames": 61
+ },
+ {
+  "rel": "Resources/animations/pv/female/emote_hey.vrma",
+  "name": "emote_hey",
+  "group": "animation",
+  "duration": 1.5,
+  "frames": 37
+ },
+ {
+  "rel": "Resources/animations/pv/female/lmao.vrma",
+  "name": "lmao",
+  "group": "animation",
+  "duration": 1.292,
+  "frames": 32
+ },
+ {
+  "rel": "Resources/animations/pv/female/spot_awkward_smile.vrma",
+  "name": "spot_awkward_smile",
+  "group": "pose",
+  "duration": 0.042,
+  "frames": 2
+ },
+ {
+  "rel": "Resources/animations/pv/female/spot_crouching_1.vrma",
+  "name": "spot_crouching_1",
+  "group": "pose",
+  "duration": 0.042,
+  "frames": 2
+ },
+ {
+  "rel": "Resources/animations/pv/female/spot_crouching_2.vrma",
+  "name": "spot_crouching_2",
+  "group": "pose",
+  "duration": 0.042,
+  "frames": 2
+ },
+ {
+  "rel": "Resources/animations/pv/female/spot_crouching_3.vrma",
+  "name": "spot_crouching_3",
+  "group": "pose",
+  "duration": 0.042,
+  "frames": 2
+ },
+ {
+  "rel": "Resources/animations/pv/female/spot_crouching_4.vrma",
+  "name": "spot_crouching_4",
+  "group": "pose",
+  "duration": 0.042,
+  "frames": 2
+ },
+ {
+  "rel": "Resources/animations/pv/female/spot_gazing_up_1.vrma",
+  "name": "spot_gazing_up_1",
+  "group": "pose",
+  "duration": 0.042,
+  "frames": 2
+ },
+ {
+  "rel": "Resources/animations/pv/female/spot_gazing_up_2.vrma",
+  "name": "spot_gazing_up_2",
+  "group": "pose",
+  "duration": 0.042,
+  "frames": 2
+ },
+ {
+  "rel": "Resources/animations/pv/female/spot_hold_out_hands.vrma",
+  "name": "spot_hold_out_hands",
+  "group": "pose",
+  "duration": 0.042,
+  "frames": 2
+ },
+ {
+  "rel": "Resources/animations/pv/female/spot_lie_down_1.vrma",
+  "name": "spot_lie_down_1",
+  "group": "pose",
+  "duration": 0.042,
+  "frames": 2
+ },
+ {
+  "rel": "Resources/animations/pv/female/spot_look_over_shoulder.vrma",
+  "name": "spot_look_over_shoulder",
+  "group": "pose",
+  "duration": 0.042,
+  "frames": 2
+ },
+ {
+  "rel": "Resources/animations/pv/female/stretch.vrma",
+  "name": "stretch",
+  "group": "animation",
+  "duration": 3.083,
+  "frames": 75
+ },
+ {
+  "rel": "Resources/animations/pv/female/stroll.vrma",
+  "name": "stroll",
+  "group": "animation",
+  "duration": 1.208,
+  "frames": 30
+ },
+ {
+  "rel": "Resources/animations/pv/female/super_delicious.vrma",
+  "name": "super_delicious",
+  "group": "animation",
+  "duration": 1.333,
+  "frames": 33
+ },
+ {
+  "rel": "Resources/animations/pv/female/yay.vrma",
+  "name": "yay",
+  "group": "animation",
+  "duration": 1.708,
+  "frames": 42
+ },
+ {
+  "rel": "Resources/animations/pv/male/conduct_music.vrma",
+  "name": "conduct_music",
+  "group": "animation",
+  "duration": 2.292,
+  "frames": 56
+ },
+ {
+  "rel": "Resources/animations/pv/male/emote_front_tuck_flip.vrma",
+  "name": "emote_front_tuck_flip",
+  "group": "animation",
+  "duration": 1.5,
+  "frames": 37
+ },
+ {
+  "rel": "Resources/animations/pv/male/finger_gun.vrma",
+  "name": "finger_gun",
+  "group": "animation",
+  "duration": 3.375,
+  "frames": 82
+ },
+ {
+  "rel": "Resources/animations/pv/male/spot_acrobatic_1.vrma",
+  "name": "spot_acrobatic_1",
+  "group": "pose",
+  "duration": 0.042,
+  "frames": 2
+ },
+ {
+  "rel": "Resources/animations/pv/male/spot_acrobatic_2.vrma",
+  "name": "spot_acrobatic_2",
+  "group": "pose",
+  "duration": 0.042,
+  "frames": 2
+ },
+ {
+  "rel": "Resources/animations/pv/male/spot_lie_down_2.vrma",
+  "name": "spot_lie_down_2",
+  "group": "pose",
+  "duration": 0.042,
+  "frames": 2
+ },
+ {
+  "rel": "Resources/animations/pv/male/spot_target_locked.vrma",
+  "name": "spot_target_locked",
+  "group": "pose",
+  "duration": 0.042,
+  "frames": 2
+ },
+ {
+  "rel": "Resources/animations/pv/male/we_ve_got_this.vrma",
+  "name": "we_ve_got_this",
+  "group": "animation",
+  "duration": 1.292,
+  "frames": 32
+ },
+ {
+  "rel": "Resources/animations/thumbnail/VRoid_Arms.vrma",
+  "name": "VRoid_Arms",
+  "group": "pose",
+  "duration": 0.5,
+  "frames": 31
+ },
+ {
+  "rel": "Resources/animations/thumbnail/VRoid_Shoes.vrma",
+  "name": "VRoid_Shoes",
+  "group": "pose",
+  "duration": 0.017,
+  "frames": 2
+ }
+]

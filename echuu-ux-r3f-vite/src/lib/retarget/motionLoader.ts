@@ -25,6 +25,7 @@ type Vrm = {
   scene: THREE.Object3D;
   meta?: { metaVersion?: string };
   humanoid?: { getNormalizedBoneNode: (name: string) => THREE.Object3D | null };
+  lookAt?: unknown;
 };
 
 export type LoadedMotion = {
@@ -153,12 +154,31 @@ async function loadGltf(url: string): Promise<LoadedMotion> {
 export function bakeMotionForVrm(
   motion: LoadedMotion,
   vrm: Vrm,
-  options: { presetId?: string } = {},
+  options: { presetId?: string; includeLookAt?: boolean } = {},
 ): { clip: THREE.AnimationClip | null; report?: RetargetReport } {
   if (motion.preTargeted && motion.format === 'vrma') {
     const vrmAnim = (motion.clip as THREE.AnimationClip & { __vrmAnimation?: VRMAnimation }).__vrmAnimation;
     if (!vrmAnim) return { clip: motion.clip };
-    const clip = createVRMAnimationClip(vrmAnim, vrm as never);
+    const withoutLookAt = options.includeLookAt === false;
+    const previousLookAt = vrm.lookAt;
+    const lookAtProxies = withoutLookAt
+      ? vrm.scene.children.filter((child) => child.type === 'VRMLookAtQuaternionProxy' || child.name === 'VRMLookAtQuaternionProxy')
+      : [];
+    if (withoutLookAt) {
+      for (const proxy of lookAtProxies) proxy.removeFromParent();
+      vrm.lookAt = null;
+    }
+    let clip: THREE.AnimationClip;
+    try {
+      clip = createVRMAnimationClip(vrmAnim, vrm as never);
+    } finally {
+      if (withoutLookAt) {
+        vrm.lookAt = previousLookAt;
+      }
+    }
+    if (withoutLookAt) {
+      clip.tracks = clip.tracks.filter((track) => !track.name.includes('VRMLookAtQuaternionProxy'));
+    }
     return {
       clip,
       report: {

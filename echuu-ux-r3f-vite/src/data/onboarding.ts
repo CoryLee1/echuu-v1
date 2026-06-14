@@ -1,6 +1,11 @@
 import { DEFAULT_CHARACTER_MODELS } from './characterModels';
 import { CHARACTER_ANIMATION_ASSET_DIR, DEFAULT_CHARACTER_ANIMATIONS } from './characterAnimations';
 import { publicUrl } from '../lib/publicUrl';
+import {
+  ONBOARDING_STEP2_GUIDANCE_MIRRORED,
+  ONBOARDING_STEP2_GUIDANCE_MOTION,
+  ONBOARDING_STEP3_TOPIC_MOTION,
+} from './streamMotion';
 
 /** `public/figma/onboarding/` 下载自 Figma 的 UI 素材。 */
 export const ob = (file: string) => publicUrl(`figma/onboarding/${file}`);
@@ -10,11 +15,12 @@ export const ONBOARDING_VRM_URL = publicUrl('assets/loading/corynorootbone.vrm')
 
 export const ONBOARDING_IDLE_ANIMATION_URL = publicUrl(`${CHARACTER_ANIMATION_ASSET_DIR}/Idle.fbx`);
 
-/** Step1 → Step2 引导过渡：FBX → VRM retarget（J_Bip / VRoid 骨骼）。 */
-export const ONBOARDING_STEP2_GUIDANCE_URL = publicUrl('assets/animation/step2.fbx');
+/** Step1 → Step2 引导过渡：VRoid VRMA 直绑；右侧是设定面板，所以水平镜像。 */
+export const ONBOARDING_STEP2_GUIDANCE_URL = ONBOARDING_STEP2_GUIDANCE_MOTION.url;
+export const ONBOARDING_STEP2_GUIDANCE_MIRROR_X = ONBOARDING_STEP2_GUIDANCE_MIRRORED;
 
-/** Step2 → Step3 直播主题过渡：已验证的 J_Bip → VRM workflow。 */
-export const ONBOARDING_STEP3_TOPIC_URL = publicUrl('assets/animation/step2pure.fbx');
+/** Step2 → Step3 直播主题过渡：VRoid VRMA 直绑。 */
+export const ONBOARDING_STEP3_TOPIC_URL = ONBOARDING_STEP3_TOPIC_MOTION.url;
 
 const DISPLAY_NAMES: Record<string, string> = {
   'avatar-sample-b': 'Cathy',

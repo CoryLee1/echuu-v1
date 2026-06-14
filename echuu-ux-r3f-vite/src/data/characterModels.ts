@@ -3,6 +3,12 @@ import type { CharacterItem } from '@/components/lab/domain/types';
 
 export const CHARACTER_MODEL_ASSET_DIR = 'assets/charactermodel';
 
+export const NAKED_CHARACTER_MODEL: CharacterItem = {
+  id: 'naked',
+  name: 'naked.vrm',
+  url: publicUrl(`${CHARACTER_MODEL_ASSET_DIR}/naked.vrm`),
+};
+
 export const DEFAULT_CHARACTER_MODELS: CharacterItem[] = [
   { id: 'avatar-sample-b', name: 'AvatarSample_B.vrm', url: publicUrl(`${CHARACTER_MODEL_ASSET_DIR}/AvatarSample_B.vrm`) },
   { id: 'avatar-sample-c', name: 'AvatarSample_C.vrm', url: publicUrl(`${CHARACTER_MODEL_ASSET_DIR}/AvatarSample_C.vrm`) },

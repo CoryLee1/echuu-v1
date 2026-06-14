@@ -1,4 +1,4 @@
 interface:
   display_name: "Retargeting VRM animations"
-  short_description: "Debug clean FBX/GLB/VRMA to VRM retargeting"
-  default_prompt: "Use $retargeting-vrm-animations to debug a VRM animation retargeting issue without polluting the main frontend."
+  short_description: "Debug FBX/GLB/VRMA and Unity Humanoid to VRM"
+  default_prompt: "Use $retargeting-vrm-animations to debug a VRM animation retargeting or VRMA export issue without polluting the main frontend."

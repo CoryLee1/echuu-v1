@@ -17,11 +17,18 @@ import {
 
 gsap.registerPlugin(useGSAP);
 
+export type OnboardingDonePayload = {
+  model: string;
+  name: string;
+  persona: string;
+  topic: string;
+};
+
 /**
  * Onboarding 三步引导编排器 —— Figma 1147:1681 / 1733 / 1825。
  * Step1/2/3 共用 OnboardingAvatarScene 外层 Canvas；过渡播放 step2.fbx。
  */
-export function OnboardingStage({ onDone }: { onDone: () => void }) {
+export function OnboardingStage({ onDone }: { onDone: (payload: OnboardingDonePayload) => void }) {
   const stageRef = useRef<HTMLElement>(null);
   const previousStepRef = useRef(0);
   const [step, setStep] = useState(0);
@@ -35,6 +42,7 @@ export function OnboardingStage({ onDone }: { onDone: () => void }) {
   const [background, setBackground] = useState(backgroundTemplates[0]);
   const [topic, setTopic] = useState('virtual cat-parenting');
   const uploadedUrlsRef = useRef<string[]>([]);
+  const preservedUploadedUrlsRef = useRef<Set<string>>(new Set());
   const reducedMotion = useReducedMotion();
 
   const selectCharacter = (index: number) => {
@@ -62,7 +70,9 @@ export function OnboardingStage({ onDone }: { onDone: () => void }) {
 
   useEffect(() => {
     return () => {
-      uploadedUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
+      uploadedUrlsRef.current.forEach((url) => {
+        if (!preservedUploadedUrlsRef.current.has(url)) URL.revokeObjectURL(url);
+      });
       uploadedUrlsRef.current = [];
     };
   }, []);
@@ -85,9 +95,22 @@ export function OnboardingStage({ onDone }: { onDone: () => void }) {
   };
 
   const next = () => {
-    setScenePhase('topic');
+    setScenePhase(reducedMotion ? 'topic' : 'topicTransition');
     setStep((value) => Math.min(value + 1, 2));
   };
+
+  const done = useCallback(() => {
+    const character = characters[selected] ?? characters[0];
+    if (character?.vrmUrl?.startsWith('blob:')) {
+      preservedUploadedUrlsRef.current.add(character.vrmUrl);
+    }
+    onDone({
+      model: character?.vrmUrl ?? '',
+      name,
+      persona,
+      topic,
+    });
+  }, [characters, name, onDone, persona, selected, topic]);
 
   const back = () => {
     setStep((value) => {
@@ -189,7 +212,7 @@ export function OnboardingStage({ onDone }: { onDone: () => void }) {
           topic={topic}
           portrait={characters[selected]?.portrait}
           onTopic={setTopic}
-          onDone={onDone}
+          onDone={done}
         />
       ) : null}
     </section>

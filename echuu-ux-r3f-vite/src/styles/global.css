@@ -259,6 +259,20 @@ button {
   padding: 102px 32px 84px;
 }
 
+.viewport-shell--full {
+  place-items: stretch;
+  padding: 0;
+}
+
+.viewport-shell--full .screen-stack {
+  width: 100vw;
+  height: 100vh;
+  max-height: none;
+  aspect-ratio: auto;
+  border-radius: 0;
+  box-shadow: none;
+}
+
 .screen-stack {
   position: relative;
   z-index: 2;
@@ -1181,6 +1195,132 @@ button {
   pointer-events: none;
 }
 
+.landing-hero-vrm {
+  position: absolute;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.landing-hero-vrm canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+  pointer-events: none;
+}
+
+/* Standalone capture page for the landing hero VRM pose. */
+.hero-shot-test {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  color: #181818;
+}
+
+.hero-shot-test__stage {
+  position: absolute;
+  inset: 0;
+}
+
+.hero-shot-test__stage canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.hero-shot-test__panel {
+  position: fixed;
+  z-index: 20;
+  right: 18px;
+  top: 18px;
+  width: min(360px, calc(100vw - 36px));
+  max-height: calc(100vh - 36px);
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.82);
+  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.18);
+  backdrop-filter: blur(18px);
+}
+
+.hero-shot-test__panel.is-hidden {
+  width: auto;
+  overflow: visible;
+}
+
+.hero-shot-test__panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.hero-shot-test__panel h1 {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.1;
+}
+
+.hero-shot-test__panel p {
+  margin: 5px 0 0;
+  color: rgba(0, 0, 0, 0.58);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.hero-shot-test__panel label {
+  display: grid;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.hero-shot-test__panel select,
+.hero-shot-test__panel input[type='color'],
+.hero-shot-test__panel button {
+  border: 1px solid rgba(0, 0, 0, 0.14);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.85);
+  color: #181818;
+  font: inherit;
+}
+
+.hero-shot-test__panel select,
+.hero-shot-test__panel button {
+  padding: 7px 10px;
+}
+
+.hero-shot-test__panel button {
+  cursor: pointer;
+}
+
+.hero-shot-test__panel button:hover {
+  background: #fff;
+}
+
+.hero-shot-test__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.hero-shot-test__slider span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.hero-shot-test__slider b {
+  color: rgba(0, 0, 0, 0.56);
+  font-variant-numeric: tabular-nums;
+}
+
 .hero-orbit {
   display: flex;
   align-items: center;
@@ -1301,7 +1441,7 @@ button {
 }
 
 .hero-middle-oval-stack__fill {
-  opacity: 0;
+  opacity: 0.92;
   z-index: 0;
   transition: opacity 0.35s ease, filter 0.35s ease;
 }
@@ -1427,6 +1567,23 @@ button {
   transition: opacity 0.35s ease;
   filter: contrast(1.12) brightness(1.05) drop-shadow(0 10px 28px rgba(0, 0, 0, 0.45));
   pointer-events: none;
+}
+
+.hero-middle-oval-stack__tilt .landing-hero-vrm--home {
+  left: 50%;
+  top: 50%;
+  width: 404px;
+  height: 322px;
+  aspect-ratio: 404 / 322;
+  transform: translate(-50%, -50%) rotate(177deg) translateZ(0);
+  opacity: 0.96;
+  filter: drop-shadow(0 14px 30px rgba(0, 0, 0, 0.42));
+}
+
+.hero-middle-oval-stack__tilt .landing-hero-vrm--home > div,
+.hero-middle-oval-stack__tilt .landing-hero-vrm--home canvas {
+  width: 404px !important;
+  height: 322px !important;
 }
 
 .hero-middle-oval-stack__tilt:hover .hero-vrm-silhouette {
@@ -1564,7 +1721,7 @@ button {
 
 .landing-orbital-chip--center {
   left: 50%;
-  top: 50%;
+  top: 62%;
   opacity: 0.92;
   transition: opacity 0.35s ease;
 }
@@ -1670,10 +1827,6 @@ button {
     animation: authCenterFillDuringCollapse 860ms var(--auth-orbital-ease-slow) forwards;
   }
 
-  .landing-orbital-field--auth-phase-collapse .hero-vrm-silhouette {
-    animation: authOrbitalChipFade 360ms ease-out forwards;
-  }
-
   .landing-orbital-field--auth-phase-collapse .landing-orbital-chip {
     animation: authOrbitalChipFade 360ms ease-out forwards;
   }
@@ -1686,8 +1839,11 @@ button {
     opacity: 1;
   }
 
-  .landing-orbital-field--auth-phase-flatten .landing-orbital-chip,
   .landing-orbital-field--auth-phase-flatten .hero-vrm-silhouette {
+    animation: authHeroVrmFlatten 760ms var(--auth-orbital-ease-slow) forwards;
+  }
+
+  .landing-orbital-field--auth-phase-flatten .landing-orbital-chip {
     opacity: 0;
   }
 
@@ -1760,6 +1916,23 @@ button {
 @keyframes authOrbitalChipFade {
   to {
     opacity: 0;
+  }
+}
+
+@keyframes authHeroVrmFlatten {
+  0% {
+    opacity: 0.96;
+    transform: translate(-50%, -50%) rotate(177deg) scale(1);
+  }
+
+  58% {
+    opacity: 0.94;
+    transform: translate(-50%, -50%) rotate(112deg) scale(0.97);
+  }
+
+  100% {
+    opacity: 0.82;
+    transform: translate(-50%, -50%) rotate(47deg) scale(0.9);
   }
 }
 
@@ -3246,6 +3419,13 @@ button {
   z-index: 9;
 }
 
+.landing-auth-hero-decor__vrm {
+  height: min(37vh, 370px);
+  min-height: 220px;
+  max-height: min(37vh, 370px);
+  filter: brightness(1.08) contrast(1.02) drop-shadow(0 14px 34px rgba(255, 255, 255, 0.2));
+}
+
 .auth-orbital-phase-dragRing .landing-auth-hero-decor__character,
 .auth-orbital-phase-content .landing-auth-hero-decor__character,
 .auth-orbital-phase-ready .landing-auth-hero-decor__character,
@@ -3575,6 +3755,7 @@ button {
   max-width: 72%;
 }
 
+.onboarding-avatar-scene--topicTransition,
 .onboarding-avatar-scene--topic {
   left: 0;
   top: 0;
@@ -3594,6 +3775,22 @@ button {
 .onboarding-avatar-scene--carousel .onboarding-avatar-scene__canvas {
   top: clamp(-40px, -4.5vh, -16px);
   transform: translateY(clamp(-24px, -3vh, -10px));
+}
+
+.onboarding-screen--step-1 .onboarding-avatar-scene--carousel {
+  left: var(--site-chrome-viewport-left, 58px);
+  top: clamp(78px, 8.4vh, 92px);
+  bottom: clamp(8px, 1vh, 16px);
+  width: min(
+    76vw,
+    calc(100vw - var(--site-chrome-viewport-left, 58px) - clamp(360px, 22vw, 460px))
+  );
+  max-width: 1560px;
+}
+
+.onboarding-screen--step-1 .onboarding-avatar-scene--carousel .onboarding-avatar-scene__canvas {
+  top: 0;
+  transform: none;
 }
 
 .ob-step {
@@ -3718,10 +3915,9 @@ button {
   pointer-events: auto;
 }
 
-.ob-step-character .ob-carousel-canvas,
-.ob-step-character .onboarding-avatar-scene__canvas {
+.ob-step-character .ob-carousel-canvas {
   top: 0;
-  transform: translateY(clamp(54px, 7vh, 92px));
+  transform: none;
 }
 
 .ob-step-character .ob-carousel-ring-wrap {
@@ -3988,8 +4184,9 @@ button {
 }
 
 .ob-thumb-item {
-  width: clamp(92px, 7.4vw, 112px);
-  height: clamp(92px, 7.4vw, 112px);
+  width: clamp(104px, 7.8vw, 118px);
+  aspect-ratio: 1;
+  box-sizing: border-box;
   min-height: 0;
   padding: 0;
   border: 2px solid rgba(255, 255, 255, 0.32);
@@ -4514,6 +4711,33 @@ button {
   font-size: 13px;
   line-height: 1.5;
   color: #2b2b2b;
+}
+
+.ob-cloud-text-wrap {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+}
+
+.ob-cloud-text-wrap--persona {
+  height: clamp(62px, 8.6vh, 92px);
+}
+
+.ob-cloud-text-wrap--background {
+  height: clamp(76px, 9.6vh, 108px);
+}
+
+.ob-cloud-text-line {
+  position: absolute;
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  font-family: "MHTIROGLA", "MuseoModerno", ui-rounded, system-ui, sans-serif;
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: #2b2b2b;
+  text-overflow: clip;
 }
 
 .ob-cloud-textarea {
@@ -5439,17 +5663,26 @@ button {
   text-shadow: 0 0 9px rgba(238, 255, 0, 0.8);
 }
 
-.stream-avatar-art {
+.stream-avatar-art,
+.stream-avatar-vrm {
   position: absolute;
   z-index: 4;
   left: 50%;
   bottom: -8.5vh;
   width: min(58vw, 724px);
+  height: min(92vh, 880px);
   max-width: none;
   transform: translateX(-47%) scale(1.12);
   transform-origin: bottom center;
   filter: saturate(1.1) contrast(1.04) drop-shadow(0 24px 22px rgba(25, 93, 122, 0.18));
   pointer-events: none;
+}
+
+.stream-avatar-vrm canvas,
+.ending-avatar-vrm canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
 .stream-avatar-halo {
@@ -5828,14 +6061,31 @@ button {
 .live-end-button {
   position: absolute;
   z-index: 20;
-  right: 22px;
-  bottom: 20px;
-  display: none;
+  right: clamp(26px, 5.6vw, 96px);
+  bottom: clamp(22px, 4.8vh, 54px);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-height: 38px;
   padding: 0 18px;
   border-radius: 999px;
-  color: #fff;
-  background: rgba(10, 19, 17, 0.82);
+  border: 1px solid rgba(139, 255, 234, 0.72);
+  color: #8bffea;
+  font-family: "Space Mono", "Inter", monospace;
+  font-size: clamp(11px, 0.9vw, 14px);
+  letter-spacing: 0.04em;
+  background: rgba(10, 19, 17, 0.28);
+  box-shadow: 0 0 18px rgba(139, 255, 234, 0.18);
+  backdrop-filter: blur(8px);
+  cursor: pointer;
+  opacity: 0.82;
+  transition: opacity 160ms ease, transform 160ms ease, background 160ms ease;
+}
+
+.live-end-button:hover {
+  opacity: 1;
+  transform: translateY(-1px);
+  background: rgba(10, 19, 17, 0.42);
 }
 
 /* ─── 主播间 monitor 模式：左侧设置面板 — Figma 1147:1991/2096/2194/2292/2390 ─── */
@@ -6022,7 +6272,10 @@ button {
 /* ===== Stream-End MVP — real DOM rebuild of Figma 1147:2485 =====
    天空 + 角色为图层，标题/数据/链接为真实可交互元素（不再整张图垫底）。 */
 .ending-screen {
-  position: relative;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   overflow: hidden;
   background: #0a0a0a;
   --ending-mint: #8bffea;
@@ -6056,13 +6309,16 @@ button {
   left: clamp(-120px, -2vw, 40px);
   bottom: -2%;
   height: min(104%, 86vw);
-  width: auto;
+  width: min(52vw, 820px);
   z-index: 2;
-  object-fit: contain;
-  object-position: bottom;
   filter: drop-shadow(0 24px 60px rgba(18, 48, 92, 0.45));
   pointer-events: none;
   user-select: none;
+}
+
+.ending-avatar-vrm {
+  width: 100%;
+  height: 100%;
 }
 
 /* 倾斜的“贴纸”结算卡，文字成簇排布 */
@@ -10673,9 +10929,11 @@ button {
     display: none;
   }
 
-  .stream-avatar-art {
+  .stream-avatar-art,
+  .stream-avatar-vrm {
     bottom: -6vh;
     width: min(150vw, 650px);
+    height: min(82vh, 680px);
     transform: translateX(-49%) scale(0.98);
   }
 
@@ -10875,5 +11133,368 @@ button {
   .step2-retarget-debug__grid,
   .step2-retarget-debug__meta {
     grid-template-columns: 1fr;
+  }
+}
+
+/* ===================== Shader Filter Lab (#shader-lab) ===================== */
+.shaderlab {
+  --sl-bg: #0a0b0d;
+  --sl-panel: #0f1114;
+  --sl-line: #1f2429;
+  --sl-line-strong: #2c333a;
+  --sl-fg: #e6e9ec;
+  --sl-dim: #7d868f;
+  --sl-accent: #8bffea;
+  position: fixed;
+  inset: 0;
+  background: var(--sl-bg);
+  color: var(--sl-fg);
+  font-family: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  font-size: 13px;
+  overflow: hidden;
+}
+.shaderlab * {
+  border-radius: 0 !important;
+  box-sizing: border-box;
+}
+.shaderlab--gallery {
+  overflow-y: auto;
+  padding: 28px clamp(16px, 4vw, 48px) 64px;
+}
+.shaderlab-header h1 {
+  margin: 0;
+  font-size: clamp(16px, 2vw, 22px);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+.shaderlab-header p {
+  margin: 8px 0 26px;
+  color: var(--sl-dim);
+  font-size: 12px;
+}
+.shaderlab-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 1px;
+  background: var(--sl-line);
+  border: 1px solid var(--sl-line);
+}
+.shaderlab-tile {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  border: 0;
+  background: var(--sl-panel);
+  color: inherit;
+  cursor: pointer;
+  overflow: hidden;
+  text-align: left;
+  font: inherit;
+  transition: background 0.12s linear;
+}
+.shaderlab-tile:hover:not(.is-disabled),
+.shaderlab-tile:focus-visible {
+  background: #14181c;
+  outline: none;
+}
+.shaderlab-tile.is-live {
+  box-shadow: inset 0 0 0 1px var(--sl-accent);
+}
+.shaderlab-tile.is-disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.shaderlab-tile__canvas {
+  position: relative;
+  display: block;
+  aspect-ratio: 4 / 3;
+  width: 100%;
+  background: #07080a;
+  border-bottom: 1px solid var(--sl-line);
+}
+.shaderlab-tile__canvas canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+}
+.shaderlab-tile__thumb {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.shaderlab-tile__poster {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+.shaderlab-tile__poster span {
+  padding: 3px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(0, 0, 0, 0.4);
+  color: #f4f6f7;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.shaderlab-tile__soon,
+.shaderlab-tile__loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--sl-dim);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.shaderlab-tile__meta {
+  display: block;
+  padding: 12px 14px 16px;
+}
+.shaderlab-tile__meta strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  margin-bottom: 5px;
+}
+.shaderlab-tile__meta strong::before {
+  content: "> ";
+  color: var(--sl-accent);
+}
+.shaderlab-tile__meta small {
+  display: block;
+  color: var(--sl-dim);
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+/* --- detail view --- */
+.shaderlab--detail {
+  display: grid;
+  grid-template-columns: 1fr clamp(300px, 27vw, 380px);
+}
+.shaderlab-detail__stage {
+  position: relative;
+  min-width: 0;
+  background: #07080a;
+}
+.shaderlab-detail__stage canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+}
+.shaderlab-detail__loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--sl-dim);
+}
+.shaderlab-back {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  z-index: 5;
+  padding: 7px 12px;
+  border: 1px solid var(--sl-line-strong);
+  background: rgba(8, 10, 12, 0.78);
+  color: var(--sl-fg);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+}
+.shaderlab-back:hover {
+  border-color: var(--sl-accent);
+  color: var(--sl-accent);
+}
+.shaderlab-notice {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 5;
+  padding: 7px 12px;
+  border: 1px solid var(--sl-accent);
+  background: rgba(8, 10, 12, 0.82);
+  color: var(--sl-accent);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+}
+.shaderlab-controls {
+  height: 100%;
+  padding: 22px 20px 40px;
+  background: var(--sl-panel);
+  border-left: 1px solid var(--sl-line);
+  overflow-y: auto;
+}
+.shaderlab-controls__head h2 {
+  margin: 0 0 6px;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+.shaderlab-controls__head h2::before {
+  content: "// ";
+  color: var(--sl-accent);
+}
+.shaderlab-controls__head p {
+  margin: 0 0 20px;
+  color: var(--sl-dim);
+  font-size: 11.5px;
+  line-height: 1.6;
+}
+.shaderlab-controls__group {
+  margin: 24px 0 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--sl-line);
+  color: var(--sl-dim);
+  font-size: 10.5px;
+  letter-spacing: 0.18em;
+}
+.shaderlab-controls__fields {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.shaderlab-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 11.5px;
+  color: #b9c1c8;
+}
+.shaderlab-field > span {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  text-transform: lowercase;
+}
+.shaderlab-field em {
+  color: var(--sl-accent);
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
+.shaderlab-field--slider input[type='range'] {
+  width: 100%;
+  height: 2px;
+  accent-color: var(--sl-accent);
+  background: var(--sl-line-strong);
+}
+.shaderlab-field--color,
+.shaderlab-field--toggle {
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+}
+.shaderlab-field--color input[type='color'] {
+  width: 42px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--sl-line-strong);
+  background: none;
+  cursor: pointer;
+}
+.shaderlab-field--toggle input {
+  accent-color: var(--sl-accent);
+  width: 16px;
+  height: 16px;
+}
+.shaderlab-media {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+  color: #b9c1c8;
+}
+.shaderlab-media > span {
+  flex: 1;
+  text-transform: lowercase;
+}
+.shaderlab-media__pick {
+  position: relative;
+  padding: 5px 10px;
+  border: 1px solid var(--sl-line-strong);
+  background: var(--sl-bg);
+  color: var(--sl-accent);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  overflow: hidden;
+}
+.shaderlab-media__pick:hover {
+  border-color: var(--sl-accent);
+}
+.shaderlab-media__pick input[type='file'] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  font-size: 0;
+}
+.shaderlab-media__clear {
+  padding: 5px 8px;
+  border: 1px solid var(--sl-line-strong);
+  background: var(--sl-bg);
+  color: var(--sl-dim);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+.shaderlab-media__clear:hover {
+  border-color: #d12424;
+  color: #d12424;
+}
+.shaderlab-controls__actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1px;
+  margin-top: 26px;
+  background: var(--sl-line);
+  border: 1px solid var(--sl-line);
+}
+.shaderlab-controls__actions button {
+  padding: 10px;
+  border: 0;
+  background: var(--sl-panel);
+  color: var(--sl-fg);
+  font: inherit;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: background 0.12s linear, color 0.12s linear;
+}
+.shaderlab-controls__actions button:hover:not(:disabled) {
+  background: #14181c;
+  color: var(--sl-accent);
+}
+.shaderlab-controls__actions button:disabled {
+  color: #444b52;
+  cursor: not-allowed;
+}
+.shaderlab-controls__hint {
+  margin-top: 16px;
+  color: #5d656d;
+  font-size: 11px;
+  line-height: 1.6;
+}
+/* Hidden host that renders one effect at a time to capture gallery thumbnails. */
+.shaderlab-thumbgen {
+  position: fixed;
+  left: -10000px;
+  top: 0;
+  width: 320px;
+  height: 240px;
+  pointer-events: none;
+  opacity: 0;
+}
+@media (max-width: 760px) {
+  .shaderlab--detail {
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr auto;
   }
 }

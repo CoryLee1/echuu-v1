@@ -6,6 +6,7 @@ import LoadingWorld, { LoadingSky } from './components/LoadingWorld';
 import { OrbitalDrawRing } from './components/OrbitalDrawRing';
 import { OnboardingStage } from './components/onboarding/OnboardingStage';
 import { StreamMonitor } from './components/streamroom/StreamMonitor';
+import { StreamVrmAvatar } from './components/streamroom/StreamVrmAvatar';
 import { PlaygroundSky } from './components/PlaygroundSky';
 import { MockAvatar } from './components/MockAvatar';
 import { ReferenceStrip } from './components/ReferenceStrip';
@@ -23,6 +24,14 @@ import {
   PLAYGROUND_WORLD,
 } from './data/playgroundStreams';
 import { LANDING_HERO_FIGMA_1146 } from './data/landingHeroAssets';
+import { DEFAULT_CHARACTER_MODELS } from './data/characterModels';
+import {
+  pickStreamGreeting,
+  pickStreamIdle,
+  resolveStreamMotionFromAgentEvent,
+  STREAM_SUCCESS_MOTION,
+  type EchuuAgentEventLike,
+} from './data/streamMotion';
 import { stageOrder, stages, type StageId } from './data/uxFlow';
 import {
   generateLoadingLissajousPath,
@@ -78,6 +87,7 @@ const streamerChatLines = [
 
 type CreatorStreamPreset = {
   model: string;
+  name?: string;
   persona: string;
   topic: string;
 };
@@ -86,6 +96,26 @@ function clampIndex(index: number) {
   if (index < 0) return stages.length - 1;
   if (index >= stages.length) return 0;
   return index;
+}
+
+function resolveCreatorModelUrl(model?: string | null) {
+  const value = model?.trim();
+  if (value && (/^(blob:|https?:|\/)/i.test(value) || /\.(vrm|glb|gltf)(\?|$)/i.test(value))) {
+    return value;
+  }
+
+  const modelId =
+    value === 'Cory default VRM'
+      ? 'cory'
+      : value === 'Angel sample VRM'
+        ? 'girl1'
+        : value;
+  return (
+    DEFAULT_CHARACTER_MODELS.find((item) => item.id === modelId || item.name === modelId)?.url ??
+    DEFAULT_CHARACTER_MODELS.find((item) => item.id === 'girl1')?.url ??
+    DEFAULT_CHARACTER_MODELS[0]?.url ??
+    ''
+  );
 }
 
 function usePreviewHotkeys(setStageId: (id: StageId) => void, next: () => void, prev: () => void, reset: () => void, toggleRefs: () => void) {
@@ -325,7 +355,10 @@ function LandingStage({
   const displayPhase: AuthOrbitalPhase = authInstant ? 'ready' : authPhase;
   const showOrbitals =
     (mode === 'home' || mode === 'about') &&
-    (authPhase === 'idle' || authPhase === 'collapse' || authPhase === 'flatten');
+    (authPhase === 'idle' ||
+      authPhase === 'collapse' ||
+      authPhase === 'flatten' ||
+      authPhase === 'dragRing');
   const showAuthScene =
     isAuth || authPhase === 'flatten' || authPhase === 'dragRing' || authPhase === 'content';
 
@@ -735,11 +768,77 @@ function LiveStage({ onEnd, preset }: { onEnd: () => void; preset: CreatorStream
   const [webcam, setWebcam] = useState(false);
   const [topic, setTopic] = useState(() => preset?.topic ?? 'virtual cat-parenting');
   const [message, setMessage] = useState('');
-  const [started, setStarted] = useState(false);
+  const [started, setStarted] = useState(() => Boolean(preset));
+  const liveModelUrl = useMemo(() => resolveCreatorModelUrl(preset?.model), [preset?.model]);
+  const [streamAnimation, setStreamAnimation] = useState(() => pickStreamIdle(0));
+  const [streamAnimationLoop, setStreamAnimationLoop] = useState(true);
+  const agentMotionOverrideRef = useRef(false);
 
   useEffect(() => {
     if (preset?.topic) setTopic(preset.topic);
+    if (preset) setStarted(true);
   }, [preset]);
+
+  useEffect(() => {
+    if (!started) {
+      setStreamAnimation(pickStreamIdle(0));
+      setStreamAnimationLoop(true);
+      return;
+    }
+    if (agentMotionOverrideRef.current) {
+      agentMotionOverrideRef.current = false;
+      return;
+    }
+    setStreamAnimation(pickStreamGreeting(Date.now()));
+    setStreamAnimationLoop(false);
+  }, [started]);
+
+  const applyAgentMotion = useCallback((payload: unknown) => {
+    const candidate = payload as
+      | (EchuuAgentEventLike & {
+          gesture?: { clip?: string; loop?: boolean };
+        })
+      | null
+      | undefined;
+    const eventLike: EchuuAgentEventLike | null | undefined = candidate?.gesture?.clip
+      ? {
+          ...candidate,
+          motion: {
+            clip: candidate.gesture.clip,
+            loop: candidate.gesture.loop,
+          },
+        }
+      : candidate;
+    const spec = resolveStreamMotionFromAgentEvent(eventLike);
+    if (spec.state === 'success') {
+      onEnd();
+      return;
+    }
+    setStreamAnimation(spec.animation);
+    setStreamAnimationLoop(spec.loop);
+    if (spec.state !== 'idle' && !started) {
+      agentMotionOverrideRef.current = true;
+      setStarted(true);
+    }
+  }, [onEnd, started]);
+
+  useEffect(() => {
+    const onAgentMotion = (event: Event) => {
+      applyAgentMotion((event as CustomEvent<unknown>).detail);
+    };
+    const onMessage = (event: MessageEvent) => {
+      const data = event.data as { type?: string; payload?: unknown; event?: unknown } | null;
+      if (data?.type === 'echuu-agent-motion') {
+        applyAgentMotion(data.payload ?? data.event ?? data);
+      }
+    };
+    window.addEventListener('echuu-agent-motion', onAgentMotion);
+    window.addEventListener('message', onMessage);
+    return () => {
+      window.removeEventListener('echuu-agent-motion', onAgentMotion);
+      window.removeEventListener('message', onMessage);
+    };
+  }, [applyAgentMotion]);
 
   const handleTool = (id: string) => {
     if (id === 'webcam') {
@@ -774,7 +873,21 @@ function LiveStage({ onEnd, preset }: { onEnd: () => void; preset: CreatorStream
             <span className={started ? 'on' : ''}><i /> On Air</span>
             <button type="button" aria-label="Screenshot"><Camera size={21} /><small>Screenshot</small></button>
           </div>
-          <img className="stream-avatar-art" src={streamRoomAsset('streamer-3d.png')} alt="" />
+          {liveModelUrl ? (
+            <StreamVrmAvatar
+              className="stream-avatar-vrm"
+              modelUrl={liveModelUrl}
+              animation={streamAnimation}
+              loop={streamAnimationLoop}
+              playing
+              variant="live"
+              onAnimationComplete={() => {
+                if (!started) return;
+                setStreamAnimation(pickStreamIdle(0));
+                setStreamAnimationLoop(true);
+              }}
+            />
+          ) : null}
           <span className="stream-avatar-halo" aria-hidden="true" />
           <img className="stream-wing stream-wing-left" src={streamRoomAsset('wing-deco.png')} alt="" aria-hidden="true" />
           <img className="stream-wing stream-wing-right" src={streamRoomAsset('wing-deco.png')} alt="" aria-hidden="true" />
@@ -863,7 +976,16 @@ function EndingCountUp({ to, duration, delay }: { to: number; duration: number; 
   return <motion.span>{rounded}</motion.span>;
 }
 
-function EndingStage({ onResume, onLeave }: { onResume: () => void; onLeave: () => void }) {
+function EndingStage({
+  onResume,
+  onLeave,
+  preset,
+}: {
+  onResume: () => void;
+  onLeave: () => void;
+  preset: CreatorStreamPreset | null;
+}) {
+  const liveModelUrl = useMemo(() => resolveCreatorModelUrl(preset?.model), [preset?.model]);
   // 真实实现 Figma 1147:2485（StreamRoom-StreamEnd-MVP）：天空/角色为图层，
   // 标题/数据/链接均为真实 DOM 文本与按钮，不再用整张 PNG 垫底。
   // 入场分镜由 Motion 编排：天空淡入沉降 → 角色显影 → 贴纸卡气泡弹入 →
@@ -885,14 +1007,24 @@ function EndingStage({ onResume, onLeave }: { onResume: () => void; onLeave: () 
           animate={{ opacity: 1 }}
           transition={{ duration: 1.1, delay: 0.12 }}
         />
-        <motion.img
+        <motion.div
           className="ending-avatar"
-          src={streamRoomAsset('streamer-3d.png')}
-          alt="Your AI streamer waving goodbye"
+          aria-label="Your AI streamer celebrating the stream result"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ duration: 0.9, delay: 0.18 }}
-        />
+        >
+          {liveModelUrl ? (
+            <StreamVrmAvatar
+              className="ending-avatar-vrm"
+              modelUrl={liveModelUrl}
+              animation={STREAM_SUCCESS_MOTION}
+              loop={false}
+              playing
+              variant="ending"
+            />
+          ) : null}
+        </motion.div>
 
         <div className="ending-card">
           <motion.span
@@ -1177,8 +1309,12 @@ function App() {
     setStageId('live');
     setShotIndex(0);
   }, []);
-  const enterStreamerRoom = useCallback(() => {
-    setCreatorLivePreset(null);
+  const enterStreamerRoom = useCallback((preset?: CreatorStreamPreset) => {
+    setCreatorLivePreset(preset ?? {
+      model: 'girl1',
+      persona: 'AI script and live controls are ready for the streamer.',
+      topic: 'virtual cat-parenting',
+    });
     setStageId('live');
     setShotIndex(1);
   }, []);
@@ -1243,7 +1379,7 @@ function App() {
           <div className={`shared-sky-backdrop shared-sky-backdrop--${sharedSkyVariant}`} aria-hidden="true">
             <LoadingSky />
           </div>
-          <div className="viewport-shell">
+          <div className={`viewport-shell${stageId === 'ending' ? ' viewport-shell--full' : ''}`}>
             <div className="screen-stack" key={stageId}>
               {stageId === 'loading' ? <LoadingStage onComplete={() => goToIndex(1)} /> : null}
               {isFigmaDriven && currentShot ? (
@@ -1295,7 +1431,7 @@ function App() {
                 />
               ) : null}
               {!isFigmaDriven && stageId === 'live' && shotIndex !== 0 ? <LiveStage onEnd={() => goToIndex(5)} preset={creatorLivePreset} /> : null}
-              {stageId === 'ending' ? <EndingStage onResume={() => goToIndex(4)} onLeave={() => goToIndex(1)} /> : null}
+              {stageId === 'ending' ? <EndingStage onResume={() => goToIndex(4)} onLeave={() => goToIndex(1)} preset={creatorLivePreset} /> : null}
               {!hasVisibleStage ? (
                 <section className="screen stage-fallback-screen">
                   <div className="stage-fallback-card">

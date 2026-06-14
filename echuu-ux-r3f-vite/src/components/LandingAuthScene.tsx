@@ -2,6 +2,7 @@ import { LockKeyhole, Mail } from 'lucide-react';
 import { memo, type FormEvent } from 'react';
 import { LANDING_HERO_FIGMA_1146 } from '../data/landingHeroAssets';
 import type { AuthOrbitalPhase } from '../lib/auth-orbital-config';
+import { LandingHeroVrm } from './LandingHeroVrm';
 import { OrbitalDrawRing } from './OrbitalDrawRing';
 
 export type LandingAuthMode = 'login' | 'signup';
@@ -77,11 +78,7 @@ export const LandingAuthScene = memo(function LandingAuthScene({
               drawOn
             />
           </div>
-          <img
-            className="landing-auth-hero-decor__character"
-            src={LANDING_HERO_FIGMA_1146.characterFigure}
-            alt=""
-          />
+          <LandingHeroVrm className="landing-auth-hero-decor__character landing-auth-hero-decor__vrm" variant="auth" tone="light" />
         </div>
       ) : null}
 

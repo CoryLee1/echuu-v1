@@ -1,10 +1,14 @@
-import { Suspense, useEffect, useMemo, useRef } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useLoader } from '@react-three/fiber';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
 import { VRMLoaderPlugin, type VRM } from '@pixiv/three-vrm';
 import { remapAnimationToVrm } from '../../../lib/vrmRetarget';
+import { publicUrl } from '@/lib/publicUrl';
+import { loadMotion, bakeMotionForVrm, detectMotionFormat, type LoadedMotion } from '@/lib/retarget/motionLoader';
+
+const SCENE_DEFAULT_FBX = publicUrl('assets/loading/Running.fbx');
 import { resolveLayerTransform, type SceneLayer } from '../domain/sceneLayer';
 import { applyBlendingToObject } from './blendModeMap';
 import { applyLayerEffect } from './layerEffectMaterial';
@@ -39,15 +43,39 @@ function AnimationDriver({
   timeScale: number;
   animationTimeSeconds?: number | null;
 }) {
-  const fbx = useLoader(FBXLoader, animationUrl);
+  // VRMA binds directly to the VRM humanoid and must not be parsed by FBXLoader.
+  const isVrma = detectMotionFormat(animationUrl) === 'vrma';
+  const fbx = useLoader(FBXLoader, isVrma ? SCENE_DEFAULT_FBX : animationUrl);
   const mixerRef = useRef<THREE.AnimationMixer | null>(null);
   const actionRef = useRef<THREE.AnimationAction | null>(null);
+  const [vrmaMotion, setVrmaMotion] = useState<LoadedMotion | null>(null);
 
   useEffect(() => {
-    if (!vrm || !fbx) return;
+    if (!isVrma) {
+      setVrmaMotion(null);
+      return;
+    }
+    let cancelled = false;
+    loadMotion(animationUrl, 'vrma')
+      .then((motion) => {
+        if (!cancelled) setVrmaMotion(motion);
+      })
+      .catch(() => {
+        if (!cancelled) setVrmaMotion(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [animationUrl, isVrma]);
+
+  useEffect(() => {
+    if (!vrm) return;
+    if (isVrma && !vrmaMotion) return;
+    if (!isVrma && !fbx) return;
     mixerRef.current?.stopAllAction();
     mixerRef.current = new THREE.AnimationMixer(vrm.scene);
-    const clip = remapAnimationToVrm(vrm, fbx);
+    const clip =
+      isVrma && vrmaMotion ? bakeMotionForVrm(vrmaMotion, vrm as never).clip : fbx ? remapAnimationToVrm(vrm, fbx) : null;
     if (!clip) return;
     actionRef.current = mixerRef.current.clipAction(clip);
     actionRef.current.loop = loop ? THREE.LoopRepeat : THREE.LoopOnce;
@@ -60,7 +88,7 @@ function AnimationDriver({
       mixerRef.current = null;
       actionRef.current = null;
     };
-  }, [vrm, fbx, loop]);
+  }, [vrm, fbx, isVrma, vrmaMotion, loop]);
 
   useEffect(() => {
     if (actionRef.current) actionRef.current.paused = !playing;
