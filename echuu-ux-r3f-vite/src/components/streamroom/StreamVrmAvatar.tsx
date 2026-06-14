@@ -163,7 +163,7 @@ function StreamAvatarContent({
       <ambientLight intensity={variant === 'ending' ? 1.25 : 1.35} />
       <directionalLight position={[0.3, 3.1, 3.4]} intensity={variant === 'ending' ? 1.5 : 1.65} />
       <directionalLight position={[-2.4, 2.4, 2.8]} intensity={0.5} color="#d8f4ff" />
-      <group position={offset} scale={variant === 'ending' ? 1.18 : 1.08}>
+      <group position={offset} scale={variant === 'ending' ? 0.72 : 1.08}>
         <primitive object={vrm.scene} />
       </group>
     </>

@@ -37,11 +37,11 @@ const VARIANT_CONFIG: Record<
     fov: 18,
     camera: [3, 0.65, 4.05],
     lookAt: [0, 0.78, 0],
-    scale: 1.05,
+    scale: 0.98,
     rotation: [THREE.MathUtils.degToRad(-0.2), Math.PI * 0.5, THREE.MathUtils.degToRad(-2.3)],
-    position: [-0.04, 0.06, 0],
+    position: [0.16, -0.14, 0],
     freezeProgress: 0.42,
-    targetExtent: 1.25,
+    targetExtent: 1.18,
     targetCenterY: 0.78,
   },
   auth: {
@@ -123,7 +123,7 @@ function LandingHeroVrmContent({
 
   useEffect(() => {
     const mode: SceneEffectMode = tone === 'light' ? 'silhouette-white' : 'silhouette-black';
-    return applyLayerEffect(vrm.scene, mode, tone === 'light' ? '#ffffff' : '#262626');
+    return applyLayerEffect(vrm.scene, mode, tone === 'light' ? '#ffffff' : '#3a3a3a');
   }, [tone, vrm]);
 
   useEffect(() => {

@@ -10,7 +10,6 @@ import { StreamVrmAvatar } from './components/streamroom/StreamVrmAvatar';
 import { PlaygroundSky } from './components/PlaygroundSky';
 import { MockAvatar } from './components/MockAvatar';
 import { ReferenceStrip } from './components/ReferenceStrip';
-import { StageChrome } from './components/StageChrome';
 import { AudienceLiveRoom } from './components/AudienceLiveRoom';
 import { SiteChromeLayer } from './components/SiteChromeLayer';
 import { LandingOrbitalField } from './components/LandingOrbitalField';
@@ -947,9 +946,6 @@ function LiveStage({ onEnd, preset }: { onEnd: () => void; preset: CreatorStream
         </div>
       </aside>
       <div className="live-top-controls">
-        <button className="live-toggle" type="button" aria-pressed={started} onClick={() => setStarted((value) => !value)}>
-          <span />
-        </button>
         <img src={streamRoomAsset('profile-avatar.png')} alt="Cory profile" />
       </div>
       <button className="live-end-button" type="button" onClick={onEnd}>End Stream</button>
@@ -1258,7 +1254,10 @@ function FigmaDrivenStage({
 }
 
 function App() {
-  const [stageId, setStageId] = useState<StageId>('loading');
+  const [stageId, setStageId] = useState<StageId>(() => {
+    const hashStage = window.location.hash.replace('#', '') as StageId;
+    return stageOrder.includes(hashStage) ? hashStage : 'loading';
+  });
   const [referenceVisible, setReferenceVisible] = useState(false);
   const [shotIndex, setShotIndex] = useState(0);
   const [isAuthenticated, setIsAuthenticated] = useState(() => localStorage.getItem('echuu-preview-auth') === 'true');
@@ -1353,7 +1352,7 @@ function App() {
   const sharedSkyVariant =
     stageId === 'playground'
       ? 'playground'
-      : stageId === 'live'
+      : stageId === 'live' || stageId === 'ending'
         ? 'live'
         : stageId === 'loading'
           ? 'loading'
@@ -1484,28 +1483,7 @@ function App() {
           </div>
         ) : null}
         {showPreviewChrome && !isAudienceLiveView ? (
-          <StageChrome stage={stage} stageIndex={stageIndex} total={stages.length} onPrev={prev} onNext={next} />
-        ) : null}
-        {showPreviewChrome && !isAudienceLiveView ? (
-          <nav className="module-dock">
-            {stages.map((item, index) => (
-              <button className={item.id === stageId ? 'active' : ''} key={item.id} onClick={() => goToIndex(index)}>
-                {index + 1}
-              </button>
-            ))}
-          </nav>
-        ) : null}
-        {showPreviewChrome && !isAudienceLiveView ? (
           <ReferenceStrip shots={stage.shots} activeIndex={shotIndex} onSelect={setShotIndex} visible={referenceVisible} />
-        ) : null}
-        {showPreviewChrome && !isAudienceLiveView ? (
-          <div className="shortcut-help">
-            <span>1-6 jump</span>
-            <span>Space / Arrow next</span>
-            <span>F toggle Figma</span>
-            <span>R reset</span>
-            <span>C color grade</span>
-          </div>
         ) : null}
       </div>
     </AppColorGradeProvider>

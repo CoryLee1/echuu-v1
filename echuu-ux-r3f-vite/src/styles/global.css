@@ -6277,19 +6277,20 @@ button {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: #0a0a0a;
+  background: transparent;
   --ending-mint: #8bffea;
   --ending-leaf: #a1ffb4;
   --ending-tilt: -9.4deg;
 }
 
-/* 远景天空：模糊蓝天 + 顶部高光，叠灰色 multiply 还原 Figma 氛围 */
+/* 结算页沿用直播页 shared sky，只叠加暗化与轻微景深，避免切到另一套背景。 */
 .ending-sky {
   position: absolute;
-  inset: -8%;
+  inset: 0;
   background:
-    radial-gradient(120% 90% at 70% -10%, #bfe0ff 0%, #6ba8ff 32%, #3f92ff 60%, #2f78e6 100%);
-  filter: blur(6px);
+    radial-gradient(80% 72% at 24% 22%, rgba(255, 255, 255, 0.12), transparent 58%),
+    linear-gradient(180deg, rgba(3, 18, 39, 0.18), rgba(4, 16, 32, 0.52));
+  backdrop-filter: blur(1.5px) saturate(0.96);
   z-index: 0;
 }
 
@@ -6297,21 +6298,21 @@ button {
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(60% 50% at 22% 78%, rgba(255, 255, 255, 0.22), transparent 70%),
-    linear-gradient(180deg, rgba(144, 144, 144, 0.18) 0%, rgba(60, 90, 140, 0.28) 100%);
-  mix-blend-mode: multiply;
+    radial-gradient(64% 54% at 18% 74%, rgba(255, 255, 255, 0.16), transparent 70%),
+    radial-gradient(62% 60% at 76% 28%, rgba(139, 255, 234, 0.1), transparent 68%),
+    linear-gradient(90deg, rgba(5, 17, 40, 0.08), rgba(4, 13, 29, 0.28));
   z-index: 1;
   pointer-events: none;
 }
 
 .ending-avatar {
   position: absolute;
-  left: clamp(-120px, -2vw, 40px);
-  bottom: -2%;
-  height: min(104%, 86vw);
-  width: min(52vw, 820px);
+  left: clamp(-118px, -3vw, -28px);
+  bottom: -2vh;
+  height: min(88vh, 76vw);
+  width: min(48vw, 760px);
   z-index: 2;
-  filter: drop-shadow(0 24px 60px rgba(18, 48, 92, 0.45));
+  filter: saturate(1.04) contrast(1.03) drop-shadow(0 26px 64px rgba(7, 20, 44, 0.44));
   pointer-events: none;
   user-select: none;
 }
@@ -6325,11 +6326,11 @@ button {
 .ending-card {
   position: absolute;
   z-index: 3;
-  right: clamp(2vw, 5vw, 140px);
-  top: 40%;
+  right: clamp(-10px, 3.2vw, 76px);
+  top: 38%;
   transform: translateY(-50%) rotate(var(--ending-tilt));
   transform-origin: center;
-  width: min(46vw, 720px);
+  width: min(51vw, 760px);
   min-width: 320px;
 }
 
