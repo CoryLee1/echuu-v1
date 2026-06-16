@@ -1,9 +1,13 @@
 import { LockKeyhole, Mail } from 'lucide-react';
-import { memo, type FormEvent } from 'react';
+import { memo, useRef, type FormEvent } from 'react';
+import gsap from 'gsap';
+import { useGSAP } from '@gsap/react';
 import { LANDING_HERO_FIGMA_1146 } from '../data/landingHeroAssets';
 import type { AuthOrbitalPhase } from '../lib/auth-orbital-config';
 import { LandingHeroVrm } from './LandingHeroVrm';
 import { OrbitalDrawRing } from './OrbitalDrawRing';
+
+gsap.registerPlugin(useGSAP);
 
 export type LandingAuthMode = 'login' | 'signup';
 
@@ -32,6 +36,7 @@ export const LandingAuthScene = memo(function LandingAuthScene({
   onSwitchMode,
   onSideLinkClick,
 }: LandingAuthSceneProps) {
+  const sceneRef = useRef<HTMLDivElement>(null);
   const title =
     mode === 'signup' ? 'Create Your Own Account' : 'Login your Own Account';
   const arcPathId = `authArcPath-${mode}`;
@@ -49,10 +54,41 @@ export const LandingAuthScene = memo(function LandingAuthScene({
     onAuthSubmit();
   };
 
+  useGSAP(
+    () => {
+      if (!showContent) return;
+      const q = gsap.utils.selector(sceneRef);
+      const direction = mode === 'signup' ? 1 : -1;
+      const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
+      tl.fromTo(
+        q('.landing-auth-card, .landing-auth-arc-title'),
+        { autoAlpha: 0.72, x: 18 * direction, y: 8, filter: 'blur(3px)' },
+        { autoAlpha: 1, x: 0, y: 0, filter: 'blur(0px)', duration: instant ? 0 : 0.52, stagger: 0.04, clearProps: 'transform,filter,opacity,visibility' },
+      ).fromTo(
+        q('.landing-auth-hero-decor__tilt, .landing-auth-hero-decor__character'),
+        {
+          rotate: direction > 0 ? 1.8 : -1.8,
+          scale: 0.992,
+          transformOrigin: '50% 50%',
+        },
+        {
+          rotate: 0,
+          scale: 1,
+          duration: instant ? 0 : 0.7,
+          clearProps: 'transform',
+        },
+        '<',
+      );
+
+      return () => tl.kill();
+    },
+    { scope: sceneRef, dependencies: [mode, showContent, instant] },
+  );
+
   if (!showDecor && !showContent) return null;
 
   return (
-    <>
+    <div ref={sceneRef} className={`landing-auth-scene landing-auth-scene--${mode}`}>
       {showDecor ? (
         <div
           className={`landing-auth-hero-decor landing-auth-hero-decor--phase-${decorPhase}${instant ? ' landing-auth-hero-decor--instant' : ''}`}
@@ -169,6 +205,6 @@ export const LandingAuthScene = memo(function LandingAuthScene({
           </div>
         </>
       ) : null}
-    </>
+    </div>
   );
 });

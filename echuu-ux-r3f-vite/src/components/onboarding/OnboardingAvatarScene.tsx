@@ -30,6 +30,7 @@ import {
   CENTER_BACKDROP_Z,
   CENTER_SLOT_LIFT,
   CENTER_SLOT_SCALE,
+  WING_SLOT_LIFT,
   WING_FAR_SCALE,
   WING_NEAR_SCALE,
   WING_SILHOUETTE_COLOR,
@@ -271,7 +272,7 @@ function slotLayout(offset: number) {
     x: offset * CAROUSEL_SLOT_SPACING,
     z: -depth * 0.16,
     scale: offset === 0 ? CENTER_SLOT_SCALE : depth === 1 ? WING_NEAR_SCALE : WING_FAR_SCALE,
-    y: offset === 0 ? CENTER_SLOT_LIFT : 0,
+    y: offset === 0 ? CENTER_SLOT_LIFT : WING_SLOT_LIFT,
   };
 }
 

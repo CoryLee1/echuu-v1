@@ -11,7 +11,7 @@ import {
   type MouseEvent,
   type PointerEvent,
 } from 'react';
-import { Pause } from 'lucide-react';
+import { Captions, Maximize2, MoreHorizontal, Pause, Play, RotateCcw, RotateCw, Volume2, VolumeX } from 'lucide-react';
 import ReactPlayer from 'react-player';
 import { PlaygroundSky } from './PlaygroundSky';
 import { PLAYGROUND_PLAY_ICON, type PlaygroundStreamCard } from '../data/playgroundStreams';
@@ -236,7 +236,7 @@ export function AudienceLiveRoom({
               <div className="audience-live__player-stage">
                 <img className="audience-live__hero-vrm" src={LANDING_HERO_FIGMA_1146.vrm} alt="" />
                 <div className="audience-live__live-badge-floating" aria-hidden="true">
-                  <img className="audience-live__live-dot-img" src={assets.liveDot} alt="" width={24} height={24} />
+                  <span className="audience-live__live-dot-img" />
                   <span className="audience-live__live-badge-text">Live</span>
                 </div>
                 <div className="audience-live__player-inner">
@@ -298,16 +298,16 @@ export function AudienceLiveRoom({
                       aria-label={playing ? 'Pause' : 'Play'}
                     >
                       {playing ? (
-                        <Pause size={22} color="#292929" />
+                        <Pause size={22} />
                       ) : (
-                        <img src={assets.webBtn.play} alt="" width={24} height={24} />
+                        <Play size={22} fill="currentColor" />
                       )}
                     </button>
                     <button type="button" className="audience-live__wb" onClick={() => skip(-15)} aria-label="Back 15 seconds">
-                      <img src={assets.webBtn.back15} alt="" width={24} height={24} />
+                      <RotateCcw size={22} />
                     </button>
                     <button type="button" className="audience-live__wb" onClick={() => skip(15)} aria-label="Forward 15 seconds">
-                      <img src={assets.webBtn.fwd15} alt="" width={24} height={24} />
+                      <RotateCw size={22} />
                     </button>
                   </div>
                   <div className="audience-live__ctrl-right">
@@ -317,7 +317,7 @@ export function AudienceLiveRoom({
                       onClick={() => (muted ? setMuted(false) : setMuted(true))}
                       aria-label={muted ? 'Unmute' : 'Mute'}
                     >
-                      <img src={assets.webBtn.volume} alt="" width={24} height={24} />
+                      {muted ? <VolumeX size={22} /> : <Volume2 size={22} />}
                     </button>
                     <input
                       type="range"
@@ -330,13 +330,13 @@ export function AudienceLiveRoom({
                       aria-label="Volume"
                     />
                     <button type="button" className="audience-live__wb" aria-label="Subtitles">
-                      <img src={assets.webBtn.cc} alt="" width={24} height={24} />
+                      <Captions size={22} />
                     </button>
                     <button type="button" className="audience-live__wb" onClick={toggleFullscreen} aria-label="Fullscreen">
-                      <img src={assets.webBtn.fullscreen} alt="" width={24} height={24} />
+                      <Maximize2 size={21} />
                     </button>
                     <button type="button" className="audience-live__wb" aria-label="More" aria-haspopup="true">
-                      <img src={assets.webBtn.more} alt="" width={20} height={20} />
+                      <MoreHorizontal size={22} />
                     </button>
                   </div>
                 </div>

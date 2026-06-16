@@ -1,6 +1,8 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { ArrowRight, Camera, Mic2, Play, RotateCcw, SendHorizontal, Wifi } from 'lucide-react';
 import { motion, MotionConfig, animate, useMotionValue, useReducedMotion, useTransform } from 'motion/react';
+import gsap from 'gsap';
+import { useGSAP } from '@gsap/react';
 import { AppColorGradeProvider, AppColorGradeStack } from './components/AppColorGrade';
 import LoadingWorld, { LoadingSky } from './components/LoadingWorld';
 import { OrbitalDrawRing } from './components/OrbitalDrawRing';
@@ -52,6 +54,8 @@ import { useAuthOrbitalTransition } from './hooks/useAuthOrbitalTransition';
 import { usePrefersReducedMotion } from './hooks/usePrefersReducedMotion';
 import type { AuthOrbitalPhase } from './lib/auth-orbital-config';
 import { publicUrl } from './lib/publicUrl';
+
+gsap.registerPlugin(useGSAP);
 
 const voices = ['Cory soft JP', 'Angel bright EN', 'Night radio ZH'];
 const streamRoomAsset = (file: string) => publicUrl(`figma/stream-room/${file}`);
@@ -763,6 +767,8 @@ function PlaygroundStage({
 }
 
 function LiveStage({ onEnd, preset }: { onEnd: () => void; preset: CreatorStreamPreset | null }) {
+  const liveStageRef = useRef<HTMLElement>(null);
+  const reducedMotion = useReducedMotion();
   const [monitor, setMonitor] = useState<string | null>(null);
   const [webcam, setWebcam] = useState(false);
   const [topic, setTopic] = useState(() => preset?.topic ?? 'virtual cat-parenting');
@@ -777,6 +783,82 @@ function LiveStage({ onEnd, preset }: { onEnd: () => void; preset: CreatorStream
     if (preset?.topic) setTopic(preset.topic);
     if (preset) setStarted(true);
   }, [preset]);
+
+  useGSAP(
+    () => {
+      const q = gsap.utils.selector(liveStageRef);
+      if (reducedMotion) {
+        gsap.set(q('.live-tools, .live-stage, .stream-chat-panel, .live-top-controls, .live-end-button'), {
+          autoAlpha: 1,
+          clearProps: 'transform,filter',
+        });
+        return;
+      }
+
+      const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
+      tl.fromTo(
+        q('.live-atmosphere'),
+        { autoAlpha: 0 },
+        { autoAlpha: 1, duration: 0.7 },
+      )
+        .fromTo(
+          q('.live-stage'),
+          { autoAlpha: 0, y: 34, scale: 0.982, filter: 'blur(5px)' },
+          { autoAlpha: 1, y: 0, scale: 1, filter: 'blur(0px)', duration: 0.82, clearProps: 'transform,filter,opacity,visibility' },
+          '<0.06',
+        )
+        .fromTo(
+          q('.live-tools button'),
+          { autoAlpha: 0, x: -24, scale: 0.96 },
+          { autoAlpha: 1, x: 0, scale: 1, duration: 0.58, stagger: 0.045, clearProps: 'transform,opacity,visibility' },
+          '<0.18',
+        )
+        .fromTo(
+          q('.stream-chat-panel'),
+          { autoAlpha: 0, x: 30, scale: 0.986 },
+          { autoAlpha: 1, x: 0, scale: 1, duration: 0.72, clearProps: 'transform,opacity,visibility' },
+          '<0.12',
+        )
+        .fromTo(
+          q('.live-top-controls, .live-end-button'),
+          { autoAlpha: 0, y: -14 },
+          { autoAlpha: 1, y: 0, duration: 0.48, stagger: 0.08, clearProps: 'transform,opacity,visibility' },
+          '<0.18',
+        );
+
+      return () => tl.kill();
+    },
+    { scope: liveStageRef, dependencies: [reducedMotion] },
+  );
+
+  useGSAP(
+    () => {
+      const q = gsap.utils.selector(liveStageRef);
+      if (reducedMotion) {
+        gsap.set(q('.stream-avatar-vrm, .stream-avatar-halo, .stream-preview-hud .on'), {
+          clearProps: 'transform,filter,opacity,visibility',
+        });
+        return;
+      }
+
+      const tl = gsap.timeline({ defaults: { ease: 'power2.out' } });
+      tl.to(q('.stream-avatar-vrm'), {
+        scale: started ? 1.018 : 0.992,
+        y: started ? -10 : 0,
+        duration: 0.68,
+        clearProps: 'transform',
+      })
+        .fromTo(
+          q('.stream-avatar-halo'),
+          { autoAlpha: started ? 0.35 : 0.18, scale: started ? 0.88 : 0.96 },
+          { autoAlpha: started ? 1 : 0.38, scale: started ? 1.04 : 0.96, duration: 0.62 },
+          '<',
+        );
+
+      return () => tl.kill();
+    },
+    { scope: liveStageRef, dependencies: [started, reducedMotion] },
+  );
 
   useEffect(() => {
     if (!started) {
@@ -848,7 +930,7 @@ function LiveStage({ onEnd, preset }: { onEnd: () => void; preset: CreatorStream
   };
 
   return (
-    <section className={`screen live-screen ${monitor ? 'has-monitor' : ''} ${webcam ? 'webcam-on' : ''} ${started ? 'is-live' : ''}`}>
+    <section ref={liveStageRef} className={`screen live-screen ${monitor ? 'has-monitor' : ''} ${webcam ? 'webcam-on' : ''} ${started ? 'is-live' : ''}`}>
       <div className="live-atmosphere" aria-hidden="true" />
       <aside className="live-tools" aria-label="Streamer tools">
         {streamerTools.map((item) => (
@@ -1254,6 +1336,13 @@ function FigmaDrivenStage({
 }
 
 function App() {
+  const cinematicScopeRef = useRef<HTMLDivElement>(null);
+  const screenStackRef = useRef<HTMLDivElement>(null);
+  const cinematicVeilRef = useRef<HTMLDivElement>(null);
+  const previousStageRef = useRef<StageId | null>(null);
+  const previousShotRef = useRef(0);
+  const cinematicTransitionSerialRef = useRef(0);
+  const reducedCinematicMotion = usePrefersReducedMotion();
   const [stageId, setStageId] = useState<StageId>(() => {
     const hashStage = window.location.hash.replace('#', '') as StageId;
     return stageOrder.includes(hashStage) ? hashStage : 'loading';
@@ -1369,17 +1458,116 @@ function App() {
     (!isFigmaDriven && stageId === 'live') ||
     stageId === 'ending';
 
+  useGSAP(
+    () => {
+      const stack = screenStackRef.current;
+      const veil = cinematicVeilRef.current;
+      if (!stack || !veil) return;
+
+      const previousStage = previousStageRef.current;
+      const previousShot = previousShotRef.current;
+      previousStageRef.current = stageId;
+      previousShotRef.current = shotIndex;
+
+      if (previousStage == null) {
+        gsap.set(stack, { autoAlpha: 1, clearProps: 'transform,filter' });
+        gsap.set(veil, { autoAlpha: 0, scaleX: 0 });
+        return;
+      }
+
+      const stageChanged = previousStage !== stageId;
+      const shotChanged = previousShot !== shotIndex;
+      if (!stageChanged && !shotChanged) return;
+
+      gsap.killTweensOf([stack, veil]);
+
+      if (reducedCinematicMotion) {
+        gsap.set(stack, { autoAlpha: 1, clearProps: 'transform,filter,willChange' });
+        gsap.set(veil, { autoAlpha: 0, scaleX: 0, clearProps: 'willChange' });
+        return;
+      }
+
+      const previousIndex = stages.findIndex((item) => item.id === previousStage);
+      const currentIndex = stages.findIndex((item) => item.id === stageId);
+      const direction = currentIndex >= previousIndex ? 1 : -1;
+      const veilAlpha = stageChanged ? 0.86 : 0.48;
+      const travel = stageChanged ? 34 : 16;
+      const blur = stageChanged ? 5 : 2;
+      const transitionSerial = ++cinematicTransitionSerialRef.current;
+
+      gsap.set(stack, {
+        willChange: 'transform,filter,opacity',
+        transformOrigin: '50% 52%',
+      });
+      gsap.set(veil, {
+        willChange: 'transform,opacity',
+        autoAlpha: 0,
+        scaleX: 0,
+        transformOrigin: direction >= 0 ? '0% 50%' : '100% 50%',
+      });
+
+      const clearCinematicProps = () => {
+        gsap.set(stack, { clearProps: 'transform,filter,willChange' });
+        gsap.set(veil, { autoAlpha: 0, scaleX: 0, clearProps: 'willChange' });
+      };
+
+      const tl = gsap.timeline({
+        defaults: { ease: 'power3.out' },
+        onComplete: clearCinematicProps,
+        onInterrupt: clearCinematicProps,
+      });
+
+      tl.to(veil, { autoAlpha: veilAlpha, scaleX: 1, duration: stageChanged ? 0.34 : 0.22 })
+        .fromTo(
+          stack,
+          {
+            x: travel * direction,
+            scale: stageChanged ? 1.018 : 1.006,
+            filter: `blur(${blur}px) saturate(1.08)`,
+            autoAlpha: 0.88,
+          },
+          {
+            x: 0,
+            scale: 1,
+            filter: 'blur(0px) saturate(1)',
+            autoAlpha: 1,
+            duration: stageChanged ? 0.92 : 0.46,
+          },
+          stageChanged ? '-=0.08' : '-=0.06',
+        )
+        .to(
+          veil,
+          {
+            autoAlpha: 0,
+            scaleX: 0,
+            transformOrigin: direction >= 0 ? '100% 50%' : '0% 50%',
+            duration: stageChanged ? 0.58 : 0.3,
+          },
+          stageChanged ? '-=0.48' : '-=0.24',
+        );
+
+      window.setTimeout(() => {
+        if (cinematicTransitionSerialRef.current === transitionSerial) {
+          clearCinematicProps();
+        }
+      }, stageChanged ? 1850 : 850);
+    },
+    { scope: cinematicScopeRef, dependencies: [stageId, shotIndex, reducedCinematicMotion] },
+  );
+
   return (
     <AppColorGradeProvider>
       <div
+        ref={cinematicScopeRef}
         className={`app ${usesSharedSky ? 'has-shared-sky' : ''} ${showSiteChrome ? 'has-site-chrome' : ''} ${isLandingView ? 'is-landing' : ''} ${isFigmaDriven ? 'is-figma-driven' : ''} ${stageId === 'playground' ? 'is-playground' : ''} ${stageId === 'live' && shotIndex === 0 ? 'is-audience-live' : ''} ${stageId === 'live' && shotIndex !== 0 ? 'is-streamer-live' : ''}`}
       >
         <AppColorGradeStack>
           <div className={`shared-sky-backdrop shared-sky-backdrop--${sharedSkyVariant}`} aria-hidden="true">
             <LoadingSky />
           </div>
+          <div ref={cinematicVeilRef} className="cinematic-stage-veil" aria-hidden="true" />
           <div className={`viewport-shell${stageId === 'ending' ? ' viewport-shell--full' : ''}`}>
-            <div className="screen-stack" key={stageId}>
+            <div ref={screenStackRef} className="screen-stack" data-stage={stageId} data-shot={shotIndex}>
               {stageId === 'loading' ? <LoadingStage onComplete={() => goToIndex(1)} /> : null}
               {isFigmaDriven && currentShot ? (
                 <FigmaDrivenStage

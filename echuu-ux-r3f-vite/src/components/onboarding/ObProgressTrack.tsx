@@ -5,10 +5,11 @@ export const ONBOARDING_STEP_LABELS = ['Character', 'Persona', 'Topic'] as const
 
 type ObProgressTrackProps = {
   stepIndex: number;
+  onStepSelect: (index: number) => void;
 };
 
 /** 三步 onboarding 共用底部进度 pill（Character / Persona / Topic）。 */
-export function ObProgressTrack({ stepIndex }: ObProgressTrackProps) {
+export function ObProgressTrack({ stepIndex, onStepSelect }: ObProgressTrackProps) {
   const reducedMotion = useReducedMotion();
   const motionInitial = reducedMotion ? false : 'hidden';
 
@@ -26,10 +27,13 @@ export function ObProgressTrack({ stepIndex }: ObProgressTrackProps) {
           const isActive = index === stepIndex;
           const isDone = index < stepIndex;
           return (
-            <motion.span
+            <motion.button
               key={label}
+              type="button"
               layout={!reducedMotion}
               className={isActive ? 'is-active' : isDone ? 'is-done' : ''}
+              onClick={() => onStepSelect(index)}
+              aria-current={isActive ? 'step' : undefined}
               transition={obThumbSpring}
               animate={
                 reducedMotion
@@ -40,7 +44,7 @@ export function ObProgressTrack({ stepIndex }: ObProgressTrackProps) {
               }
             >
               {label}
-            </motion.span>
+            </motion.button>
           );
         })}
       </div>

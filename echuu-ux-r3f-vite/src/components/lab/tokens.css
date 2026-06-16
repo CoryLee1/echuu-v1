@@ -52,10 +52,14 @@
   --motion-base:       200ms;
 
   /* typography scale */
-  --font-system: 'NewEdge666 Test', ui-sans-serif, system-ui, sans-serif;
+  --font-system: 'BlurWeb-LightW03-Regular', ui-sans-serif, system-ui, sans-serif;
+  --font-system-medium: 'BlurWeb-MediumW03-Regular', ui-sans-serif, system-ui, sans-serif;
   --font-deco: 'BlurWeb-LightW03-Regular', ui-sans-serif, sans-serif;
+  --font-deco-medium: 'BlurWeb-MediumW03-Regular', ui-sans-serif, sans-serif;
   --font-size-system-body: 20pt;
   --font-size-deco: 12pt;
+  --font-weight-system-regular: 300;
+  --font-weight-system-medium: 500;
   --ui-micro:          10px;
   --ui-caption:        9.5px;
   --ui-body:           10px;

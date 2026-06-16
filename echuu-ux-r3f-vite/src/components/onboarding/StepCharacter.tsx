@@ -80,6 +80,7 @@ export function StepCharacter({
     >
       <motion.header className="ob-header" variants={obStepTopChrome}>
         <motion.h2 className="ob-title" variants={obStepTopChromeLine}>
+          <span className="ob-title__step">Step 01.</span>
           Choose your character <em>or</em> upload your own avatar
         </motion.h2>
         <motion.p className="ob-subtitle" variants={obStepTopChromeLine}>

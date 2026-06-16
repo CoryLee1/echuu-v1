@@ -121,6 +121,22 @@ export function OnboardingStage({ onDone }: { onDone: (payload: OnboardingDonePa
     });
   };
 
+  const selectStep = useCallback(
+    (targetStep: number) => {
+      if (isStepTransitioning) return;
+      const nextStep = Math.max(0, Math.min(targetStep, 2));
+      setStep(nextStep);
+      if (nextStep === 0) {
+        setScenePhase('carousel');
+      } else if (nextStep === 1) {
+        setScenePhase('portrait');
+      } else {
+        setScenePhase('topic');
+      }
+    },
+    [isStepTransitioning],
+  );
+
   useGSAP(
     () => {
       if (reducedMotion) {
@@ -175,7 +191,7 @@ export function OnboardingStage({ onDone }: { onDone: (payload: OnboardingDonePa
         />
       ) : null}
 
-      <ObProgressTrack stepIndex={step} />
+      <ObProgressTrack stepIndex={step} onStepSelect={selectStep} />
 
       {step > 0 ? (
         <button type="button" className="ob-back" onClick={back}>
