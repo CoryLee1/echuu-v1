@@ -1,5 +1,5 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react';
-import { ArrowRight, Camera, Mic2, Play, RotateCcw, SendHorizontal, Wifi } from 'lucide-react';
+import { ArrowRight, Camera, Mic2, Play, RotateCcw, SendHorizontal, SlidersHorizontal, Wifi } from 'lucide-react';
 import { motion, MotionConfig, animate, useMotionValue, useReducedMotion, useTransform } from 'motion/react';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
@@ -8,7 +8,7 @@ import LoadingWorld, { LoadingSky } from './components/LoadingWorld';
 import { OrbitalDrawRing } from './components/OrbitalDrawRing';
 import { OnboardingStage } from './components/onboarding/OnboardingStage';
 import { StreamMonitor } from './components/streamroom/StreamMonitor';
-import { StreamVrmAvatar } from './components/streamroom/StreamVrmAvatar';
+import { StreamVrmAvatar, type StreamAvatarCameraRig } from './components/streamroom/StreamVrmAvatar';
 import { PlaygroundSky } from './components/PlaygroundSky';
 import { MockAvatar } from './components/MockAvatar';
 import { ReferenceStrip } from './components/ReferenceStrip';
@@ -58,6 +58,89 @@ import { publicUrl } from './lib/publicUrl';
 gsap.registerPlugin(useGSAP);
 
 const voices = ['Cory soft JP', 'Angel bright EN', 'Night radio ZH'];
+
+const DEFAULT_ENDING_AVATAR_RIG: StreamAvatarCameraRig = {
+  cameraX: 0.03,
+  cameraY: 1.13,
+  cameraZ: 1.2,
+  lookAtX: -0.12,
+  lookAtY: 1.07,
+  lookAtZ: -0.14,
+  fov: 24,
+  avatarX: 0.16,
+  avatarY: 0.27,
+  avatarZ: 0.38,
+  avatarScale: 0.72,
+  avatarRotationX: -3.9,
+  avatarRotationY: -18.2,
+  avatarRotationZ: 21.3,
+  joy: 0.21,
+  happy: 0.22,
+  relaxed: 0.18,
+  surprised: 0,
+  blink: 0,
+  blinkLeft: 0,
+  blinkRight: 0,
+  aa: 0.79,
+  ih: 0,
+  ee: 0,
+  oh: 0,
+  ou: 0,
+  lookUp: 0,
+  lookDown: 0,
+  lookLeft: 0,
+  lookRight: 1,
+  leftEyeYaw: 5.2,
+  leftEyePitch: -4.2,
+  rightEyeYaw: 5.2,
+  rightEyePitch: -4.1,
+  lookAtCamera: 1,
+};
+
+const ENDING_AVATAR_RIG_CONTROLS: Array<{
+  key: keyof StreamAvatarCameraRig;
+  label: string;
+  min: number;
+  max: number;
+  step: number;
+  section: 'Camera' | 'Avatar' | 'BlendShape' | 'Eye Bones';
+}> = [
+  { key: 'cameraX', label: 'Camera X', min: -2.5, max: 2.5, step: 0.01, section: 'Camera' },
+  { key: 'cameraY', label: 'Camera Y', min: 0.2, max: 3, step: 0.01, section: 'Camera' },
+  { key: 'cameraZ', label: 'Camera Z', min: 1.2, max: 7, step: 0.01, section: 'Camera' },
+  { key: 'lookAtX', label: 'Look X', min: -1.5, max: 1.5, step: 0.01, section: 'Camera' },
+  { key: 'lookAtY', label: 'Look Y', min: 0, max: 2.6, step: 0.01, section: 'Camera' },
+  { key: 'lookAtZ', label: 'Look Z', min: -1.5, max: 1.5, step: 0.01, section: 'Camera' },
+  { key: 'fov', label: 'FOV', min: 12, max: 48, step: 0.1, section: 'Camera' },
+  { key: 'avatarX', label: 'Avatar X', min: -1.5, max: 1.5, step: 0.01, section: 'Avatar' },
+  { key: 'avatarY', label: 'Avatar Y', min: -1.5, max: 1.5, step: 0.01, section: 'Avatar' },
+  { key: 'avatarZ', label: 'Avatar Z', min: -1.5, max: 1.5, step: 0.01, section: 'Avatar' },
+  { key: 'avatarScale', label: 'Scale', min: 0.25, max: 1.5, step: 0.01, section: 'Avatar' },
+  { key: 'avatarRotationX', label: 'Rotate X', min: -45, max: 45, step: 0.1, section: 'Avatar' },
+  { key: 'avatarRotationY', label: 'Rotate Y', min: -90, max: 90, step: 0.1, section: 'Avatar' },
+  { key: 'avatarRotationZ', label: 'Rotate Z', min: -45, max: 45, step: 0.1, section: 'Avatar' },
+  { key: 'lookAtCamera', label: 'Eye Camera', min: 0, max: 1, step: 1, section: 'BlendShape' },
+  { key: 'joy', label: 'Joy', min: 0, max: 1, step: 0.01, section: 'BlendShape' },
+  { key: 'happy', label: 'Happy', min: 0, max: 1, step: 0.01, section: 'BlendShape' },
+  { key: 'relaxed', label: 'Relaxed', min: 0, max: 1, step: 0.01, section: 'BlendShape' },
+  { key: 'surprised', label: 'Surprised', min: 0, max: 1, step: 0.01, section: 'BlendShape' },
+  { key: 'blink', label: 'Blink', min: 0, max: 1, step: 0.01, section: 'BlendShape' },
+  { key: 'blinkLeft', label: 'Blink L', min: 0, max: 1, step: 0.01, section: 'BlendShape' },
+  { key: 'blinkRight', label: 'Blink R', min: 0, max: 1, step: 0.01, section: 'BlendShape' },
+  { key: 'aa', label: 'Mouth AA', min: 0, max: 1, step: 0.01, section: 'BlendShape' },
+  { key: 'ih', label: 'Mouth IH', min: 0, max: 1, step: 0.01, section: 'BlendShape' },
+  { key: 'ee', label: 'Mouth EE', min: 0, max: 1, step: 0.01, section: 'BlendShape' },
+  { key: 'oh', label: 'Mouth OH', min: 0, max: 1, step: 0.01, section: 'BlendShape' },
+  { key: 'ou', label: 'Mouth OU', min: 0, max: 1, step: 0.01, section: 'BlendShape' },
+  { key: 'lookUp', label: 'Look Up', min: 0, max: 1, step: 0.01, section: 'BlendShape' },
+  { key: 'lookDown', label: 'Look Down', min: 0, max: 1, step: 0.01, section: 'BlendShape' },
+  { key: 'lookLeft', label: 'Look Left', min: 0, max: 1, step: 0.01, section: 'BlendShape' },
+  { key: 'lookRight', label: 'Look Right', min: 0, max: 1, step: 0.01, section: 'BlendShape' },
+  { key: 'leftEyeYaw', label: 'Left Eye Yaw', min: -35, max: 35, step: 0.1, section: 'Eye Bones' },
+  { key: 'leftEyePitch', label: 'Left Eye Pitch', min: -25, max: 25, step: 0.1, section: 'Eye Bones' },
+  { key: 'rightEyeYaw', label: 'Right Eye Yaw', min: -35, max: 35, step: 0.1, section: 'Eye Bones' },
+  { key: 'rightEyePitch', label: 'Right Eye Pitch', min: -25, max: 25, step: 0.1, section: 'Eye Bones' },
+];
 const streamRoomAsset = (file: string) => publicUrl(`figma/stream-room/${file}`);
 const streamerTools = [
   { id: 'character', label: 'Character Setting', icon: streamRoomAsset('tool-character.png') },
@@ -1054,6 +1137,78 @@ function EndingCountUp({ to, duration, delay }: { to: number; duration: number; 
   return <motion.span>{rounded}</motion.span>;
 }
 
+function EndingCameraPanel({
+  rig,
+  open,
+  onToggle,
+  onChange,
+  onReset,
+}: {
+  rig: StreamAvatarCameraRig;
+  open: boolean;
+  onToggle: () => void;
+  onChange: (key: keyof StreamAvatarCameraRig, value: number) => void;
+  onReset: () => void;
+}) {
+  const formattedRig = useMemo(() => JSON.stringify(rig, null, 2), [rig]);
+
+  return (
+    <div className={`ending-camera-panel${open ? ' is-open' : ''}`}>
+      <button
+        type="button"
+        className="ending-camera-panel__toggle"
+        onClick={onToggle}
+        aria-expanded={open}
+        aria-label="Tune ending camera"
+      >
+        <SlidersHorizontal size={16} aria-hidden />
+        <span>Rig</span>
+      </button>
+
+      {open ? (
+        <div className="ending-camera-panel__body">
+          <div className="ending-camera-panel__head">
+            <div>
+              <h2>Ending rig</h2>
+              <p>调整镜头、位置和 BlendShape</p>
+            </div>
+            <button type="button" onClick={onReset}>Reset</button>
+          </div>
+
+          <div className="ending-camera-panel__grid">
+            {ENDING_AVATAR_RIG_CONTROLS.map((control, index) => {
+              const previous = ENDING_AVATAR_RIG_CONTROLS[index - 1];
+              const showSection = !previous || previous.section !== control.section;
+
+              return (
+                <div key={control.key} className="ending-camera-panel__row">
+                  {showSection ? <h3>{control.section}</h3> : null}
+                  <label className="ending-camera-panel__control">
+                    <span>
+                      {control.label}
+                      <b>{rig[control.key].toFixed(control.step < 0.1 ? 2 : 1)}</b>
+                    </span>
+                    <input
+                      type="range"
+                      min={control.min}
+                      max={control.max}
+                      step={control.step}
+                      value={rig[control.key]}
+                      onChange={(event) => onChange(control.key, Number(event.currentTarget.value))}
+                    />
+                  </label>
+                </div>
+              );
+            })}
+          </div>
+
+          <pre className="ending-camera-panel__code">{formattedRig}</pre>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function EndingStage({
   onResume,
   onLeave,
@@ -1064,6 +1219,14 @@ function EndingStage({
   preset: CreatorStreamPreset | null;
 }) {
   const liveModelUrl = useMemo(() => resolveCreatorModelUrl(preset?.model), [preset?.model]);
+  const [cameraPanelOpen, setCameraPanelOpen] = useState(false);
+  const [endingAvatarRig, setEndingAvatarRig] = useState<StreamAvatarCameraRig>(DEFAULT_ENDING_AVATAR_RIG);
+  const updateEndingAvatarRig = useCallback((key: keyof StreamAvatarCameraRig, value: number) => {
+    setEndingAvatarRig((current) => ({ ...current, [key]: value }));
+  }, []);
+  const resetEndingAvatarRig = useCallback(() => {
+    setEndingAvatarRig(DEFAULT_ENDING_AVATAR_RIG);
+  }, []);
   // 真实实现 Figma 1147:2485（StreamRoom-StreamEnd-MVP）：天空/角色为图层，
   // 标题/数据/链接均为真实 DOM 文本与按钮，不再用整张 PNG 垫底。
   // 入场分镜由 Motion 编排：天空淡入沉降 → 角色显影 → 贴纸卡气泡弹入 →
@@ -1100,6 +1263,7 @@ function EndingStage({
               loop={false}
               playing
               variant="ending"
+              cameraRig={endingAvatarRig}
             />
           ) : null}
         </motion.div>
@@ -1211,6 +1375,13 @@ function EndingStage({
           <button type="button" className="ending-link" onClick={onResume}>[ Resume later ]</button>
           <button type="button" className="ending-link" onClick={onLeave}>[ Leave ]</button>
         </motion.nav>
+        <EndingCameraPanel
+          rig={endingAvatarRig}
+          open={cameraPanelOpen}
+          onToggle={() => setCameraPanelOpen((value) => !value)}
+          onChange={updateEndingAvatarRig}
+          onReset={resetEndingAvatarRig}
+        />
       </MotionConfig>
     </section>
   );
