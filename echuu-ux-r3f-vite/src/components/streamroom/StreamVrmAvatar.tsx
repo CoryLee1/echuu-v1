@@ -1,9 +1,10 @@
 import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber';
 import { Preload } from '@react-three/drei';
 import { VRMLoaderPlugin, VRMUtils, type VRM } from '@pixiv/three-vrm';
-import { Suspense, memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Suspense, memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { clone as cloneSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { AnimationItem } from '@/components/lab/domain/types';
 import { computeAvatarNormalization, ensureCanonicalVrmFacing } from '@/components/lab/viewport/avatarNormalization';
 import { bakeMotionForVrm, loadMotion, type LoadedMotion } from '@/lib/retarget/motionLoader';
@@ -70,6 +71,62 @@ type EyeBoneRest = {
   leftNormalized: THREE.Quaternion;
   rightNormalized: THREE.Quaternion;
 };
+
+type SilhouetteClone = {
+  scene: THREE.Object3D;
+  transformPairs: Array<[THREE.Object3D, THREE.Object3D]>;
+  morphPairs: Array<[THREE.Mesh, THREE.Mesh]>;
+};
+
+function createSilhouetteClone(scene: THREE.Object3D, material: THREE.Material): SilhouetteClone {
+  const cloneScene = cloneSkeleton(scene);
+  const sourceNodes: THREE.Object3D[] = [];
+  const cloneNodes: THREE.Object3D[] = [];
+  const transformPairs: Array<[THREE.Object3D, THREE.Object3D]> = [];
+  const morphPairs: Array<[THREE.Mesh, THREE.Mesh]> = [];
+
+  scene.traverse((child) => sourceNodes.push(child));
+  cloneScene.traverse((child) => {
+    cloneNodes.push(child);
+    const mesh = child as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    mesh.frustumCulled = false;
+    mesh.castShadow = false;
+    mesh.receiveShadow = false;
+    mesh.material = material;
+    mesh.renderOrder = -1;
+  });
+
+  for (let i = 1; i < Math.min(sourceNodes.length, cloneNodes.length); i += 1) {
+    transformPairs.push([sourceNodes[i], cloneNodes[i]]);
+    const sourceMesh = sourceNodes[i] as THREE.Mesh;
+    const cloneMesh = cloneNodes[i] as THREE.Mesh;
+    if (sourceMesh.isMesh && cloneMesh.isMesh && sourceMesh.morphTargetInfluences && cloneMesh.morphTargetInfluences) {
+      morphPairs.push([sourceMesh, cloneMesh]);
+    }
+  }
+
+  return { scene: cloneScene, transformPairs, morphPairs };
+}
+
+function syncSilhouetteClone(silhouette: SilhouetteClone | null) {
+  if (!silhouette) return;
+  for (const [source, target] of silhouette.transformPairs) {
+    target.position.copy(source.position);
+    target.quaternion.copy(source.quaternion);
+    target.scale.copy(source.scale);
+    target.visible = source.visible;
+  }
+  for (const [source, target] of silhouette.morphPairs) {
+    const sourceMorphs = source.morphTargetInfluences;
+    const targetMorphs = target.morphTargetInfluences;
+    if (!sourceMorphs || !targetMorphs) continue;
+    for (let i = 0; i < Math.min(sourceMorphs.length, targetMorphs.length); i += 1) {
+      targetMorphs[i] = sourceMorphs[i];
+    }
+  }
+  silhouette.scene.updateMatrixWorld(true);
+}
 
 function applyEyeBoneRotation(
   bone: THREE.Object3D | null,
@@ -210,6 +267,21 @@ function StreamAvatarContent({
   const mixerRef = useRef<THREE.AnimationMixer | null>(null);
   const actionRef = useRef<THREE.AnimationAction | null>(null);
   const completeRef = useRef(onAnimationComplete);
+  const silhouetteMaterial = useMemo(
+    () =>
+      new THREE.MeshBasicMaterial({
+        color: '#fbf8ff',
+        transparent: false,
+        depthWrite: true,
+        depthTest: true,
+        side: THREE.DoubleSide,
+      }),
+    [],
+  );
+  const silhouetteClone = useMemo(() => {
+    if (variant !== 'ending') return null;
+    return createSilhouetteClone(vrm.scene, silhouetteMaterial);
+  }, [silhouetteMaterial, variant, vrm]);
   const eyeBonesRef = useRef<EyeBoneNodes>({
     leftRaw: null,
     rightRaw: null,
@@ -229,6 +301,8 @@ function StreamAvatarContent({
   useEffect(() => {
     completeRef.current = onAnimationComplete;
   }, [onAnimationComplete]);
+
+  useEffect(() => () => silhouetteMaterial.dispose(), [silhouetteMaterial]);
 
   useLayoutEffect(() => {
     initStreamVrm(vrm);
@@ -312,6 +386,7 @@ function StreamAvatarContent({
     previousMixer?.stopAllAction();
     previousMixer?.uncacheRoot(vrm.scene);
     resetStreamVrm(vrm);
+    syncSilhouetteClone(silhouetteClone);
 
     const baked = bakeMotionForVrm(motion, vrm as never, { includeLookAt: false });
     const clip = baked.clip;
@@ -342,7 +417,7 @@ function StreamAvatarContent({
       mixerRef.current = null;
       actionRef.current = null;
     };
-  }, [loop, motion, playing, vrm]);
+  }, [loop, motion, playing, silhouetteClone, vrm]);
 
   useEffect(() => {
     if (actionRef.current) actionRef.current.paused = !playing;
@@ -359,6 +434,7 @@ function StreamAvatarContent({
     if (variant === 'ending') {
       applyEndingExpression(vrm, cameraRig);
       applyEndingEyeBones(eyeBonesRef.current, eyeRestRef.current, cameraRig, eyeEulerRef.current, eyeQuaternionRef.current);
+      syncSilhouetteClone(silhouetteClone);
     }
     const action = actionRef.current;
     if (action && !loop && action.time >= Math.max(action.getClip().duration - 0.02, 0) && completeRef.current) {
@@ -386,6 +462,13 @@ function StreamAvatarContent({
         ]}
         scale={cameraRig?.avatarScale ?? (variant === 'ending' ? 0.72 : 1.08)}
       >
+        {silhouetteClone && (
+          <primitive
+            object={silhouetteClone.scene}
+            position={[0.16, 0.08, -0.34]}
+            scale={1.075}
+          />
+        )}
         <primitive object={vrm.scene} />
       </group>
     </>
